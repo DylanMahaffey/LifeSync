@@ -1,5 +1,7 @@
 # Platform
 
+[![CI](https://github.com/DylanMahaffey/LifeSync/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DylanMahaffey/LifeSync/actions/workflows/ci.yml)
+
 A central login for several web apps, and later their mobile apps. Back-end services live in `src`.
 
 | Folder | What it is |

@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The checks only need to read the code.
+permissions:
+  contents: read
+
+# A newer push to the same pull request replaces the run in progress. Runs on main always finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Build, lint and test
+    # This image includes Docker, for the PostgreSQL test container, and Microsoft Edge, for the browser tests.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to exact commits, because a version tag can be moved to different code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore packages
+        run: dotnet restore Platform.slnx
+
+      - name: Build and lint
+        run: dotnet build Platform.slnx --no-restore
+
+      - name: Check formatting
+        run: dotnet format Platform.slnx --no-restore --verify-no-changes
+
+      - name: Run all tests
+        run: dotnet test --solution Platform.slnx --no-build
