@@ -1,0 +1,14 @@
+@page "/account/confirm-email"
+@model LoginServer.Pages.Account.ConfirmEmailModel
+@{ ViewData["Title"] = "Confirm your email"; }
+<p>Enter the password you chose when you created the account.</p>
+<form method="post">
+    <div asp-validation-summary="ModelOnly"></div>
+    <input type="hidden" asp-for="UserId" />
+    <input type="hidden" asp-for="Token" />
+    <label asp-for="Password"></label>
+    <input asp-for="Password" autocomplete="current-password" />
+    <span asp-validation-for="Password"></span>
+    <button>Confirm email</button>
+</form>
+<p>Didn't create this account? <a asp-page="ForgotPassword">Take it over by choosing a new password</a>.</p>

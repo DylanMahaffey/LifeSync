@@ -1,0 +1,42 @@
+@page "/account/mfa"
+@model LoginServer.Pages.Account.MfaModel
+@{ ViewData["Title"] = "Authenticator app"; }
+@if (Model.NewRecoveryCodes.Count > 0)
+{
+    <p role="status">Save these recovery codes somewhere safe. Each works once if you lose your phone. They won't be shown again.</p>
+    <ul id="recovery-codes">
+        @foreach (var code in Model.NewRecoveryCodes)
+        {
+            <li><code>@code</code></li>
+        }
+    </ul>
+}
+@if (Model.Enabled)
+{
+    <p>Two-step sign-in is on. You have @Model.CodesLeft recovery codes left.</p>
+    <form method="post">
+    <div asp-validation-summary="ModelOnly"></div>
+    <label asp-for="Password"></label>
+    <input asp-for="Password" autocomplete="current-password" />
+    <span asp-validation-for="Password"></span>
+        <button asp-page-handler="RecoveryCodes">Create new recovery codes</button>
+        <button asp-page-handler="Disable">Turn off two-step sign-in</button>
+    </form>
+}
+else
+{
+    <p>Scan this with an authenticator app, then enter the code it shows.</p>
+    <img src="@Model.QrCode" alt="QR code for your authenticator app" />
+    <p>Can't scan it? Enter this key: <code id="authenticator-key">@Model.Key</code></p>
+    <form method="post">
+    <div asp-validation-summary="ModelOnly"></div>
+    <label asp-for="Code"></label>
+    <input asp-for="Code" autocomplete="one-time-code" inputmode="numeric" />
+    <span asp-validation-for="Code"></span>
+    <label asp-for="Password"></label>
+    <input asp-for="Password" autocomplete="current-password" />
+    <span asp-validation-for="Password"></span>
+        <button asp-page-handler="Enable">Turn on two-step sign-in</button>
+    </form>
+}
+<p><a asp-page="Profile">Back to profile</a></p>

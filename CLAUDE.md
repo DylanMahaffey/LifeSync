@@ -1,0 +1,58 @@
+# Working rules
+
+How we work on this project. Claude reads this file at the start of every session.
+Add, edit or delete rules freely: whatever is written here is what applies.
+
+## 1. Plan before changing code
+
+Before any code is changed, hold a planning session. Claude proposes the changes and we discuss them.
+No code is edited until the plan is approved.
+
+## 2. Show the blast radius
+
+Every plan says what the proposed changes could affect:
+
+- **Files:** what is added, changed or deleted
+- **Behavior:** what users, or apps that sign in through the login server, would notice
+- **Data:** database migrations, and any risk to existing data
+- **Security:** effects on sign-in, tokens, secrets or permissions
+- **Dependencies:** packages or tools added, removed or upgraded
+- **Tests:** which ones cover the change, and which need adding or changing
+- **Undo:** how to reverse it, and anything that can't be reversed
+
+## 3. All tests pass
+
+Every test passes before anything is committed: unit, integration and end-to-end.
+
+    dotnet test --solution Platform.slnx
+
+Docker must be running.
+
+## 4. Write detailed commit messages
+
+Commit messages describe the diff in detail: a short summary line, why the change was made, then what changed in
+each file.
+
+    Lock accounts after repeated wrong codes
+
+    Wrong authenticator codes were not counted, so they could be guessed without limit.
+
+    - src/LoginServer/Pages/Account/LoginMfa.cshtml.cs: count each wrong code towards lockout
+    - tests/LoginServer.Tests/AccountTests.cs: check that five wrong codes lock the account
+
+## 5. Keep commits small
+
+Each commit has one purpose, so it is easy to review and undo.
+
+## 6. Use branches and pull requests
+
+Nothing goes straight to `main`. Every change is made on a branch and reviewed in a pull request on GitHub.
+The only exception is the first commit, because there is nothing to branch from yet.
+
+## 7. Add tests with every change
+
+New behavior comes with new tests. Every bug fix comes with a test that would have caught the bug.
+
+## 8. Ask before adding packages
+
+Every new dependency needs approval first. The request says what it is for and what the alternatives are.

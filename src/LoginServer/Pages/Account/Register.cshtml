@@ -1,0 +1,18 @@
+@page "/account/register"
+@model LoginServer.Pages.Account.RegisterModel
+@{ ViewData["Title"] = "Create your account"; }
+<form method="post">
+    <div asp-validation-summary="ModelOnly"></div>
+    <label asp-for="DisplayName"></label>
+    <input asp-for="DisplayName" autocomplete="name" />
+    <span asp-validation-for="DisplayName"></span>
+    <label asp-for="Email"></label>
+    <input asp-for="Email" autocomplete="email" />
+    <span asp-validation-for="Email"></span>
+    <label asp-for="Password"></label>
+    <input asp-for="Password" autocomplete="new-password" />
+    <span asp-validation-for="Password"></span>
+    <p class="hint">At least 12 characters. A few unrelated words work well.</p>
+    <button>Create account</button>
+</form>
+<p>Already have an account? <a asp-page="Login">Sign in</a></p>

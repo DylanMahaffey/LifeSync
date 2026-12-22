@@ -1,0 +1,311 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using LoginServer.OpenId;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+namespace LoginServer.Tests;
+
+public class OpenIdTests(LoginServerFactory server) : IClassFixture<LoginServerFactory>
+{
+    private const string Verifier = "a-code-verifier-that-is-long-enough-to-be-accepted";
+    private readonly Browser _browser = server.CreateBrowser();
+
+    private static string AuthorizeUrl(Dictionary<string, string?>? changes = null)
+    {
+        var parameters = new Dictionary<string, string?>
+        {
+            ["client_id"] = "web",
+            ["redirect_uri"] = LoginServerFactory.RedirectUri,
+            ["response_type"] = "code",
+            ["scope"] = "openid email profile offline_access",
+            ["state"] = "some-state",
+            ["nonce"] = "some-nonce",
+            ["code_challenge"] = WebEncoders.Base64UrlEncode(
+                System.Security.Cryptography.SHA256.HashData(Encoding.ASCII.GetBytes(Verifier))),
+            ["code_challenge_method"] = "S256",
+        };
+        foreach (var (name, value) in changes ?? [])
+        {
+            parameters[name] = value;
+        }
+
+        return QueryHelpers.AddQueryString("/connect/authorize", parameters.Where(p => p.Value is not null));
+    }
+
+    private static Dictionary<string, string> CallbackParameters(HttpResponseMessage response)
+    {
+        response.RedirectsTo(LoginServerFactory.RedirectUri);
+        return QueryHelpers.ParseQuery(response.Headers.Location!.Query).ToDictionary(p => p.Key, p => p.Value.ToString());
+    }
+
+    private async Task<string> GetCodeAsync(Dictionary<string, string?>? changes = null) =>
+        CallbackParameters(await _browser.GetAsync(AuthorizeUrl(changes)))["code"];
+
+    private Task<HttpResponseMessage> TokenAsync(Dictionary<string, string> changes)
+    {
+        var form = new Dictionary<string, string>
+        {
+            ["client_id"] = "web",
+            ["client_secret"] = LoginServerFactory.ClientSecret,
+        };
+        foreach (var (name, value) in changes)
+        {
+            form[name] = value;
+        }
+
+        return _browser.Http.PostAsync("/connect/token", new FormUrlEncodedContent(form));
+    }
+
+    private Task<HttpResponseMessage> RedeemAsync(string code, string verifier = Verifier, string? secret = null) =>
+        TokenAsync(new()
+        {
+            ["grant_type"] = "authorization_code",
+            ["code"] = code,
+            ["code_verifier"] = verifier,
+            ["redirect_uri"] = LoginServerFactory.RedirectUri,
+            ["client_secret"] = secret ?? LoginServerFactory.ClientSecret,
+        });
+
+    private Task<HttpResponseMessage> RefreshAsync(string token) =>
+        TokenAsync(new() { ["grant_type"] = "refresh_token", ["refresh_token"] = token });
+
+    private static async Task<JsonElement> JsonAsync(HttpResponseMessage response) =>
+        await response.Content.ReadFromJsonAsync<JsonElement>();
+
+    private static async Task FailsWithAsync(HttpResponseMessage response, string error)
+    {
+        Assert.False(response.IsSuccessStatusCode);
+        Assert.Equal(error, (await JsonAsync(response)).GetProperty("error").GetString());
+    }
+
+    private static JsonElement Claims(string jwt) =>
+        JsonDocument.Parse(WebEncoders.Base64UrlDecode(jwt.Split('.')[1])).RootElement;
+
+    private async Task<(Data.ApplicationUser User, JsonElement Tokens)> SignInAndGetTokensAsync()
+    {
+        var user = await server.CreateUserAsync();
+        await _browser.SignInAsync(user.Email!);
+        var response = await RedeemAsync(await GetCodeAsync());
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (user, await JsonAsync(response));
+    }
+
+    private static string Text(JsonElement json, string name) => json.GetProperty(name).GetString()!;
+
+    [Fact]
+    public async Task Discovery_offers_only_the_secure_flow()
+    {
+        var document = await JsonAsync(await _browser.GetAsync("/.well-known/openid-configuration"));
+        Assert.Equal("https://login.test/", Text(document, "issuer"));
+        string[] List(string name) => [.. document.GetProperty(name).EnumerateArray().Select(v => v.GetString()!)];
+        Assert.Equal(["S256"], List("code_challenge_methods_supported"));
+        Assert.Equal(["code"], List("response_types_supported"));
+        Assert.Equal(["authorization_code", "refresh_token"], List("grant_types_supported").Order());
+    }
+
+    [Fact]
+    public async Task Signing_in_through_an_app_returns_to_it_with_tokens()
+    {
+        var user = await server.CreateUserAsync();
+        var challenge = await _browser.GetAsync(AuthorizeUrl());
+        challenge.RedirectsTo("https://login.test/account/login");
+        var signedIn = await _browser.SignInAsync(user.Email!, page: challenge.Headers.Location!.PathAndQuery);
+        signedIn.RedirectsTo("/connect/authorize");
+        var callback = CallbackParameters(await _browser.GetAsync(signedIn.Headers.Location!.OriginalString));
+        Assert.Equal("some-state", callback["state"]);
+
+        var tokens = await JsonAsync(await RedeemAsync(callback["code"]));
+        var id = Claims(Text(tokens, "id_token"));
+        Assert.Equal(user.Id.ToString(), Text(id, "sub"));
+        Assert.Equal("some-nonce", Text(id, "nonce"));
+        Assert.Equal("web", Text(id, "aud"));
+        Assert.Equal("Ada Lovelace", Text(id, "name"));
+        Assert.InRange(id.GetProperty("auth_time").GetInt64(), DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeSeconds(),
+            DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+        var access = Claims(Text(tokens, "access_token"));
+        Assert.Equal(user.Id.ToString(), Text(access, "sub"));
+        Assert.False(access.TryGetProperty("email", out _));
+
+        var request = new HttpRequestMessage(HttpMethod.Get, "/connect/userinfo");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Text(tokens, "access_token"));
+        var info = await JsonAsync(await _browser.Http.SendAsync(request, TestContext.Current.CancellationToken));
+        Assert.Equal(user.Email, Text(info, "email"));
+        Assert.True(info.GetProperty("email_verified").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("redirect_uri", "https://evil.test/callback")]
+    [InlineData("client_id", "unknown")]
+    public async Task Untrusted_requests_are_never_redirected(string name, string value)
+    {
+        var response = await _browser.GetAsync(AuthorizeUrl(new() { [name] = value }));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("code_challenge", null)]
+    [InlineData("code_challenge_method", "plain")]
+    [InlineData("response_type", "token")]
+    public async Task Insecure_requests_are_refused(string name, string? value)
+    {
+        var changes = new Dictionary<string, string?> { [name] = value };
+        if (value is null)
+        {
+            changes["code_challenge_method"] = null;
+        }
+
+        var response = await _browser.GetAsync(AuthorizeUrl(changes));
+        var location = response.Headers.Location?.OriginalString ?? "";
+        Assert.DoesNotContain("/account/login", location);
+        Assert.DoesNotContain("code=", location);
+        Assert.True(response.StatusCode == HttpStatusCode.BadRequest || location.Contains("error="));
+    }
+
+    [Fact]
+    public async Task Codes_need_the_right_verifier_and_secret_and_work_once()
+    {
+        var user = await server.CreateUserAsync();
+        await _browser.SignInAsync(user.Email!);
+        await FailsWithAsync(await RedeemAsync(await GetCodeAsync(), verifier: new string('x', 50)), "invalid_grant");
+        await FailsWithAsync(await RedeemAsync(await GetCodeAsync(), secret: "wrong"), "invalid_client");
+
+        var code = await GetCodeAsync();
+        Assert.Equal(HttpStatusCode.OK, (await RedeemAsync(code)).StatusCode);
+        await FailsWithAsync(await RedeemAsync(code), "invalid_grant");
+    }
+
+    [Fact]
+    public async Task Mobile_apps_can_sign_in_without_a_secret()
+    {
+        var user = await server.CreateUserAsync();
+        await _browser.SignInAsync(user.Email!);
+        const string redirect = "com.example.app:/callback";
+        var response = await _browser.GetAsync(AuthorizeUrl(new() { ["client_id"] = "mobile", ["redirect_uri"] = redirect }));
+        response.RedirectsTo(redirect);
+        var code = QueryHelpers.ParseQuery(response.Headers.Location!.Query)["code"].ToString();
+        var tokens = await _browser.Http.PostAsync("/connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["client_id"] = "mobile",
+            ["grant_type"] = "authorization_code",
+            ["code"] = code,
+            ["code_verifier"] = Verifier,
+            ["redirect_uri"] = redirect,
+        }), TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, tokens.StatusCode);
+    }
+
+    [Fact]
+    public async Task Refreshing_keeps_the_original_sign_in_time()
+    {
+        var (_, tokens) = await SignInAndGetTokensAsync();
+        var refreshed = await JsonAsync(await RefreshAsync(Text(tokens, "refresh_token")));
+        Assert.NotEqual(Text(tokens, "refresh_token"), Text(refreshed, "refresh_token"));
+        Assert.Equal(Claims(Text(tokens, "id_token")).GetProperty("auth_time").GetInt64(),
+            Claims(Text(refreshed, "id_token")).GetProperty("auth_time").GetInt64());
+    }
+
+    [Fact]
+    public async Task Changing_the_password_stops_apps_refreshing()
+    {
+        var (_, tokens) = await SignInAndGetTokensAsync();
+        (await _browser.SubmitAsync("/account/change-password", new()
+        {
+            ["CurrentPassword"] = LoginServerFactory.Password,
+            ["NewPassword"] = "a different long phrase",
+        })).RedirectsTo("/account/profile");
+        await FailsWithAsync(await RefreshAsync(Text(tokens, "refresh_token")), "invalid_grant");
+    }
+
+    [Fact]
+    public async Task Apps_can_revoke_a_refresh_token()
+    {
+        var (_, tokens) = await SignInAndGetTokensAsync();
+        var response = await _browser.Http.PostAsync("/connect/revoke", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["client_id"] = "web",
+            ["client_secret"] = LoginServerFactory.ClientSecret,
+            ["token"] = Text(tokens, "refresh_token"),
+        }), TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await FailsWithAsync(await RefreshAsync(Text(tokens, "refresh_token")), "invalid_grant");
+    }
+
+    [Fact]
+    public async Task Silent_sign_in_fails_cleanly_when_signed_out()
+    {
+        var callback = CallbackParameters(await _browser.GetAsync(AuthorizeUrl(new() { ["prompt"] = "none" })));
+        Assert.Equal("login_required", callback["error"]);
+    }
+
+    [Theory]
+    [InlineData("prompt", "login")]
+    [InlineData("max_age", "0")]
+    public async Task Apps_can_demand_a_fresh_sign_in(string name, string value)
+    {
+        var user = await server.CreateUserAsync();
+        await _browser.SignInAsync(user.Email!);
+        await Task.Delay(1100);
+        var challenge = await _browser.GetAsync(AuthorizeUrl(new() { [name] = value }));
+        challenge.RedirectsTo("https://login.test/account/login");
+
+        var signedIn = await _browser.SignInAsync(user.Email!, page: challenge.Headers.Location!.PathAndQuery);
+        var callback = CallbackParameters(await _browser.GetAsync(signedIn.Headers.Location!.OriginalString));
+        Assert.Contains("code", callback);
+    }
+
+    [Fact]
+    public async Task Only_an_app_the_user_signed_in_to_can_sign_them_out()
+    {
+        var (_, tokens) = await SignInAndGetTokensAsync();
+        (await _browser.GetAsync("/connect/logout")).RedirectsTo("/account/logout");
+        Assert.True(await _browser.IsSignedInAsync());
+
+        var url = QueryHelpers.AddQueryString("/connect/logout", new Dictionary<string, string?>
+        {
+            ["id_token_hint"] = Text(tokens, "id_token"),
+            ["post_logout_redirect_uri"] = "https://app.test/signed-out",
+        });
+        (await _browser.GetAsync(url)).RedirectsTo("https://app.test/signed-out");
+        Assert.False(await _browser.IsSignedInAsync());
+    }
+
+    [Fact]
+    public async Task Cleaning_up_tokens_runs_and_keeps_current_ones()
+    {
+        var (_, tokens) = await SignInAndGetTokensAsync();
+        await ExpiredTokenCleanup.PruneAsync(
+            server.Services.GetRequiredService<IServiceScopeFactory>(), TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, (await RefreshAsync(Text(tokens, "refresh_token"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Changing_the_password_signs_out_other_devices_only()
+    {
+        await using var ownServer = new LoginServerFactory();
+        // Check on every request instead of once a minute.
+        ownServer.Services.GetRequiredService<IOptions<SecurityStampValidatorOptions>>().Value.ValidationInterval = TimeSpan.Zero;
+        var user = await ownServer.CreateUserAsync();
+        var (here, elsewhere) = (ownServer.CreateBrowser(), ownServer.CreateBrowser());
+        await here.SignInAsync(user.Email!);
+        await elsewhere.SignInAsync(user.Email!);
+        Assert.True(await elsewhere.IsSignedInAsync());
+
+        await here.SubmitAsync("/account/change-password", new()
+        {
+            ["CurrentPassword"] = LoginServerFactory.Password,
+            ["NewPassword"] = "a different long phrase",
+        });
+        Assert.True(await here.IsSignedInAsync());
+        Assert.False(await elsewhere.IsSignedInAsync());
+
+        // The original sign-in time survives, so apps that set a generous max_age don't ask again.
+        CallbackParameters(await here.GetAsync(AuthorizeUrl(new() { ["max_age"] = "3600" })));
+    }
+}

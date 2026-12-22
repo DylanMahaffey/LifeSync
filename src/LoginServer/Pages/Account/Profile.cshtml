@@ -1,0 +1,21 @@
+@page "/account/profile"
+@model LoginServer.Pages.Account.ProfileModel
+@{ ViewData["Title"] = "Your profile"; }
+<p>Signed in as <strong>@Model.Email</strong></p>
+<form method="post">
+    <div asp-validation-summary="ModelOnly"></div>
+    <label asp-for="DisplayName"></label>
+    <input asp-for="DisplayName" autocomplete="name" />
+    <span asp-validation-for="DisplayName"></span>
+    <label asp-for="GivenName"></label>
+    <input asp-for="GivenName" autocomplete="given-name" />
+    <span asp-validation-for="GivenName"></span>
+    <label asp-for="FamilyName"></label>
+    <input asp-for="FamilyName" autocomplete="family-name" />
+    <span asp-validation-for="FamilyName"></span>
+    <button>Save profile</button>
+</form>
+<h2>Security</h2>
+<p><a asp-page="ChangePassword">Change password</a></p>
+<p><a asp-page="Mfa">Authenticator app</a>: @(Model.MfaEnabled ? "on" : "off")</p>
+<p><a asp-page="Logout">Sign out</a></p>

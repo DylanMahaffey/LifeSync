@@ -1,0 +1,83 @@
+# Platform
+
+A central login for several web apps, and later their mobile apps. Back-end services live in `src`.
+
+| Folder | What it is |
+|---|---|
+| `src/LoginServer` | Accounts, profiles and OpenID Connect sign-in (ASP.NET Core Identity + OpenIddict) |
+| `samples/SampleApp` | The smallest web app that signs in through the login server |
+| `tests/LoginServer.Tests` | Unit tests, and integration tests that run the server in memory |
+| `tests/EndToEnd.Tests` | Real-browser tests across both apps, using the installed Microsoft Edge |
+
+## Run it
+
+Needs the .NET 10 SDK and Docker Desktop. Once per computer, trust the local HTTPS certificate:
+
+    dotnet dev-certs https --trust
+
+Start PostgreSQL. It keeps running in the background until `docker compose down`:
+
+    docker compose up -d --wait
+
+Then, in two terminals:
+
+    dotnet run --project src/LoginServer
+    dotnet run --project samples/SampleApp
+
+Open https://localhost:7101. In development, emails (such as the confirmation link) are printed in the login
+server's terminal. Data survives restarts; `docker compose down --volumes` deletes it.
+
+## Test it
+
+    dotnet test --solution Platform.slnx
+
+Docker must be running. The tests start their own temporary PostgreSQL and never touch your development data.
+
+Set `E2E_BROWSER=chrome` to use Chrome instead of Edge.
+
+## Lint it
+
+Every build checks the code against .NET's recommended rules and `.editorconfig`, and fails on any problem. To fix
+formatting and most style problems automatically:
+
+    dotnet format Platform.slnx
+
+## Add an app
+
+Add an entry to `LoginServer:Clients`. Server-side web apps get a `ClientSecret`; mobile apps set `Native: true`
+and have none. Both use the authorization code flow with PKCE. Browser-only apps should sign in through their own
+small server, as the sample does, so tokens never reach the page.
+
+Microservices validate access tokens with the keys published at `/.well-known/openid-configuration`. The tokens hold
+only the user's ID (`sub`); names and email come from `/connect/userinfo`. Before the first API service, define a
+scope and audience for it so that a token for one service isn't accepted by another.
+
+## Change the database
+
+    dotnet tool restore
+    dotnet ef migrations add <Name> --project src/LoginServer --output-dir Data/Migrations
+
+Set `ASPNETCORE_ENVIRONMENT=Development` first. Development applies migrations at startup; elsewhere, apply them when deploying.
+
+## Before production
+
+The server refuses to start outside development without these settings. Keep secrets in environment variables or a
+secret store, not in this repository.
+
+- `ConnectionStrings:Login`, and `LoginServer:PublicUrl` (https)
+- `LoginServer:DataProtectionKeysPath`: private, backed-up storage. Losing these keys locks out everyone who uses MFA.
+- `LoginServer:SigningCertificate` and `EncryptionCertificate`: `Path` and `Password` of a PFX file
+- `LoginServer:Smtp`: `Host`, `Port`, `From`, `UserName`, `Password`
+
+Still to do:
+
+- Connect to PostgreSQL over TLS (`SSL Mode=VerifyFull`), as a user with access to this database only.
+- Behind a proxy, configure forwarded headers for that proxy only. Otherwise all users share one rate limit.
+- Check new passwords against a list of breached ones.
+
+## Known limits
+
+- Signing out ends the central session and the app you signed out from. Other apps keep their own session until it expires.
+- After a password change, access tokens already issued last up to 15 minutes. Other browsers are signed out within about a minute.
+- An authenticator code can be used again while it is still valid.
+- Users can't yet change their email address or delete their account.

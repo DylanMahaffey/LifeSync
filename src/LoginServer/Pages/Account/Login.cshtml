@@ -1,0 +1,17 @@
+@page "/account/login"
+@model LoginServer.Pages.Account.LoginModel
+@{ ViewData["Title"] = "Sign in"; }
+<form method="post">
+    <div asp-validation-summary="ModelOnly"></div>
+    <input type="hidden" asp-for="ReturnUrl" />
+    <label asp-for="Email"></label>
+    <input asp-for="Email" autocomplete="username" />
+    <span asp-validation-for="Email"></span>
+    <label asp-for="Password"></label>
+    <input asp-for="Password" autocomplete="current-password" />
+    <span asp-validation-for="Password"></span>
+    <label class="inline"><input asp-for="RememberMe" /> Keep me signed in</label>
+    <button>Sign in</button>
+</form>
+<p><a asp-page="ForgotPassword">Forgot your password?</a></p>
+<p>New here? <a asp-page="Register">Create an account</a></p>
