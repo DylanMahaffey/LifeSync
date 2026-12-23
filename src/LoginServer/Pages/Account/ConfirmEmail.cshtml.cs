@@ -3,7 +3,6 @@ using LoginServer.Accounts;
 using LoginServer.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace LoginServer.Pages.Account;
 
@@ -12,18 +11,11 @@ namespace LoginServer.Pages.Account;
 /// register a stranger's email with their own password and wait for the stranger to click the link.
 /// </summary>
 public class ConfirmEmailModel(
-    UserManager<ApplicationUser> users, AccountSecurity security, ILogger<ConfirmEmailModel> logger) : PageModel
+    UserManager<ApplicationUser> users, AccountSecurity security, SourceApp source,
+    ILogger<ConfirmEmailModel> logger) : EmailLinkModel(source)
 {
-    [BindProperty(SupportsGet = true)]
-    public string UserId { get; set; } = "";
-
-    [BindProperty(SupportsGet = true)]
-    public string Token { get; set; } = "";
-
     [BindProperty, Required, StringLength(128), DataType(DataType.Password)]
     public string Password { get; set; } = "";
-
-    public void OnGet() => ModelState.Clear();
 
     public async Task<IActionResult> OnPostAsync()
     {
@@ -43,6 +35,6 @@ public class ConfirmEmailModel(
 
         logger.LogInformation("User {UserId} confirmed their email", user.Id);
         TempData["Status"] = "Your email is confirmed. You can sign in now.";
-        return RedirectToPage("Login");
+        return Redirect(SignInAddress);
     }
 }

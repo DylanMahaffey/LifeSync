@@ -110,7 +110,9 @@ yourself, install k6, then:
 
 ## Add an app
 
-Add an entry to `LoginServer:Clients`. Server-side web apps get a `ClientSecret`; mobile apps set `Native: true`
+Add an entry to `LoginServer:Clients`. Set its `SignInUrl` to the address in the app that starts signing in, so people
+get back to the app after creating an account or resetting a password. Server-side web apps get a `ClientSecret`;
+mobile apps set `Native: true`
 and have none. Both use the authorization code flow with PKCE. Browser-only apps should sign in through their own
 small server, as the sample does, so tokens never reach the page.
 
@@ -147,7 +149,6 @@ signed out of the app each time it restarts.
 
 ## Known limits
 
-- Someone who creates an account from the recipe app isn't sent back to it after confirming their email.
 - Signing out ends the central session and the app you signed out from. Other apps keep their own session until it expires.
 - After a password change, access tokens already issued last up to 15 minutes. Other browsers are signed out within about a minute.
 - An authenticator code can be used again while it is still valid.

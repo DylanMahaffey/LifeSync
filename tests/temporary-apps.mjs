@@ -43,10 +43,11 @@ const answers = (url) => new Promise((done) => {
 });
 
 // The login server's settings for an app that signs people in.
-const client = (index, id, url) => Object.fromEntries(Object.entries({
+const client = (index, id, url, signInPath) => Object.fromEntries(Object.entries({
   ClientId: id,
   DisplayName: id,
   ClientSecret: clientSecret,
+  SignInUrl: `${url}${signInPath}`,
   RedirectUris__0: `${url}/signin-oidc`,
   PostLogoutRedirectUris__0: `${url}/signout-callback-oidc`,
 }).map(([name, value]) => [`LoginServer__Clients__${index}__${name}`, value]));
@@ -84,8 +85,8 @@ async function main() {
   await start("src/LoginServer", loginUrl, `${loginUrl}/health`, {
     ConnectionStrings__Login: `Host=127.0.0.1;Port=${port};Database=login;Username=postgres;Password=temporary`,
     LoginServer__PublicUrl: loginUrl,
-    ...client(0, "sample-app", sampleUrl),
-    ...client(1, "recipes", recipesUrl),
+    ...client(0, "sample-app", sampleUrl, "/me"),
+    ...client(1, "recipes", recipesUrl, "/sign-in"),
     ...(forLoadTests && { LoginServer__AccountPostsPerMinute: "1000000", Logging__LogLevel__Default: "Warning" }),
   });
   if (forLoadTests) {

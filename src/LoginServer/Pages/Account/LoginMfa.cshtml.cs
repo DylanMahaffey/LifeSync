@@ -19,7 +19,7 @@ public class LoginMfaModel(LoginSignInManager signIn, ILogger<LoginMfaModel> log
     public async Task<IActionResult> OnGetAsync()
     {
         ModelState.Clear();
-        return await signIn.GetTwoFactorAuthenticationUserAsync() is null ? RedirectToPage("Login") : Page();
+        return await signIn.GetTwoFactorAuthenticationUserAsync() is null ? RedirectToPage("Login", new { ReturnUrl }) : Page();
     }
 
     public async Task<IActionResult> OnPostAsync()
@@ -27,7 +27,7 @@ public class LoginMfaModel(LoginSignInManager signIn, ILogger<LoginMfaModel> log
         var user = await signIn.GetTwoFactorAuthenticationUserAsync();
         if (user is null)
         {
-            return RedirectToPage("Login");
+            return RedirectToPage("Login", new { ReturnUrl });
         }
 
         if (!ModelState.IsValid)

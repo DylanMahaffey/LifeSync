@@ -87,12 +87,35 @@ public class RecipesTests(Apps apps)
     }
 
     [Fact]
-    public async Task Create_an_account_opens_the_sign_up_page()
+    public async Task Someone_who_creates_an_account_comes_back_to_the_app()
     {
         var page = await apps.NewPageAsync();
         await page.GotoAsync(apps.RecipesUrl);
         await Link(page, "Create an account").ClickAsync();
-        await Expect(page).ToHaveURLAsync($"{apps.LoginUrl}/account/register");
+        var email = await apps.FillInRegistrationAsync(page);
+        await Apps.SignInAsync(page, email);
+        await Expect(page).ToHaveURLAsync($"{apps.RecipesUrl}/");
+        await Expect(Hello(page)).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task Someone_who_resets_their_password_comes_back_to_the_app()
+    {
+        const string newPassword = "a different long phrase";
+        var page = await apps.NewPageAsync();
+        var email = await apps.RegisterAsync(page);
+        await page.GotoAsync(apps.RecipesUrl);
+        await Link(page, "Sign in").ClickAsync();
+        await Link(page, "Forgot your password?").ClickAsync();
+        await page.GetByLabel("Email").FillAsync(email);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Email me a link" }).ClickAsync();
+        await page.GotoAsync(await apps.Mailbox.WaitForLinkAsync(email, "Reset your password"));
+        await page.GetByLabel("New password").FillAsync(newPassword);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Change password" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Status)).ToContainTextAsync("Your password is changed");
+        await Apps.SignInAsync(page, email, newPassword);
+        await Expect(page).ToHaveURLAsync($"{apps.RecipesUrl}/");
+        await Expect(Hello(page)).ToBeVisibleAsync();
     }
 
     [Fact]

@@ -3,13 +3,13 @@ using LoginServer.Accounts;
 using LoginServer.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace LoginServer.Pages.Account;
 
 public class RegisterModel(
-    UserManager<ApplicationUser> users, AccountSecurity security, AccountEmails emails, ILogger<RegisterModel> logger)
-    : PageModel
+    UserManager<ApplicationUser> users, AccountSecurity security, AccountEmails emails, SourceApp source,
+    ILogger<RegisterModel> logger)
+    : FromAppModel(source)
 {
     [BindProperty, Required, StringLength(100), Display(Name = "Name")]
     public string DisplayName { get; set; } = "";
@@ -48,8 +48,8 @@ public class RegisterModel(
         if (await users.FindByEmailAsync(user.Email) is { } existing)
         {
             security.SpendPasswordCheckTime(Password);
-            await emails.SendAlreadyRegisteredAsync(existing);
-            return RedirectToPage("CheckEmail");
+            await emails.SendAlreadyRegisteredAsync(existing, App);
+            return RedirectToPage("CheckEmail", new { App });
         }
 
         var result = await users.CreateAsync(user, Password);
@@ -60,8 +60,8 @@ public class RegisterModel(
         }
 
         logger.LogInformation("User {UserId} registered", user.Id);
-        await emails.SendConfirmationAsync(user);
-        return RedirectToPage("CheckEmail");
+        await emails.SendConfirmationAsync(user, App);
+        return RedirectToPage("CheckEmail", new { App });
     }
 
     private void AddErrors(IdentityResult result)

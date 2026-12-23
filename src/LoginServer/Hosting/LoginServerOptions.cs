@@ -45,6 +45,9 @@ public class ClientOptions
     /// <summary>Set for server-side web apps. Leave empty for mobile apps, which can't keep a secret.</summary>
     public string? ClientSecret { get; set; }
     public bool Native { get; set; }
+
+    /// <summary>The address in the app that starts signing in. People go there after creating an account.</summary>
+    public Uri? SignInUrl { get; set; }
     public List<Uri> RedirectUris { get; set; } = [];
     public List<Uri> PostLogoutRedirectUris { get; set; } = [];
 

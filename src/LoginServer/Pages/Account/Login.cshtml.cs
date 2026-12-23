@@ -6,7 +6,8 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace LoginServer.Pages.Account;
 
 public class LoginModel(
-    LoginSignInManager signIn, AccountSecurity security, AccountEmails emails, ILogger<LoginModel> logger) : PageModel
+    LoginSignInManager signIn, AccountSecurity security, AccountEmails emails, SourceApp source,
+    ILogger<LoginModel> logger) : PageModel
 {
     [BindProperty(SupportsGet = true)]
     public string? ReturnUrl { get; set; }
@@ -19,6 +20,9 @@ public class LoginModel(
 
     [BindProperty, Display(Name = "Keep me signed in")]
     public bool RememberMe { get; set; }
+
+    /// <summary>The ID of the app this person came from.</summary>
+    public string? App => source.FromReturnUrl(ReturnUrl);
 
     public void OnGet() => ModelState.Clear();
 
@@ -51,8 +55,8 @@ public class LoginModel(
         if (result.IsNotAllowed && await security.VerifyPasswordAsync(user, Password))
         {
             // Only someone who knows the password learns that the account is waiting for confirmation.
-            await emails.SendConfirmationAsync(user);
-            return RedirectToPage("CheckEmail");
+            await emails.SendConfirmationAsync(user, App);
+            return RedirectToPage("CheckEmail", new { App });
         }
 
         if (result.IsLockedOut)

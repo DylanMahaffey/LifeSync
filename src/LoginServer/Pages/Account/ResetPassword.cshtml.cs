@@ -3,24 +3,15 @@ using LoginServer.Accounts;
 using LoginServer.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace LoginServer.Pages.Account;
 
 public class ResetPasswordModel(
-    UserManager<ApplicationUser> users, AccountSecurity security, AccountEmails emails,
-    ILogger<ResetPasswordModel> logger) : PageModel
+    UserManager<ApplicationUser> users, AccountSecurity security, AccountEmails emails, SourceApp source,
+    ILogger<ResetPasswordModel> logger) : EmailLinkModel(source)
 {
-    [BindProperty(SupportsGet = true)]
-    public string UserId { get; set; } = "";
-
-    [BindProperty(SupportsGet = true)]
-    public string Token { get; set; } = "";
-
     [BindProperty, Required, StringLength(128), DataType(DataType.Password), Display(Name = "New password")]
     public string Password { get; set; } = "";
-
-    public void OnGet() => ModelState.Clear();
 
     public async Task<IActionResult> OnPostAsync()
     {
@@ -56,6 +47,6 @@ public class ResetPasswordModel(
         emails.SendSecurityNotice(user, "Your password was reset.");
         logger.LogInformation("User {UserId} reset their password", user.Id);
         TempData["Status"] = "Your password is changed. Sign in with the new one.";
-        return RedirectToPage("Login");
+        return Redirect(SignInAddress);
     }
 }

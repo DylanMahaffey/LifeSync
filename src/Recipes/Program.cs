@@ -62,7 +62,7 @@ app.MapGet("/api/me", (ClaimsPrincipal user) => new { user.Identity?.Name });
 app.MapGet("/sign-in", () => Results.Challenge(
     new AuthenticationProperties { RedirectUri = "/" }, [OpenIdConnectDefaults.AuthenticationScheme]));
 
-app.MapGet("/create-account", () => Results.Redirect($"{login["Authority"]}/account/register"));
+app.MapGet("/create-account", () => Results.Redirect($"{login["Authority"]}/account/register?app={login["ClientId"]}"));
 
 // The SameSite=Lax cookie isn't sent with posts from other sites, so they can't trigger this.
 app.MapPost("/sign-out", (ClaimsPrincipal user) => user.Identity?.IsAuthenticated == true
