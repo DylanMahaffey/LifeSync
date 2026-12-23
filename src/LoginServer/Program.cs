@@ -182,6 +182,7 @@ app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapOpenIdEndpoints();
 app.MapRazorPages();
+app.MapFallbackToPage("/NotFound");
 app.MapGet("/", () => Results.Redirect("/account/profile"));
 app.Run();
 

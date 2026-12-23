@@ -1,0 +1,144 @@
+using LoginServer.Tests;
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace EndToEnd.Tests;
+
+/// <summary>Every page of every app, with its errors. Add each new page here.</summary>
+public class AccessibilityTests(Apps apps)
+{
+    private static Task PressAsync(IPage page, string button) =>
+        page.GetByRole(AriaRole.Button, new() { Name = button, Exact = true }).ClickAsync();
+
+    private static Task HasHeadingAsync(IPage page, string name) =>
+        Expect(page.GetByRole(AriaRole.Heading, new() { Name = name, Level = 1 })).ToBeVisibleAsync();
+
+    [Theory]
+    [InlineData("/account/login")]
+    [InlineData("/account/register")]
+    [InlineData("/account/forgot-password")]
+    [InlineData("/account/check-email")]
+    [InlineData("/account/confirm-email")]
+    [InlineData("/account/reset-password")]
+    [InlineData("/account/logout")]
+    [InlineData("/error")]
+    [InlineData("/no-such-page")]
+    public async Task Login_pages_are_accessible(string path)
+    {
+        var page = await apps.NewPageAsync();
+        await page.GotoAsync(apps.LoginUrl + path);
+        await page.IsAccessibleAsync();
+    }
+
+    [Theory]
+    [InlineData("/account/login", "Sign in")]
+    [InlineData("/account/register", "Create account")]
+    [InlineData("/account/forgot-password", "Email me a link")]
+    [InlineData("/account/confirm-email", "Confirm email")]
+    [InlineData("/account/reset-password", "Change password")]
+    public async Task Empty_forms_show_accessible_errors(string path, string button)
+    {
+        var page = await apps.NewPageAsync();
+        await page.GotoAsync(apps.LoginUrl + path);
+        await PressAsync(page, button);
+        await Expect(page.Locator(".field-validation-error").First).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
+    }
+
+    [Fact]
+    public async Task Errors_about_a_whole_form_are_accessible()
+    {
+        var page = await apps.NewPageAsync();
+        await page.GotoAsync($"{apps.LoginUrl}/account/login");
+        await Apps.SignInAsync(page, "nobody@example.test", "not the password");
+        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("don't match");
+        await page.IsAccessibleAsync();
+    }
+
+    [Fact]
+    public async Task Signed_in_pages_are_accessible()
+    {
+        var page = await apps.NewPageAsync();
+        var email = await apps.RegisterAsync(page);
+        await page.IsAccessibleAsync(); // Sign in, with a message.
+        await Apps.SignInAsync(page, email);
+        await HasHeadingAsync(page, "Your profile");
+        await page.IsAccessibleAsync();
+        await page.Locator("[name=DisplayName]").FillAsync("");
+        await PressAsync(page, "Save profile");
+        await page.IsAccessibleAsync();
+
+        await page.GotoAsync($"{apps.LoginUrl}/account/change-password");
+        await page.IsAccessibleAsync();
+        await PressAsync(page, "Change password");
+        await page.IsAccessibleAsync();
+    }
+
+    [Fact]
+    public async Task Two_step_pages_are_accessible()
+    {
+        var page = await apps.NewPageAsync();
+        var email = await apps.RegisterAsync(page);
+        await Apps.SignInAsync(page, email);
+        await HasHeadingAsync(page, "Your profile");
+        await page.GotoAsync($"{apps.LoginUrl}/account/mfa");
+        await page.IsAccessibleAsync();
+        await PressAsync(page, "Turn on two-step sign-in");
+        await page.IsAccessibleAsync();
+
+        var key = await page.Locator("#authenticator-key").InnerTextAsync();
+        await page.Locator("[name=Code]").FillAsync(Totp.Code(key));
+        await page.Locator("[name=Password]").FillAsync(Apps.Password);
+        await PressAsync(page, "Turn on two-step sign-in");
+        await Expect(page.Locator("#recovery-codes")).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
+
+        var otherDevice = await apps.NewPageAsync();
+        await otherDevice.GotoAsync($"{apps.LoginUrl}/account/login");
+        await Apps.SignInAsync(otherDevice, email);
+        await HasHeadingAsync(otherDevice, "Enter your code");
+        await otherDevice.IsAccessibleAsync();
+        await otherDevice.Locator("[name=Code]").FillAsync("not a code");
+        await PressAsync(otherDevice, "Continue");
+        await Expect(otherDevice.GetByRole(AriaRole.Alert)).ToBeVisibleAsync();
+        await otherDevice.IsAccessibleAsync();
+    }
+
+    [Fact]
+    public async Task Recipe_pages_are_accessible()
+    {
+        var page = await apps.NewPageAsync();
+        await page.GotoAsync(apps.RecipesUrl);
+        await HasHeadingAsync(page, "LifeSync Recipes");
+        await page.IsAccessibleAsync();
+
+        var email = await apps.RegisterAsync(page);
+        await page.GotoAsync($"{apps.RecipesUrl}/sign-in");
+        await Apps.SignInAsync(page, email);
+        await HasHeadingAsync(page, "Hello, Ada Lovelace");
+        await page.IsAccessibleAsync();
+
+        await page.RouteAsync("**/api/me", route => route.FulfillAsync(new() { Status = 500 }));
+        await page.ReloadAsync();
+        await Expect(page.GetByRole(AriaRole.Alert)).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
+    }
+
+    [Fact]
+    public async Task Sample_app_pages_are_accessible()
+    {
+        var page = await apps.NewPageAsync();
+        await page.GotoAsync(apps.SampleUrl);
+        await page.IsAccessibleAsync();
+        Assert.Equal(404, (await page.GotoAsync($"{apps.SampleUrl}/no-such-page"))!.Status);
+        await page.IsAccessibleAsync();
+
+        var email = await apps.RegisterAsync(page);
+        await page.GotoAsync($"{apps.SampleUrl}/me");
+        await Apps.SignInAsync(page, email);
+        await HasHeadingAsync(page, "My details");
+        await page.IsAccessibleAsync();
+        await page.GotoAsync(apps.SampleUrl);
+        await page.IsAccessibleAsync();
+    }
+}

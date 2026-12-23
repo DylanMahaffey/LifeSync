@@ -20,6 +20,7 @@ start of the recipe app, and a small sample app. This page says where things are
 | Add a unit or integration test | [tests/LoginServer.Tests](tests/LoginServer.Tests) |
 | Add a test of a React page | Next to the page in [src/Recipes/web/src](src/Recipes/web/src), named `<Page>.test.tsx` |
 | Add a browser test | [tests/EndToEnd.Tests](tests/EndToEnd.Tests) |
+| Check that a new page is accessible | Add it to [AccessibilityTests.cs](tests/EndToEnd.Tests/AccessibilityTests.cs) |
 | Try a change without touching real data | [tests/temporary-apps.mjs](tests/temporary-apps.mjs) |
 | Change the checks that run on GitHub | [.github/workflows](.github/workflows) |
 | Add or upgrade a package | [Directory.Packages.props](Directory.Packages.props) for .NET, or [package.json](src/Recipes/web/package.json) for React, after asking (rule 8) |

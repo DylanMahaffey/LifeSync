@@ -34,7 +34,10 @@ export function App() {
     case "failed":
       return (
         <main>
-          <p role="alert">Something went wrong. Reload the page to try again.</p>
+          <div role="alert">
+            <h1>Something went wrong</h1>
+            <p>Reload the page to try again.</p>
+          </div>
         </main>
       );
     case "ready":

@@ -31,7 +31,7 @@ else
     <form method="post">
     <div asp-validation-summary="ModelOnly"></div>
     <label asp-for="Code"></label>
-    <input asp-for="Code" autocomplete="one-time-code" inputmode="numeric" />
+    <input asp-for="Code" autocomplete="one-time-code" inputmode="numeric" aria-required="true" />
     <span asp-validation-for="Code"></span>
     <label asp-for="Password"></label>
     <input asp-for="Password" autocomplete="current-password" />

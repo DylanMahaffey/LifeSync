@@ -124,6 +124,14 @@ public class AccountTests(LoginServerFactory server) : IClassFixture<LoginServer
     }
 
     [Fact]
+    public async Task Unknown_addresses_show_a_page_with_a_not_found_status()
+    {
+        var response = await _browser.GetAsync("/no-such-page");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Contains("Page not found", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task Forms_without_an_antiforgery_token_are_rejected()
     {
         var response = await _browser.Http.PostAsync("/account/login",
