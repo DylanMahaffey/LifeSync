@@ -60,6 +60,10 @@ jobs:
         working-directory: src/Recipes/web
         run: npm run lint
 
+      - name: Test the React code
+        working-directory: src/Recipes/web
+        run: npm test
+
       - name: Check formatting
         run: dotnet format Platform.slnx --no-restore --verify-no-changes
 

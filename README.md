@@ -38,8 +38,11 @@ server's terminal. Data survives restarts; `docker compose down --volumes` delet
 ## Test it
 
     dotnet test --solution Platform.slnx
+    npm test --prefix src/Recipes/web
 
-Docker must be running. The tests start their own temporary PostgreSQL and never touch your development data.
+The second command tests the React pages in a simulated browser, using Vitest. It needs a build first.
+
+Docker must be running for the first. Its tests start their own temporary PostgreSQL and never touch your development data.
 
 Set `E2E_BROWSER=chrome` to use Chrome instead of Edge.
 
