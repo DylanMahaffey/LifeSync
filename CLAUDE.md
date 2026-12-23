@@ -10,7 +10,13 @@ No code is edited until the plan is approved.
 
 ## 2. Show the blast radius
 
-Every plan says what the proposed changes could affect:
+Every plan gives each change a score, with the reason:
+
+- **Small:** documents, tests, or one contained change that is easy to undo
+- **Medium:** something users would notice, a new package or tool, or a check that can block merging
+- **High:** sign-in, tokens, permissions, stored data, or anything that is hard to undo
+
+When unsure, use the higher score. Every plan also says what the proposed changes could affect:
 
 - **Files:** what is added, changed or deleted
 - **Behavior:** what users, or apps that sign in through the login server, would notice
@@ -79,3 +85,10 @@ Never commit passwords, keys or tokens. If one is pushed, replace it immediately
 Fix vulnerable packages instead of silencing the warning.
 
 Never build SQL, commands, file paths or HTML by joining in user input.
+
+## 12. Stop after 4 tries
+
+If the same thing fails 4 times, stop, say what was tried, and ask how to go on. Changing small details and trying
+again counts as another try.
+
+Code that retries by itself needs a limit too.
