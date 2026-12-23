@@ -12,7 +12,8 @@ A central login for several web apps, and later their mobile apps. Back-end serv
 | `tests/EndToEnd.Tests` | Real-browser tests across both apps, using the installed Microsoft Edge |
 
 To find where to change something, see the [project map](AGENTS.md). For why it is
-built this way, see the [decisions](docs/decisions/README.md).
+built this way, see the [decisions](docs/decisions/README.md). For what is planned, see the
+[roadmap](docs/roadmap.md).
 
 ## Run it
 
