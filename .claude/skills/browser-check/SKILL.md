@@ -16,9 +16,11 @@ confusing wording, broken layout, dead ends.
 2. In the browser, start at https://localhost:7211 (recipes) or https://localhost:7111 (sample app) and do what the change affects from start to finish. Make up a
    name, a password and an address ending in `@example.test`. Emails, with their links, are printed in the terminal.
 3. Then try to break it: leave fields empty, enter wrong values, go back, reload, and open a link twice.
-4. Look at each changed page at desktop and phone width. Check the browser console for new errors.
-5. Press Ctrl+C in the terminal. Check that it removed its database: `docker ps` should not list it.
-6. Say in the pull request which steps were done and what was seen, including anything that looked wrong.
+4. Go through each changed page with the keyboard only, including its errors. Check that you can always see where you
+   are, and that nothing traps you (rule 14 in `CLAUDE.md`).
+5. Look at each changed page at desktop and phone width. Check the browser console for new errors.
+6. Press Ctrl+C in the terminal. Check that it removed its database: `docker ps` should not list it.
+7. Say in the pull request which steps were done and what was seen, including anything that looked wrong.
 
 If something is wrong, stop before committing. Add a scripted test that catches it, fix it, and check again. Rule 12
 in `CLAUDE.md` limits the tries. If no browser is available, say that the check was not done.
