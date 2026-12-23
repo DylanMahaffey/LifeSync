@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
+  </ItemGroup>
+
   <!-- The pages are written in React, in the web folder. Every build turns them into plain files in wwwroot. -->
   <ItemGroup>
     <WebSource Include="web/**" Exclude="web/node_modules/**" />

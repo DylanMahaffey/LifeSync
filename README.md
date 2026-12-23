@@ -141,8 +141,13 @@ Still to do:
 - Behind a proxy, configure forwarded headers for that proxy only. Otherwise all users share one rate limit.
 - Check new passwords against a list of breached ones.
 
+The recipe app needs `Login:Authority` (the login server's address), `Login:ClientId` and `Login:ClientSecret`, and a
+matching entry in `LoginServer:Clients`. ASP.NET Core's data protection keys must also survive restarts, or everyone is
+signed out of the app each time it restarts.
+
 ## Known limits
 
+- Someone who creates an account from the recipe app isn't sent back to it after confirming their email.
 - Signing out ends the central session and the app you signed out from. Other apps keep their own session until it expires.
 - After a password change, access tokens already issued last up to 15 minutes. Other browsers are signed out within about a minute.
 - An authenticator code can be used again while it is still valid.
