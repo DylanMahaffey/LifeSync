@@ -7,7 +7,7 @@
 //
 // Needs Docker, and the trusted local HTTPS certificate from the README.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { get } from "node:https";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -27,6 +27,7 @@ const confirmNewUsers = `
     'BEGIN NEW."EmailConfirmed" := true; RETURN NEW; END';
   CREATE TRIGGER confirm_email BEFORE INSERT ON "AspNetUsers" FOR EACH ROW EXECUTE FUNCTION confirm_email();`;
 const apps = [];
+let certificate;
 let database;
 
 const run = (file, ...args) => execFileSync(file, args, { cwd: root, encoding: "utf8" }).trim();
@@ -37,8 +38,7 @@ const finished = (child) => new Promise((done) => {
 });
 
 const answers = (url) => new Promise((done) => {
-  // Only checks that the app is up. Browsers still check the certificate.
-  get(url, { rejectUnauthorized: false }, (response) => done(response.resume().statusCode === 200))
+  get(url, { ca: certificate }, (response) => done(response.resume().statusCode === 200))
     .on("error", () => done(false));
 });
 
@@ -59,6 +59,11 @@ async function start(project, url, healthUrl, settings) {
 }
 
 async function main() {
+  // Node.js doesn't know the local HTTPS certificate, so give it the public part.
+  const certificateFile = join(folder, "localhost.pem");
+  run("dotnet", "dev-certs", "https", "--export-path", certificateFile, "--format", "PEM");
+  certificate = readFileSync(certificateFile);
+
   // Keep the version the same as compose.yaml. Docker picks a free port.
   database = run("docker", "run", "--detach", "--env", "POSTGRES_PASSWORD=temporary",
     "--publish", "127.0.0.1::5432", "postgres:18", "-c", "fsync=off");

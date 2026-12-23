@@ -99,8 +99,9 @@ yourself, install k6, then:
 ## Security checks
 
 - **Code:** the build rejects unsafe Entity Framework SQL and broken cryptography. On GitHub,
-  [CodeQL](https://codeql.github.com) also follows user input through the code to find SQL injection, command injection,
-  unsafe file paths and cross-site scripting. Results are in the repository's **Security** tab.
+  [CodeQL](https://codeql.github.com) also follows user input through the C# and TypeScript code to find
+  SQL injection, command injection, unsafe file paths and cross-site scripting. Results are in the repository's
+  **Security** tab.
 - **Packages:** every build fails if a .NET package, direct or indirect, has a known vulnerability, and GitHub runs
   `npm audit` for the React ones. npm packages can't run their own code when they are installed.
   All checks also run every Monday, to catch newly announced ones.
