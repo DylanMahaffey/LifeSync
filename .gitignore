@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 # Certificates
 *.pfx
+
+# Lighthouse reports
+.lighthouseci/

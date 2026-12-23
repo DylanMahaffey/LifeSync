@@ -1,0 +1,24 @@
+{
+  "ci": {
+    "collect": {
+      "url": [
+        "https://localhost:7011/account/login",
+        "https://localhost:7011/account/register",
+        "https://localhost:7011/account/forgot-password",
+        "https://localhost:7111/"
+      ],
+      "numberOfRuns": 3,
+      "settings": {
+        "chromeFlags": "--headless=new --ignore-certificate-errors",
+        "onlyCategories": ["accessibility", "best-practices", "performance"]
+      }
+    },
+    "assert": {
+      "assertions": {
+        "categories:accessibility": ["error", { "minScore": 0.95 }],
+        "categories:best-practices": ["error", { "minScore": 0.95 }],
+        "categories:performance": ["warn", { "minScore": 0.9 }]
+      }
+    }
+  }
+}

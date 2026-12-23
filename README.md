@@ -64,6 +64,14 @@ copy. Ctrl+C stops them and deletes the database. It needs Docker and Node.js 22
 Claude uses it to check changes in a real browser before committing, following
 `.claude/skills/browser-check/SKILL.md`.
 
+## Page quality
+
+GitHub runs [Lighthouse](https://github.com/GoogleChrome/lighthouse-ci) on every pull request. Accessibility or best
+practices below 95 fails the check. Performance below 90 only warns, because GitHub's shared computers give uneven
+scores. The pages and limits are in `lighthouserc.json`. To run it yourself (needs Chrome):
+
+    node tests/temporary-apps.mjs npx @lhci/cli@0.18.0 autorun
+
 ## Security checks
 
 - **Code:** the build rejects unsafe Entity Framework SQL and broken cryptography. On GitHub,
