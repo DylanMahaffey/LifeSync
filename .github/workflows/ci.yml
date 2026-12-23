@@ -39,6 +39,10 @@ jobs:
       - name: Check formatting
         run: dotnet format Platform.slnx --no-restore --verify-no-changes
 
+      # jscpd is a copy-paste detector. Its limits are in .jscpd.json.
+      - name: Check for duplicate code
+        run: npx --yes --ignore-scripts jscpd@5.4.4 --fail-on-empty .
+
       # Each suite starts its own PostgreSQL container. On Linux, adding or removing a container changes the
       # machine's network, which can make the browser drop a page (ERR_NETWORK_CHANGED). So the suites run one at a
       # time, browser tests first, because container cleanup can continue briefly after a suite ends.

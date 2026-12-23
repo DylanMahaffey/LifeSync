@@ -63,3 +63,12 @@ Remove code that nothing uses. Don't keep it "for later"; Git has the history.
 
 The build rejects most unused code, but it can't detect public or internal methods that nothing calls. Look for those
 when writing and reviewing a change.
+
+## 10. No duplicate code
+
+Look for existing code before writing new code. Share logic that must change together, but don't force short,
+similar-looking code into one place.
+
+GitHub rejects larger copied blocks. To check before pushing:
+
+    npx jscpd@5.4.4 .
