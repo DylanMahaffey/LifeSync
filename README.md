@@ -54,6 +54,12 @@ GitHub also checks every pull request for copied code. To run that check yoursel
 It fails on any copied block of 75 or more tokens (words and symbols), which is roughly 10 to 15 lines. The limits
 are in `.jscpd.json`.
 
+## Security checks
+
+- **Packages:** every build fails if a package, direct or indirect, has a known vulnerability.
+- **Secrets:** GitHub runs [Gitleaks](https://github.com/gitleaks/gitleaks) over the full history. It runs after a push,
+  when a secret is already public, so replace any secret it finds. Deleting it isn't enough.
+
 ## Add an app
 
 Add an entry to `LoginServer:Clients`. Server-side web apps get a `ClientSecret`; mobile apps set `Native: true`
