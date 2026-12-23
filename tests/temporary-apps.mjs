@@ -3,6 +3,8 @@
 //   node tests/temporary-apps.mjs                 keeps them running until Ctrl+C
 //   node tests/temporary-apps.mjs <command...>    runs a command against them, then stops
 //
+// --for-load-tests, before the command, lifts the sign-in rate limit and confirms new accounts without an email.
+//
 // Needs Docker, and the trusted local HTTPS certificate from the README.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -16,7 +18,13 @@ const sampleUrl = "https://localhost:7111";
 const clientSecret = "local-development-only";
 const root = resolve(import.meta.dirname, "..");
 const folder = mkdtempSync(join(tmpdir(), "temporary-apps-"));
-const command = process.argv.slice(2).join(" ");
+const args = process.argv.slice(2);
+const forLoadTests = args[0] === "--for-load-tests" && Boolean(args.shift());
+const command = args.join(" ");
+const confirmNewUsers = `
+  CREATE FUNCTION confirm_email() RETURNS trigger LANGUAGE plpgsql AS
+    'BEGIN NEW."EmailConfirmed" := true; RETURN NEW; END';
+  CREATE TRIGGER confirm_email BEFORE INSERT ON "AspNetUsers" FOR EACH ROW EXECUTE FUNCTION confirm_email();`;
 const apps = [];
 let database;
 
@@ -63,7 +71,12 @@ async function main() {
     LoginServer__Clients__0__ClientSecret: clientSecret,
     LoginServer__Clients__0__RedirectUris__0: `${sampleUrl}/signin-oidc`,
     LoginServer__Clients__0__PostLogoutRedirectUris__0: `${sampleUrl}/signout-callback-oidc`,
+    ...(forLoadTests && { LoginServer__AccountPostsPerMinute: "1000000", Logging__LogLevel__Default: "Warning" }),
   });
+  if (forLoadTests) {
+    run("docker", "exec", database, "psql", "--username", "postgres", "--dbname", "login", "--command", confirmNewUsers);
+  }
+
   await start("samples/SampleApp", sampleUrl, sampleUrl, {
     Login__Authority: loginUrl,
     Login__ClientId: "sample-app",

@@ -1,0 +1,42 @@
+name: Load test
+
+# Not on pull requests, because it is slow and the results vary.
+on:
+  workflow_dispatch:
+  # Mondays at 07:11 UTC
+  schedule:
+    - cron: "11 7 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    name: Sign in under load
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Create a local HTTPS certificate
+        run: dotnet dev-certs https
+
+      - name: Install k6
+        env:
+          VERSION: 2.4.0
+          SHA256: 5a5ecf23529ccf93135bc7e5b0c1cd5126ecf5f2672e22eed1556a0ab74abb87
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLo k6.tar.gz "https://github.com/grafana/k6/releases/download/v$VERSION/k6-v$VERSION-linux-amd64.tar.gz"
+          echo "$SHA256  k6.tar.gz" | sha256sum --check
+          tar -xzf k6.tar.gz --strip-components=1
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Run the load test
+        run: node tests/temporary-apps.mjs --for-load-tests k6 run --quiet tests/load/sign-in.js
