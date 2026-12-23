@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- The pages are written in React, in the web folder. Every build turns them into plain files in wwwroot. -->
+  <ItemGroup>
+    <WebSource Include="web/**" Exclude="web/node_modules/**" />
+    <Content Remove="web/**;wwwroot/**" />
+  </ItemGroup>
+
+  <Target Name="InstallWebPackages" Inputs="web/package-lock.json" Outputs="web/node_modules/.package-lock.json">
+    <Exec Command="npm ci --no-fund" WorkingDirectory="web" />
+    <Touch Files="web/node_modules/.package-lock.json" />
+  </Target>
+
+  <Target Name="BuildWeb" DependsOnTargets="InstallWebPackages" Inputs="@(WebSource)" Outputs="wwwroot/index.html">
+    <Exec Command="npm run build" WorkingDirectory="web" />
+  </Target>
+
+  <!-- The built files are listed here because they don't exist yet when the project is first read. -->
+  <Target Name="IncludeWeb" DependsOnTargets="BuildWeb" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <Content Include="wwwroot/**" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,6 +1,6 @@
 ---
 name: browser-check
-description: Use the apps in a real browser, as a person would, before committing a change to what the login server or sample app does or shows. Not needed for changes to documents, tests or GitHub checks alone.
+description: Use the apps in a real browser, as a person would, before committing a change to what an app does or shows. Not needed for changes to documents, tests or GitHub checks alone.
 ---
 
 # Browser check
@@ -13,7 +13,7 @@ confusing wording, broken layout, dead ends.
 
        node tests/temporary-apps.mjs
 
-2. In the browser, start at https://localhost:7111 and do what the change affects from start to finish. Make up a
+2. In the browser, start at https://localhost:7211 (recipes) or https://localhost:7111 (sample app) and do what the change affects from start to finish. Make up a
    name, a password and an address ending in `@example.test`. Emails, with their links, are printed in the terminal.
 3. Then try to break it: leave fields empty, enter wrong values, go back, reload, and open a link twice.
 4. Look at each changed page at desktop and phone width. Check the browser console for new errors.

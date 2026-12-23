@@ -7,9 +7,10 @@ A central login for several web apps, and later their mobile apps. Back-end serv
 | Folder | What it is |
 |---|---|
 | `src/LoginServer` | Accounts, profiles and OpenID Connect sign-in (ASP.NET Core Identity + OpenIddict) |
+| `src/Recipes` | The recipe app: a .NET server, with pages written in React and TypeScript in its `web` folder |
 | `samples/SampleApp` | The smallest web app that signs in through the login server |
 | `tests/LoginServer.Tests` | Unit tests, and integration tests that run the server in memory |
-| `tests/EndToEnd.Tests` | Real-browser tests across both apps, using the installed Microsoft Edge |
+| `tests/EndToEnd.Tests` | Real-browser tests across all the apps, using the installed Microsoft Edge |
 
 To find where to change something, see the [project map](AGENTS.md). For why it is
 built this way, see the [decisions](docs/decisions/README.md). For what is planned, see the
@@ -17,7 +18,7 @@ built this way, see the [decisions](docs/decisions/README.md). For what is plann
 
 ## Run it
 
-Needs the .NET 10 SDK and Docker Desktop. Once per computer, trust the local HTTPS certificate:
+Needs the .NET 10 SDK, Docker Desktop, and Node.js 22.12 or later. Once per computer, trust the local HTTPS certificate:
 
     dotnet dev-certs https --trust
 
@@ -25,12 +26,13 @@ Start PostgreSQL. It keeps running in the background until `docker compose down`
 
     docker compose up -d --wait
 
-Then, in two terminals:
+Then, each in its own terminal:
 
     dotnet run --project src/LoginServer
     dotnet run --project samples/SampleApp
+    dotnet run --project src/Recipes
 
-Open https://localhost:7101. In development, emails (such as the confirmation link) are printed in the login
+Open https://localhost:7101 for the sample app, or https://localhost:7201 for recipes. In development, emails (such as the confirmation link) are printed in the login
 server's terminal. Data survives restarts; `docker compose down --volumes` deletes it.
 
 ## Test it
@@ -51,7 +53,7 @@ formatting and most style problems automatically:
 The rules also reject most dead code: unused private members, parameters, values and `using` lines, internal classes
 that are never created, and unreachable code. They can't detect public or internal methods that nothing calls.
 
-GitHub also checks every pull request for copied code. To run that check yourself (needs Node.js):
+GitHub also checks every pull request for copied code. To run that check yourself:
 
     npx jscpd@5.4.4 .
 
@@ -62,8 +64,9 @@ are in `.jscpd.json`.
 
     node tests/temporary-apps.mjs
 
-This runs both apps at https://localhost:7111 and https://localhost:7011 with a new, empty database, next to your own
-copy. Ctrl+C stops them and deletes the database. It needs Docker and Node.js 22 or later.
+This runs the recipe app at https://localhost:7211, the sample app at https://localhost:7111 and the login server at
+https://localhost:7011, with a new, empty database, next to your own copy. Ctrl+C stops them and deletes the database.
+It needs Docker.
 
 Claude uses it to check changes in a real browser before committing, following
 `.claude/skills/browser-check/SKILL.md`.
@@ -90,7 +93,8 @@ yourself, install k6, then:
 - **Code:** the build rejects unsafe Entity Framework SQL and broken cryptography. On GitHub,
   [CodeQL](https://codeql.github.com) also follows user input through the code to find SQL injection, command injection,
   unsafe file paths and cross-site scripting. Results are in the repository's **Security** tab.
-- **Packages:** every build fails if a package, direct or indirect, has a known vulnerability.
+- **Packages:** every build fails if a .NET package, direct or indirect, has a known vulnerability, and GitHub runs
+  `npm audit` for the React ones. npm packages can't run their own code when they are installed.
   All checks also run every Monday, to catch newly announced ones.
 - **Secrets:** GitHub runs [Gitleaks](https://github.com/gitleaks/gitleaks) over the full history. It runs after a push,
   when a secret is already public, so replace any secret it finds. Deleting it isn't enough.

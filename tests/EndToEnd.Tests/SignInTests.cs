@@ -3,7 +3,7 @@ using static Microsoft.Playwright.Assertions;
 
 namespace EndToEnd.Tests;
 
-public class SignInTests(Apps apps) : IClassFixture<Apps>
+public class SignInTests(Apps apps)
 {
     private const string Password = "correct horse battery";
 
@@ -78,16 +78,12 @@ public class SignInTests(Apps apps) : IClassFixture<Apps>
         var page = await apps.NewPageAsync(phone: true);
         var email = await RegisterAsync(page);
         await page.GotoAsync(apps.SampleUrl);
-        await FitsPhoneAsync(page);
+        await Apps.FitsPhoneAsync(page);
 
         await SignInFromSampleAppAsync(page, email);
         await Expect(page).ToHaveURLAsync($"{apps.SampleUrl}/me");
-        await FitsPhoneAsync(page);
+        await Apps.FitsPhoneAsync(page);
     }
-
-    // Without a viewport setting, or with content that is too wide, phones zoom out and the text becomes tiny.
-    private static async Task FitsPhoneAsync(IPage page) =>
-        Assert.Equal(Apps.PhoneWidth, await page.EvaluateAsync<int>("window.innerWidth"));
 
     [Fact]
     public async Task A_wrong_password_does_not_sign_in()

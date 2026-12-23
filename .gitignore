@@ -484,5 +484,8 @@ $RECYCLE.BIN/
 # Certificates
 *.pfx
 
+# Pages built from src/Recipes/web
+src/Recipes/wwwroot/
+
 # Lighthouse reports
 .lighthouseci/

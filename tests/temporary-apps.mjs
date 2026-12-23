@@ -1,4 +1,4 @@
-// Runs both apps with a new, empty database, apart from your own copy and its data. Removes everything afterwards.
+// Runs every app with a new, empty database, apart from your own copy and its data. Removes everything afterwards.
 //
 //   node tests/temporary-apps.mjs                 keeps them running until Ctrl+C
 //   node tests/temporary-apps.mjs <command...>    runs a command against them, then stops
@@ -15,6 +15,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const loginUrl = "https://localhost:7011";
 const sampleUrl = "https://localhost:7111";
+const recipesUrl = "https://localhost:7211";
 const clientSecret = "local-development-only";
 const root = resolve(import.meta.dirname, "..");
 const folder = mkdtempSync(join(tmpdir(), "temporary-apps-"));
@@ -82,9 +83,10 @@ async function main() {
     Login__ClientId: "sample-app",
     Login__ClientSecret: clientSecret,
   });
+  await start("src/Recipes", recipesUrl, recipesUrl, {});
 
   if (!command) {
-    console.log(`\nReady: ${sampleUrl} and ${loginUrl}. Emails are printed here. Press Ctrl+C to stop.\n`);
+    console.log(`\nReady: ${recipesUrl}, ${sampleUrl} and ${loginUrl}. Emails are printed here. Press Ctrl+C to stop.\n`);
     await new Promise((done) => process.once("SIGINT", done));
     return 0;
   }

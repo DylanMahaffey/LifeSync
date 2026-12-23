@@ -1,7 +1,7 @@
 # Project map
 
-LifeSync is several web apps, and later their mobile apps, that share one login. So far it has the login server and a
-small sample app. This page says where things are. [README.md](README.md) says how to run and test them.
+LifeSync is several web apps, and later their mobile apps, that share one login. So far it has the login server, the
+start of the recipe app, and a small sample app. This page says where things are. [README.md](README.md) says how to run and test them.
 
 **The working rules are in [CLAUDE.md](CLAUDE.md). Read them before changing anything.**
 
@@ -14,12 +14,14 @@ small sample app. This page says where things are. [README.md](README.md) says h
 | Change what is stored about a person | [src/LoginServer/Data](src/LoginServer/Data), then add a migration as the README shows |
 | Change emails, or how they are sent | [AccountEmails.cs](src/LoginServer/Accounts/AccountEmails.cs) for the words, [Email](src/LoginServer/Email) for the sending |
 | Change server settings, rate limits or security headers | [src/LoginServer/Hosting](src/LoginServer/Hosting), put together in [Program.cs](src/LoginServer/Program.cs) |
+| Change what the recipe app shows | [src/Recipes/web/src](src/Recipes/web/src), written in React and TypeScript |
+| Change the recipe app's server | [src/Recipes/Program.cs](src/Recipes/Program.cs) |
 | See how an app uses the login server | [samples/SampleApp/Program.cs](samples/SampleApp/Program.cs) |
 | Add a unit or integration test | [tests/LoginServer.Tests](tests/LoginServer.Tests) |
 | Add a browser test | [tests/EndToEnd.Tests](tests/EndToEnd.Tests) |
 | Try a change without touching real data | [tests/temporary-apps.mjs](tests/temporary-apps.mjs) |
 | Change the checks that run on GitHub | [.github/workflows](.github/workflows) |
-| Add or upgrade a package | [Directory.Packages.props](Directory.Packages.props), after asking (rule 8) |
+| Add or upgrade a package | [Directory.Packages.props](Directory.Packages.props) for .NET, or [package.json](src/Recipes/web/package.json) for React, after asking (rule 8) |
 | See what is planned, and what is being built now | [docs/roadmap.md](docs/roadmap.md) |
 | Find out why something was built this way, or record a big choice | [docs/decisions](docs/decisions/README.md) |
 | Change the code style or lint rules | [.editorconfig](.editorconfig) |
@@ -28,6 +30,7 @@ small sample app. This page says where things are. [README.md](README.md) says h
 
 - Each new app or service gets its own folder in `src` and keeps its own data. Only the login server reads the login
   database.
+- `src/Recipes/wwwroot` is made by the build. Change `src/Recipes/web` instead.
 - Tests use a real PostgreSQL in Docker, so Docker must be running.
 - Emails are printed in the login server's terminal during development, never sent.
 
