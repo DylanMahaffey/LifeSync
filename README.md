@@ -72,6 +72,15 @@ scores. The pages and limits are in `lighthouserc.json`. To run it yourself (nee
 
     node tests/temporary-apps.mjs npx @lhci/cli@0.18.0 autorun
 
+## Load test
+
+GitHub runs a [k6](https://k6.io) load test every Monday, or when you choose **Actions > Load test > Run workflow**. For
+30 seconds, 20 people open the sign-in page over and over while 5 others keep signing in. It fails if more than 1% of
+either goes wrong, or if 95% of requests aren't answered within 0.2 seconds (page) or 1.5 seconds (password). To run it
+yourself, install k6, then:
+
+    node tests/temporary-apps.mjs --for-load-tests k6 run tests/load/sign-in.js
+
 ## Security checks
 
 - **Code:** the build rejects unsafe Entity Framework SQL and broken cryptography. On GitHub,
