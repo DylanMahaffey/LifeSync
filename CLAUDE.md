@@ -77,3 +77,5 @@ GitHub rejects larger copied blocks. To check before pushing:
 
 Never commit passwords, keys or tokens. If one is pushed, replace it immediately, because deleting it isn't enough.
 Fix vulnerable packages instead of silencing the warning.
+
+Never build SQL, commands, file paths or HTML by joining in user input.
