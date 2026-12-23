@@ -3,6 +3,8 @@
 How we work on this project. Claude reads this file at the start of every session.
 Add, edit or delete rules freely: whatever is written here is what applies.
 
+The project map, which says where everything is: @AGENTS.md
+
 ## 1. Plan before changing code
 
 Before any code is changed, hold a planning session. Claude proposes the changes and we discuss them.
