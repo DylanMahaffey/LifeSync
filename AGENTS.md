@@ -24,7 +24,7 @@ start of the recipe app, and a small sample app. This page says where things are
 | Add or upgrade a package | [Directory.Packages.props](Directory.Packages.props) for .NET, or [package.json](src/Recipes/web/package.json) for React, after asking (rule 8) |
 | See what is planned, and what is being built now | [docs/roadmap.md](docs/roadmap.md) |
 | Find out why something was built this way, or record a big choice | [docs/decisions](docs/decisions/README.md) |
-| Change the code style or lint rules | [.editorconfig](.editorconfig) |
+| Change the code style or lint rules | [.editorconfig](.editorconfig) for C#, or [eslint.config.js](src/Recipes/web/eslint.config.js) for React |
 
 ## Easy to get wrong
 

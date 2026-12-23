@@ -3,7 +3,12 @@ import { createRoot } from "react-dom/client";
 import { LandingPage } from "./LandingPage";
 import "./styles.css";
 
-createRoot(document.getElementById("root")!).render(
+const root = document.getElementById("root");
+if (!root) {
+  throw new Error("index.html has no element with the ID root.");
+}
+
+createRoot(root).render(
   <StrictMode>
     <LandingPage />
   </StrictMode>,

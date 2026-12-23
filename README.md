@@ -18,7 +18,7 @@ built this way, see the [decisions](docs/decisions/README.md). For what is plann
 
 ## Run it
 
-Needs the .NET 10 SDK, Docker Desktop, and Node.js 22.12 or later. Once per computer, trust the local HTTPS certificate:
+Needs the .NET 10 SDK, Docker Desktop, and Node.js 26. Once per computer, trust the local HTTPS certificate:
 
     dotnet dev-certs https --trust
 
@@ -52,6 +52,11 @@ formatting and most style problems automatically:
 
 The rules also reject most dead code: unused private members, parameters, values and `using` lines, internal classes
 that are never created, and unreachable code. They can't detect public or internal methods that nothing calls.
+
+ESLint checks the React code, including mistakes that need type information, such as a request nobody waits for. Its
+rules are in `src/Recipes/web/eslint.config.js`. In `src/Recipes/web`, after a build:
+
+    npm run lint
 
 GitHub also checks every pull request for copied code. To run that check yourself:
 

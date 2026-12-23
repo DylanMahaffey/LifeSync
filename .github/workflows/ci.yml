@@ -42,9 +42,7 @@ jobs:
           tar -xzf gitleaks.tar.gz gitleaks
           ./gitleaks git --no-banner --redact --verbose "$GITHUB_WORKSPACE"
 
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
+      - uses: ./.github/actions/install-tools
 
       - name: Restore packages
         run: dotnet restore Platform.slnx
@@ -56,6 +54,11 @@ jobs:
 
       - name: Build and lint
         run: dotnet build Platform.slnx --no-restore
+
+      # The build above has already installed the npm packages.
+      - name: Lint the React code
+        working-directory: src/Recipes/web
+        run: npm run lint
 
       - name: Check formatting
         run: dotnet format Platform.slnx --no-restore --verify-no-changes
