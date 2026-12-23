@@ -72,3 +72,8 @@ similar-looking code into one place.
 GitHub rejects larger copied blocks. To check before pushing:
 
     npx jscpd@5.4.4 .
+
+## 11. No secrets or known vulnerabilities
+
+Never commit passwords, keys or tokens. If one is pushed, replace it immediately, because deleting it isn't enough.
+Fix vulnerable packages instead of silencing the warning.
