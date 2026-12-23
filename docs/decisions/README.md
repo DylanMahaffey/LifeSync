@@ -9,6 +9,7 @@ The big technical choices, why they were made, and what they cost. Read the matc
 | [3](0003-openiddict-and-identity.md) | Build the login server with OpenIddict and ASP.NET Core Identity |
 | [4](0004-postgresql.md) | Store data in PostgreSQL |
 | [5](0005-short-lived-tokens.md) | Issue short-lived tokens that hold only the user's ID |
+| [6](0006-one-repository.md) | Keep every app in one repository, but run each one separately |
 
 Add a record when a choice would be hard to reverse, or when someone is likely to ask "why not something else?". Copy
 the headings from an existing one. Don't rewrite an old record when the choice changes: add a new one, and mark the
