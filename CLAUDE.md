@@ -100,3 +100,16 @@ Code that retries by itself needs a limit too.
 
 Before committing a change to what an app does or shows, Claude uses it in a real browser, as a person would, and says
 in the pull request what was checked. The steps are in `.claude/skills/browser-check/SKILL.md`.
+
+## 14. Every page is accessible
+
+Every page of every app meets WCAG 2.2 level AA. The ADA doesn't list technical rules for websites, so this widely used
+standard is our measure. For each page, new or changed:
+
+- Everything works with the keyboard alone, in a sensible order, and the focused control is easy to see.
+- Screen readers announce each field's name, whether it's required, and its errors, and any message that appears.
+- Text and controls have enough contrast, and nothing relies on color alone.
+- It works at 320 pixels wide and with text enlarged to 200%.
+- It has one main heading and a title that says what it is.
+
+Automatic checks find only some problems, so also go through the page by keyboard during the browser check (rule 13).
