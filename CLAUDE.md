@@ -92,3 +92,8 @@ If the same thing fails 4 times, stop, say what was tried, and ask how to go on.
 again counts as another try.
 
 Code that retries by itself needs a limit too.
+
+## 13. Check changes in a real browser
+
+Before committing a change to what an app does or shows, Claude uses it in a real browser, as a person would, and says
+in the pull request what was checked. The steps are in `.claude/skills/browser-check/SKILL.md`.

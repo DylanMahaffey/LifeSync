@@ -1,0 +1,92 @@
+// Runs both apps with a new, empty database, apart from your own copy and its data. Removes everything afterwards.
+//
+//   node tests/temporary-apps.mjs                 keeps them running until Ctrl+C
+//   node tests/temporary-apps.mjs <command...>    runs a command against them, then stops
+//
+// Needs Docker, and the trusted local HTTPS certificate from the README.
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { get } from "node:https";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+
+const loginUrl = "https://localhost:7011";
+const sampleUrl = "https://localhost:7111";
+const clientSecret = "local-development-only";
+const root = resolve(import.meta.dirname, "..");
+const folder = mkdtempSync(join(tmpdir(), "temporary-apps-"));
+const command = process.argv.slice(2).join(" ");
+const apps = [];
+let database;
+
+const run = (file, ...args) => execFileSync(file, args, { cwd: root, encoding: "utf8" }).trim();
+
+const finished = (child) => new Promise((done) => {
+  if (child.exitCode !== null || child.signalCode !== null) done(child.exitCode);
+  child.once("exit", done);
+});
+
+const answers = (url) => new Promise((done) => {
+  // Only checks that the app is up. Browsers still check the certificate.
+  get(url, { rejectUnauthorized: false }, (response) => done(response.resume().statusCode === 200))
+    .on("error", () => done(false));
+});
+
+async function start(project, url, healthUrl, settings) {
+  const output = join(folder, project);
+  run("dotnet", "publish", join(root, project), "--output", output, "--artifacts-path", join(folder, "build"));
+  const app = spawn("dotnet", [`${project.split("/").at(-1)}.dll`], {
+    cwd: output,
+    env: { ...process.env, ASPNETCORE_ENVIRONMENT: "Testing", ASPNETCORE_URLS: url, ...settings },
+    stdio: ["ignore", "inherit", "inherit"],
+  });
+  apps.push(app);
+  for (let attempt = 0; attempt < 60 && app.exitCode === null; attempt++) {
+    if (await answers(healthUrl)) return;
+    await delay(500);
+  }
+  throw new Error(`${project} did not start.`);
+}
+
+async function main() {
+  // Keep the version the same as compose.yaml. Docker picks a free port.
+  database = run("docker", "run", "--detach", "--env", "POSTGRES_PASSWORD=temporary",
+    "--publish", "127.0.0.1::5432", "postgres:18", "-c", "fsync=off");
+  const port = run("docker", "port", database, "5432").split(":").at(-1);
+
+  await start("src/LoginServer", loginUrl, `${loginUrl}/health`, {
+    ConnectionStrings__Login: `Host=127.0.0.1;Port=${port};Database=login;Username=postgres;Password=temporary`,
+    LoginServer__PublicUrl: loginUrl,
+    LoginServer__Clients__0__ClientId: "sample-app",
+    LoginServer__Clients__0__DisplayName: "Sample app",
+    LoginServer__Clients__0__ClientSecret: clientSecret,
+    LoginServer__Clients__0__RedirectUris__0: `${sampleUrl}/signin-oidc`,
+    LoginServer__Clients__0__PostLogoutRedirectUris__0: `${sampleUrl}/signout-callback-oidc`,
+  });
+  await start("samples/SampleApp", sampleUrl, sampleUrl, {
+    Login__Authority: loginUrl,
+    Login__ClientId: "sample-app",
+    Login__ClientSecret: clientSecret,
+  });
+
+  if (!command) {
+    console.log(`\nReady: ${sampleUrl} and ${loginUrl}. Emails are printed here. Press Ctrl+C to stop.\n`);
+    await new Promise((done) => process.once("SIGINT", done));
+    return 0;
+  }
+
+  return await finished(spawn(command, { cwd: root, shell: true, stdio: "inherit" }));
+}
+
+try {
+  process.exitCode = await main();
+} finally {
+  for (const app of apps) {
+    app.kill();
+    await finished(app);
+  }
+
+  if (database) run("docker", "rm", "--force", "--volumes", database);
+  rmSync(folder, { recursive: true, force: true, maxRetries: 4, retryDelay: 250 });
+}

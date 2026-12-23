@@ -54,6 +54,16 @@ GitHub also checks every pull request for copied code. To run that check yoursel
 It fails on any copied block of 75 or more tokens (words and symbols), which is roughly 10 to 15 lines. The limits
 are in `.jscpd.json`.
 
+## Try changes on a temporary copy
+
+    node tests/temporary-apps.mjs
+
+This runs both apps at https://localhost:7111 and https://localhost:7011 with a new, empty database, next to your own
+copy. Ctrl+C stops them and deletes the database. It needs Docker and Node.js 22 or later.
+
+Claude uses it to check changes in a real browser before committing, following
+`.claude/skills/browser-check/SKILL.md`.
+
 ## Security checks
 
 - **Code:** the build rejects unsafe Entity Framework SQL and broken cryptography. On GitHub,
