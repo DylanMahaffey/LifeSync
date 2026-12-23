@@ -1,0 +1,7 @@
+{
+  "minTokens": 75,
+  "minLines": 5,
+  "ignore": ["**/Migrations/**"],
+  "reporters": ["console"],
+  "exitCode": 1
+}

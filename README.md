@@ -47,6 +47,13 @@ formatting and most style problems automatically:
 The rules also reject most dead code: unused private members, parameters, values and `using` lines, internal classes
 that are never created, and unreachable code. They can't detect public or internal methods that nothing calls.
 
+GitHub also checks every pull request for copied code. To run that check yourself (needs Node.js):
+
+    npx jscpd@5.4.4 .
+
+It fails on any copied block of 75 or more tokens (words and symbols), which is roughly 10 to 15 lines. The limits
+are in `.jscpd.json`.
+
 ## Add an app
 
 Add an entry to `LoginServer:Clients`. Server-side web apps get a `ClientSecret`; mobile apps set `Native: true`
