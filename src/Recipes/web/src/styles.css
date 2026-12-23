@@ -1,0 +1,5 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 1.125rem/1.6 system-ui, sans-serif; color: #1c2430; background: #f2f4f7; }
+main { max-width: 40rem; margin: 0 auto; padding: 20vh 1.5rem 3rem; text-align: center; }
+h1 { margin: 0 0 1rem; font-size: clamp(2rem, 8vw, 3rem); line-height: 1.15; }
+p { margin: 0; font-size: 1.25rem; color: #414c5a; }

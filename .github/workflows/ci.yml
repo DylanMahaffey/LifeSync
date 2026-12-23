@@ -49,6 +49,11 @@ jobs:
       - name: Restore packages
         run: dotnet restore Platform.slnx
 
+      # NuGet packages are checked by every build. npm packages need their own check.
+      - name: Check npm packages for known vulnerabilities
+        working-directory: src/Recipes/web
+        run: npm audit
+
       - name: Build and lint
         run: dotnet build Platform.slnx --no-restore
 

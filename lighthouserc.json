@@ -5,7 +5,8 @@
         "https://localhost:7011/account/login",
         "https://localhost:7011/account/register",
         "https://localhost:7011/account/forgot-password",
-        "https://localhost:7111/"
+        "https://localhost:7111/",
+        "https://localhost:7211/"
       ],
       "numberOfRuns": 3,
       "settings": {

@@ -16,6 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/LoginServer/LoginServer.csproj" />
+    <ProjectReference Include="../../src/Recipes/Recipes.csproj" />
     <ProjectReference Include="../../samples/SampleApp/SampleApp.csproj" />
   </ItemGroup>
 </Project>

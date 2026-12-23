@@ -12,34 +12,35 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 
+[assembly: AssemblyFixture(typeof(EndToEnd.Tests.Apps))]
+
 namespace EndToEnd.Tests;
 
-/// <summary>Runs the login server and sample app on real HTTPS ports, plus a real browser to drive them.</summary>
+/// <summary>
+/// Runs every app on real HTTPS ports, plus a real browser to drive them. All tests share one copy.
+/// </summary>
 public sealed class Apps : IAsyncLifetime
 {
-    public const int PhoneWidth = 375;
+    private const int PhoneWidth = 375;
 
     private readonly X509Certificate2 _certificate = CreateCertificate();
     private readonly string _connectionString = LoginServer.Tests.TestDatabase.NewConnectionString();
     private LoginApp? _login;
     private SampleWebApp? _sample;
+    private RecipesApp? _recipes;
     private IPlaywright? _playwright;
     private IBrowser? _browser;
 
     public string LoginUrl { get; } = $"https://localhost:{FreePort()}";
     public string SampleUrl { get; } = $"https://localhost:{FreePort()}";
+    public string RecipesUrl { get; } = $"https://localhost:{FreePort()}";
     public Mailbox Mailbox { get; } = new();
 
     public async ValueTask InitializeAsync()
     {
-        _login = new LoginApp(this);
-        _login.UseKestrel(server => server.Listen(
-            IPAddress.Loopback, new Uri(LoginUrl).Port, listen => listen.UseHttps(_certificate)));
-        _login.StartServer();
-        _sample = new SampleWebApp(this);
-        _sample.UseKestrel(server => server.Listen(
-            IPAddress.Loopback, new Uri(SampleUrl).Port, listen => listen.UseHttps(_certificate)));
-        _sample.StartServer();
+        Start(_login = new LoginApp(this), LoginUrl);
+        Start(_sample = new SampleWebApp(this), SampleUrl);
+        Start(_recipes = new RecipesApp(), RecipesUrl);
 
         _playwright = await Playwright.CreateAsync();
         _browser = await _playwright.Chromium.LaunchAsync(new()
@@ -62,13 +63,26 @@ public sealed class Apps : IAsyncLifetime
         return await context.NewPageAsync();
     }
 
+    // Without a viewport setting, or with content that is too wide, phones zoom out and the text becomes tiny.
+    public static async Task FitsPhoneAsync(IPage page) =>
+        Assert.Equal(PhoneWidth, await page.EvaluateAsync<int>("window.innerWidth"));
+
     public async ValueTask DisposeAsync()
     {
         if (_browser is not null) await _browser.DisposeAsync();
         _playwright?.Dispose();
+        if (_recipes is not null) await _recipes.DisposeAsync();
         if (_sample is not null) await _sample.DisposeAsync();
         if (_login is not null) await _login.DisposeAsync();
         _certificate.Dispose();
+    }
+
+    private void Start<T>(WebApplicationFactory<T> app, string url)
+        where T : class
+    {
+        app.UseKestrel(server => server.Listen(
+            IPAddress.Loopback, new Uri(url).Port, listen => listen.UseHttps(_certificate)));
+        app.StartServer();
     }
 
     private static int FreePort()
@@ -105,6 +119,11 @@ public sealed class Apps : IAsyncLifetime
             builder.UseSetting("LoginServer:Clients:0:PostLogoutRedirectUris:0", $"{apps.SampleUrl}/signout-callback-oidc");
             builder.ConfigureTestServices(services => services.AddSingleton<IEmailTransport>(apps.Mailbox));
         }
+    }
+
+    private sealed class RecipesApp : WebApplicationFactory<Recipes.AppMarker>
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.UseEnvironment("Testing");
     }
 
     private sealed class SampleWebApp(Apps apps) : WebApplicationFactory<SampleApp.AppMarker>
