@@ -18,6 +18,7 @@ start of the recipe app, and a small sample app. This page says where things are
 | Change the recipe app's server | [src/Recipes/Program.cs](src/Recipes/Program.cs) |
 | See how an app uses the login server | [samples/SampleApp/Program.cs](samples/SampleApp/Program.cs) |
 | Add a unit or integration test | [tests/LoginServer.Tests](tests/LoginServer.Tests) |
+| Add a test of a React page | Next to the page in [src/Recipes/web/src](src/Recipes/web/src), named `<Page>.test.tsx` |
 | Add a browser test | [tests/EndToEnd.Tests](tests/EndToEnd.Tests) |
 | Try a change without touching real data | [tests/temporary-apps.mjs](tests/temporary-apps.mjs) |
 | Change the checks that run on GitHub | [.github/workflows](.github/workflows) |
