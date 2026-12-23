@@ -17,6 +17,8 @@ namespace EndToEnd.Tests;
 /// <summary>Runs the login server and sample app on real HTTPS ports, plus a real browser to drive them.</summary>
 public sealed class Apps : IAsyncLifetime
 {
+    public const int PhoneWidth = 375;
+
     private readonly X509Certificate2 _certificate = CreateCertificate();
     private readonly string _connectionString = LoginServer.Tests.TestDatabase.NewConnectionString();
     private LoginApp? _login;
@@ -48,9 +50,14 @@ public sealed class Apps : IAsyncLifetime
     }
 
     /// <summary>A separate browser profile, like a new device.</summary>
-    public async Task<IPage> NewPageAsync()
+    public async Task<IPage> NewPageAsync(bool phone = false)
     {
-        var context = await _browser!.NewContextAsync(new() { IgnoreHTTPSErrors = true });
+        var context = await _browser!.NewContextAsync(new()
+        {
+            IgnoreHTTPSErrors = true,
+            IsMobile = phone,
+            ViewportSize = phone ? new() { Width = PhoneWidth, Height = 812 } : null,
+        });
         context.SetDefaultTimeout(15_000);
         return await context.NewPageAsync();
     }
