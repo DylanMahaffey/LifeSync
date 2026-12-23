@@ -11,7 +11,8 @@ A central login for several web apps, and later their mobile apps. Back-end serv
 | `tests/LoginServer.Tests` | Unit tests, and integration tests that run the server in memory |
 | `tests/EndToEnd.Tests` | Real-browser tests across both apps, using the installed Microsoft Edge |
 
-To find where to change something, see the [project map](AGENTS.md).
+To find where to change something, see the [project map](AGENTS.md). For why it is
+built this way, see the [decisions](docs/decisions/README.md).
 
 ## Run it
 
