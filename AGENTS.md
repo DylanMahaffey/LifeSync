@@ -20,6 +20,7 @@ small sample app. This page says where things are. [README.md](README.md) says h
 | Try a change without touching real data | [tests/temporary-apps.mjs](tests/temporary-apps.mjs) |
 | Change the checks that run on GitHub | [.github/workflows](.github/workflows) |
 | Add or upgrade a package | [Directory.Packages.props](Directory.Packages.props), after asking (rule 8) |
+| Find out why something was built this way, or record a big choice | [docs/decisions](docs/decisions/README.md) |
 | Change the code style or lint rules | [.editorconfig](.editorconfig) |
 
 ## Easy to get wrong

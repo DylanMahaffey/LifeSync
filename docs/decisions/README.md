@@ -1,0 +1,15 @@
+# Decisions
+
+The big technical choices, why they were made, and what they cost. Read the matching one before changing course.
+
+| | Decision |
+|---|---|
+| [1](0001-csharp-and-dotnet.md) | Build the back end in C# and .NET |
+| [2](0002-one-central-login.md) | Use one central login, through OpenID Connect |
+| [3](0003-openiddict-and-identity.md) | Build the login server with OpenIddict and ASP.NET Core Identity |
+| [4](0004-postgresql.md) | Store data in PostgreSQL |
+| [5](0005-short-lived-tokens.md) | Issue short-lived tokens that hold only the user's ID |
+
+Add a record when a choice would be hard to reverse, or when someone is likely to ask "why not something else?". Copy
+the headings from an existing one. Don't rewrite an old record when the choice changes: add a new one, and mark the
+old one as replaced by it.
