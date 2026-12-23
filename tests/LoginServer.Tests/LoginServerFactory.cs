@@ -16,6 +16,7 @@ public class LoginServerFactory : WebApplicationFactory<ApplicationUser>
 {
     public const string Password = "correct horse battery";
     public const string ClientSecret = "test-client-secret";
+    public const string SignInUrl = "https://app.test/sign-in";
     public const string RedirectUri = "https://app.test/signin-oidc";
 
     private readonly string _connectionString = TestDatabase.NewConnectionString();
@@ -32,6 +33,7 @@ public class LoginServerFactory : WebApplicationFactory<ApplicationUser>
         builder.UseSetting("LoginServer:Clients:0:ClientId", "web");
         builder.UseSetting("LoginServer:Clients:0:DisplayName", "Web");
         builder.UseSetting("LoginServer:Clients:0:ClientSecret", ClientSecret);
+        builder.UseSetting("LoginServer:Clients:0:SignInUrl", SignInUrl);
         builder.UseSetting("LoginServer:Clients:0:RedirectUris:0", RedirectUri);
         builder.UseSetting("LoginServer:Clients:0:PostLogoutRedirectUris:0", "https://app.test/signed-out");
         builder.UseSetting("LoginServer:Clients:1:ClientId", "mobile");

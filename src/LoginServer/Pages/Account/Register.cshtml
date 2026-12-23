@@ -3,6 +3,7 @@
 @{ ViewData["Title"] = "Create your account"; }
 <form method="post">
     <div asp-validation-summary="ModelOnly"></div>
+    <input type="hidden" asp-for="App" />
     <label asp-for="DisplayName"></label>
     <input asp-for="DisplayName" autocomplete="name" />
     <span asp-validation-for="DisplayName"></span>
@@ -15,4 +16,4 @@
     <p class="hint">At least 12 characters. A few unrelated words work well.</p>
     <button>Create account</button>
 </form>
-<p>Already have an account? <a asp-page="Login">Sign in</a></p>
+<p>Already have an account? <a href="@Model.SignInAddress">Sign in</a></p>

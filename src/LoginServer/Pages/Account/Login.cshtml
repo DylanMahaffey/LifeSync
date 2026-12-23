@@ -13,5 +13,5 @@
     <label class="inline"><input asp-for="RememberMe" /> Keep me signed in</label>
     <button>Sign in</button>
 </form>
-<p><a asp-page="ForgotPassword">Forgot your password?</a></p>
-<p>New here? <a asp-page="Register">Create an account</a></p>
+<p><a asp-page="ForgotPassword" asp-route-app="@Model.App">Forgot your password?</a></p>
+<p>New here? <a asp-page="Register" asp-route-app="@Model.App">Create an account</a></p>

@@ -80,6 +80,7 @@ builder.Services.ConfigureApplicationCookie(cookie =>
 builder.Services.AddAntiforgery(antiforgery => antiforgery.Cookie.SecurePolicy = CookieSecurePolicy.Always);
 builder.Services.AddScoped<AccountSecurity>();
 builder.Services.AddScoped<AccountEmails>();
+builder.Services.AddSingleton<SourceApp>();
 
 // Email
 if (options.Smtp is not null)

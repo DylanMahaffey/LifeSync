@@ -68,8 +68,14 @@ public sealed class Apps : IAsyncLifetime
     /// <summary>Creates an account for Ada Lovelace, and returns its email address.</summary>
     public async Task<string> RegisterAsync(IPage page)
     {
-        var email = $"{Guid.NewGuid():N}@example.test";
         await page.GotoAsync($"{LoginUrl}/account/register");
+        return await FillInRegistrationAsync(page);
+    }
+
+    /// <summary>Does the same from a sign-up page that is already open.</summary>
+    public async Task<string> FillInRegistrationAsync(IPage page)
+    {
+        var email = $"{Guid.NewGuid():N}@example.test";
         await page.GetByLabel("Name").FillAsync("Ada Lovelace");
         await page.GetByLabel("Email").FillAsync(email);
         await page.GetByLabel("Password").FillAsync(Password);
@@ -140,17 +146,18 @@ public sealed class Apps : IAsyncLifetime
             builder.UseSetting("ConnectionStrings:Login", apps._connectionString);
             builder.UseSetting("LoginServer:PublicUrl", apps.LoginUrl);
             builder.UseSetting("LoginServer:AccountPostsPerMinute", "10000");
-            AddClient(builder, 0, "sample-app", apps.SampleUrl);
-            AddClient(builder, 1, "recipes", apps.RecipesUrl);
+            AddClient(builder, 0, "sample-app", apps.SampleUrl, "/me");
+            AddClient(builder, 1, "recipes", apps.RecipesUrl, "/sign-in");
             builder.ConfigureTestServices(services => services.AddSingleton<IEmailTransport>(apps.Mailbox));
         }
 
-        private static void AddClient(IWebHostBuilder builder, int index, string clientId, string url)
+        private static void AddClient(IWebHostBuilder builder, int index, string clientId, string url, string signInPath)
         {
             var client = $"LoginServer:Clients:{index}";
             builder.UseSetting($"{client}:ClientId", clientId);
             builder.UseSetting($"{client}:DisplayName", clientId);
             builder.UseSetting($"{client}:ClientSecret", "test-client-secret");
+            builder.UseSetting($"{client}:SignInUrl", $"{url}{signInPath}");
             builder.UseSetting($"{client}:RedirectUris:0", $"{url}/signin-oidc");
             builder.UseSetting($"{client}:PostLogoutRedirectUris:0", $"{url}/signout-callback-oidc");
         }
