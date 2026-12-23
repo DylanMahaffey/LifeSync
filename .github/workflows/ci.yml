@@ -39,5 +39,11 @@ jobs:
       - name: Check formatting
         run: dotnet format Platform.slnx --no-restore --verify-no-changes
 
-      - name: Run all tests
-        run: dotnet test --solution Platform.slnx --no-build
+      # Each suite starts its own PostgreSQL container. On Linux, adding or removing a container changes the
+      # machine's network, which can make the browser drop a page (ERR_NETWORK_CHANGED). So the suites run one at a
+      # time, browser tests first, because container cleanup can continue briefly after a suite ends.
+      - name: Run end-to-end tests
+        run: dotnet test --project tests/EndToEnd.Tests --no-build
+
+      - name: Run unit and integration tests
+        run: dotnet test --project tests/LoginServer.Tests --no-build
