@@ -57,6 +57,7 @@ are in `.jscpd.json`.
 ## Security checks
 
 - **Packages:** every build fails if a package, direct or indirect, has a known vulnerability.
+  All checks also run every Monday, to catch newly announced ones.
 - **Secrets:** GitHub runs [Gitleaks](https://github.com/gitleaks/gitleaks) over the full history. It runs after a push,
   when a secret is already public, so replace any secret it finds. Deleting it isn't enough.
 

@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Mondays at 06:17 UTC, so newly announced package vulnerabilities are noticed even when nothing has changed.
+  schedule:
+    - cron: "17 6 * * 1"
 
 # The checks only need to read the code.
 permissions:
