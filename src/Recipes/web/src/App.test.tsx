@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 
@@ -32,5 +32,6 @@ test("says so when the server can't answer", async () => {
   serverAnswers(new Response(null, { status: 500 }));
   render(<App />);
 
-  expect((await screen.findByRole("alert")).textContent).toContain("Something went wrong");
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByRole("heading", { level: 1 }).textContent).toBe("Something went wrong");
 });

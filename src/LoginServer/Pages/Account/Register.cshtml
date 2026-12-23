@@ -11,9 +11,9 @@
     <input asp-for="Email" autocomplete="email" />
     <span asp-validation-for="Email"></span>
     <label asp-for="Password"></label>
-    <input asp-for="Password" autocomplete="new-password" />
+    <input asp-for="Password" autocomplete="new-password" aria-describedby="password-hint" />
     <span asp-validation-for="Password"></span>
-    <p class="hint">At least 12 characters. A few unrelated words work well.</p>
+    <p class="hint" id="password-hint">At least 12 characters. A few unrelated words work well.</p>
     <button>Create account</button>
 </form>
 <p>Already have an account? <a href="@Model.SignInAddress">Sign in</a></p>

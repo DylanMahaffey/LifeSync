@@ -1,0 +1,6 @@
+@page "/not-found"
+@{
+    ViewData["Title"] = "Page not found";
+    Response.StatusCode = StatusCodes.Status404NotFound;
+}
+<p>Check the address, or <a asp-page="/Account/Profile">go to your profile</a>.</p>
