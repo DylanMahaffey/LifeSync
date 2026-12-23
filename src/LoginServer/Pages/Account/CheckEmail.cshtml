@@ -2,4 +2,8 @@
 @model LoginServer.Pages.Account.CheckEmailModel
 @{ ViewData["Title"] = "Check your email"; }
 <p>If that address can be used here, we've sent a message with the next step. The link works for two hours.</p>
+@if (Model.EmailsArePrinted)
+{
+    <p>Development: no email was sent. The message is in the login server's terminal.</p>
+}
 <p><a asp-page="Login">Back to sign in</a></p>

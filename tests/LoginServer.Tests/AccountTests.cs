@@ -1,5 +1,7 @@
 using System.Net;
 using LoginServer.Data;
+using LoginServer.Email;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -58,6 +60,23 @@ public class AccountTests(LoginServerFactory server) : IClassFixture<LoginServer
         var user = await server.CreateUserAsync();
         (await RegisterAsync(user.Email!)).RedirectsTo("/account/check-email");
         await server.Mailbox.WaitForAsync(user.Email!, "You already have an account");
+    }
+
+    [Fact]
+    public async Task The_check_email_page_says_when_emails_are_only_printed()
+    {
+        await using var printing = server.WithWebHostBuilder(builder => builder.ConfigureTestServices(
+            services => services.AddSingleton<IEmailTransport, ConsoleEmailTransport>()));
+        using var http = printing.CreateClient(new() { BaseAddress = new Uri("https://login.test") });
+        await (await http.GetAsync("/account/check-email")).ShowsAsync("no email was sent");
+    }
+
+    [Fact]
+    public async Task The_check_email_page_has_no_development_notice_when_emails_are_sent()
+    {
+        var response = await _browser.GetAsync("/account/check-email");
+        await response.ShowsAsync("we've sent a message");
+        Assert.DoesNotContain("Development", await response.Content.ReadAsStringAsync());
     }
 
     [Theory]
