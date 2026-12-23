@@ -44,6 +44,9 @@ formatting and most style problems automatically:
 
     dotnet format Platform.slnx
 
+The rules also reject most dead code: unused private members, parameters, values and `using` lines, internal classes
+that are never created, and unreachable code. They can't detect public or internal methods that nothing calls.
+
 ## Add an app
 
 Add an entry to `LoginServer:Clients`. Server-side web apps get a `ClientSecret`; mobile apps set `Native: true`

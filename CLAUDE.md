@@ -56,3 +56,10 @@ New behavior comes with new tests. Every bug fix comes with a test that would ha
 ## 8. Ask before adding packages
 
 Every new dependency needs approval first. The request says what it is for and what the alternatives are.
+
+## 9. No dead code
+
+Remove code that nothing uses. Don't keep it "for later"; Git has the history.
+
+The build rejects most unused code, but it can't detect public or internal methods that nothing calls. Look for those
+when writing and reviewing a change.
