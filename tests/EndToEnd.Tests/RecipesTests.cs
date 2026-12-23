@@ -6,7 +6,7 @@ namespace EndToEnd.Tests;
 public class RecipesTests(Apps apps)
 {
     private static ILocator Link(IPage page, string name) => page.GetByRole(AriaRole.Link, new() { Name = name });
-    private static ILocator Hello(IPage page) => page.GetByRole(AriaRole.Heading, new() { Name = "Hello, Ada Lovelace" });
+    private static ILocator Dashboard(IPage page) => page.GetByRole(AriaRole.Heading, new() { Name = "Your recipes" });
 
     [Fact]
     public async Task The_landing_page_opens_without_signing_in()
@@ -36,7 +36,7 @@ public class RecipesTests(Apps apps)
 
         await Link(page, "Sign in").ClickAsync();
         await Apps.SignInAsync(page, email);
-        await Expect(Hello(page)).ToBeVisibleAsync();
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
         await Apps.FitsPhoneAsync(page);
     }
 
@@ -46,7 +46,7 @@ public class RecipesTests(Apps apps)
         var page = await apps.NewPageAsync(phone: true);
         await page.RouteAsync("**/api/me", route => route.FulfillAsync(new() { Json = new { name = new string('W', 100) } }));
         await page.GotoAsync(apps.RecipesUrl);
-        await Expect(page.GetByRole(AriaRole.Heading)).ToContainTextAsync("WWW");
+        await Expect(page.GetByText("WWW")).ToBeVisibleAsync();
         await Apps.FitsPhoneAsync(page);
     }
 
@@ -59,9 +59,9 @@ public class RecipesTests(Apps apps)
         await Link(page, "Sign in").ClickAsync();
         await Apps.SignInAsync(page, email);
         await Expect(page).ToHaveURLAsync($"{apps.RecipesUrl}/");
-        await Expect(Hello(page)).ToBeVisibleAsync();
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
         await page.ReloadAsync();
-        await Expect(Hello(page)).ToBeVisibleAsync();
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign out" }).ClickAsync();
         await Expect(Link(page, "Sign in")).ToBeVisibleAsync();
@@ -83,7 +83,7 @@ public class RecipesTests(Apps apps)
 
         await page.GotoAsync(apps.RecipesUrl);
         await Link(page, "Sign in").ClickAsync();
-        await Expect(Hello(page)).ToBeVisibleAsync();
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public class RecipesTests(Apps apps)
         var email = await apps.FillInRegistrationAsync(page);
         await Apps.SignInAsync(page, email);
         await Expect(page).ToHaveURLAsync($"{apps.RecipesUrl}/");
-        await Expect(Hello(page)).ToBeVisibleAsync();
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public class RecipesTests(Apps apps)
         await Expect(page.GetByRole(AriaRole.Status)).ToContainTextAsync("Your password is changed");
         await Apps.SignInAsync(page, email, newPassword);
         await Expect(page).ToHaveURLAsync($"{apps.RecipesUrl}/");
-        await Expect(Hello(page)).ToBeVisibleAsync();
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
     }
 
     [Fact]
@@ -134,13 +134,50 @@ public class RecipesTests(Apps apps)
         var email = await apps.RegisterAsync(page);
         await page.GotoAsync($"{apps.RecipesUrl}/sign-in");
         await Apps.SignInAsync(page, email);
-        await Expect(Hello(page)).ToBeVisibleAsync();
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
         Assert.Equal("", await page.EvaluateAsync<string>("document.cookie"));
         Assert.Equal(0, await page.EvaluateAsync<int>("localStorage.length + sessionStorage.length"));
 
         var me = await page.APIRequest.GetAsync($"{apps.RecipesUrl}/api/me");
         Assert.Equal("no-store", me.Headers["cache-control"]);
         Assert.Equal("{\"name\":\"Ada Lovelace\"}", await me.TextAsync());
+    }
+
+    [Theory]
+    [InlineData("/no-such-page")]
+    [InlineData("/recipes/no-such-page")]
+    public async Task Unknown_addresses_show_a_page_with_a_not_found_status(string path)
+    {
+        var page = await apps.NewPageAsync();
+        var response = await page.GotoAsync(apps.RecipesUrl + path);
+        Assert.Equal(404, response!.Status);
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Page not found" })).ToBeVisibleAsync();
+
+        await Link(page, "go to the start page").ClickAsync();
+        await Expect(page).ToHaveURLAsync($"{apps.RecipesUrl}/");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "LifeSync Recipes" })).ToBeFocusedAsync();
+    }
+
+    [Fact]
+    public async Task Unknown_server_addresses_do_not_answer_with_a_page()
+    {
+        var page = await apps.NewPageAsync();
+        var response = await page.APIRequest.GetAsync($"{apps.RecipesUrl}/api/no-such-thing");
+        Assert.Equal(404, response.Status);
+        Assert.Equal("", await response.TextAsync());
+    }
+
+    [Fact]
+    public async Task The_keyboard_can_skip_to_the_content()
+    {
+        var page = await apps.NewPageAsync();
+        await page.RouteAsync("**/api/me", route => route.FulfillAsync(new() { Json = new { name = "Ada Lovelace" } }));
+        await page.GotoAsync(apps.RecipesUrl);
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Tab");
+        await Expect(Link(page, "Skip to content")).ToBeInViewportAsync();
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(page).ToHaveURLAsync($"{apps.RecipesUrl}/#content");
     }
 
     [Fact]

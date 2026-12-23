@@ -3,8 +3,8 @@
 What LifeSync is meant to become, and what is being built now. Work goes one piece at a time: when an app's first
 version is done, we choose between its next version and another app.
 
-**Now:** the first version of the recipe app, starting with a landing page for people who aren't signed in, then a
-dashboard for people who are.
+**Now:** the first version of the recipe app. The landing page, signing in and an empty dashboard are built. Adding,
+editing and deleting recipes comes next.
 
 | App | Status |
 |---|---|

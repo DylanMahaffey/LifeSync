@@ -111,13 +111,21 @@ public class AccessibilityTests(Apps apps)
         await page.GotoAsync(apps.RecipesUrl);
         await HasHeadingAsync(page, "LifeSync Recipes");
         await page.IsAccessibleAsync();
+        await page.GotoAsync($"{apps.RecipesUrl}/no-such-page");
+        await HasHeadingAsync(page, "Page not found");
+        await page.IsAccessibleAsync();
 
         var email = await apps.RegisterAsync(page);
         await page.GotoAsync($"{apps.RecipesUrl}/sign-in");
         await Apps.SignInAsync(page, email);
-        await HasHeadingAsync(page, "Hello, Ada Lovelace");
+        await HasHeadingAsync(page, "Your recipes");
         await page.IsAccessibleAsync();
 
+        await page.GotoAsync($"{apps.RecipesUrl}/no-such-page");
+        await HasHeadingAsync(page, "Page not found");
+        await page.IsAccessibleAsync();
+
+        await page.GotoAsync(apps.RecipesUrl);
         await page.RouteAsync("**/api/me", route => route.FulfillAsync(new() { Status = 500 }));
         await page.ReloadAsync();
         await Expect(page.GetByRole(AriaRole.Alert)).ToBeVisibleAsync();

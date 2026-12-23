@@ -54,6 +54,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseFileServer(); // The React pages, built from the web folder.
+app.UseRouting(); // After the files, so that the fallbacks below only get what isn't a file.
 app.UseAuthentication();
 
 // Anyone may ask. The name is null for someone who isn't signed in.
@@ -69,6 +70,15 @@ app.MapPost("/sign-out", (ClaimsPrincipal user) => user.Identity?.IsAuthenticate
     ? Results.SignOut(new AuthenticationProperties { RedirectUri = "/" },
         [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme])
     : Results.Redirect("/"));
+
+// The React app shows its "page not found" page. When it gets more pages, list their addresses here to answer with 200.
+app.MapFallback(context =>
+{
+    context.Response.StatusCode = StatusCodes.Status404NotFound;
+    context.Response.ContentType = "text/html; charset=utf-8";
+    return context.Response.SendFileAsync(app.Environment.WebRootFileProvider.GetFileInfo("index.html"));
+});
+app.MapFallback("/api/{*path}", () => Results.NotFound());
 app.Run();
 
 namespace Recipes
