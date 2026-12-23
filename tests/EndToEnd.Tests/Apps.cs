@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
 
 [assembly: AssemblyFixture(typeof(EndToEnd.Tests.Apps))]
 
@@ -21,6 +22,7 @@ namespace EndToEnd.Tests;
 /// </summary>
 public sealed class Apps : IAsyncLifetime
 {
+    public const string Password = "correct horse battery";
     private const int PhoneWidth = 375;
 
     private readonly X509Certificate2 _certificate = CreateCertificate();
@@ -40,7 +42,7 @@ public sealed class Apps : IAsyncLifetime
     {
         Start(_login = new LoginApp(this), LoginUrl);
         Start(_sample = new SampleWebApp(this), SampleUrl);
-        Start(_recipes = new RecipesApp(), RecipesUrl);
+        Start(_recipes = new RecipesApp(this), RecipesUrl);
 
         _playwright = await Playwright.CreateAsync();
         _browser = await _playwright.Chromium.LaunchAsync(new()
@@ -61,6 +63,32 @@ public sealed class Apps : IAsyncLifetime
         });
         context.SetDefaultTimeout(15_000);
         return await context.NewPageAsync();
+    }
+
+    /// <summary>Creates an account for Ada Lovelace, and returns its email address.</summary>
+    public async Task<string> RegisterAsync(IPage page)
+    {
+        var email = $"{Guid.NewGuid():N}@example.test";
+        await page.GotoAsync($"{LoginUrl}/account/register");
+        await page.GetByLabel("Name").FillAsync("Ada Lovelace");
+        await page.GetByLabel("Email").FillAsync(email);
+        await page.GetByLabel("Password").FillAsync(Password);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Create account" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Check your email" })).ToBeVisibleAsync();
+
+        await page.GotoAsync(await Mailbox.WaitForLinkAsync(email, "Confirm your email"));
+        await page.GetByLabel("Password").FillAsync(Password);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Confirm email" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Status)).ToContainTextAsync("Your email is confirmed");
+        return email;
+    }
+
+    /// <summary>Fills in the login server's sign-in page.</summary>
+    public static async Task SignInAsync(IPage page, string email, string password = Password)
+    {
+        await page.GetByLabel("Email").FillAsync(email);
+        await page.GetByLabel("Password").FillAsync(password);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
     }
 
     // Without a viewport setting, or with content that is too wide, phones zoom out and the text becomes tiny.
@@ -112,27 +140,35 @@ public sealed class Apps : IAsyncLifetime
             builder.UseSetting("ConnectionStrings:Login", apps._connectionString);
             builder.UseSetting("LoginServer:PublicUrl", apps.LoginUrl);
             builder.UseSetting("LoginServer:AccountPostsPerMinute", "10000");
-            builder.UseSetting("LoginServer:Clients:0:ClientId", "sample-app");
-            builder.UseSetting("LoginServer:Clients:0:DisplayName", "Sample app");
-            builder.UseSetting("LoginServer:Clients:0:ClientSecret", "test-client-secret");
-            builder.UseSetting("LoginServer:Clients:0:RedirectUris:0", $"{apps.SampleUrl}/signin-oidc");
-            builder.UseSetting("LoginServer:Clients:0:PostLogoutRedirectUris:0", $"{apps.SampleUrl}/signout-callback-oidc");
+            AddClient(builder, 0, "sample-app", apps.SampleUrl);
+            AddClient(builder, 1, "recipes", apps.RecipesUrl);
             builder.ConfigureTestServices(services => services.AddSingleton<IEmailTransport>(apps.Mailbox));
+        }
+
+        private static void AddClient(IWebHostBuilder builder, int index, string clientId, string url)
+        {
+            var client = $"LoginServer:Clients:{index}";
+            builder.UseSetting($"{client}:ClientId", clientId);
+            builder.UseSetting($"{client}:DisplayName", clientId);
+            builder.UseSetting($"{client}:ClientSecret", "test-client-secret");
+            builder.UseSetting($"{client}:RedirectUris:0", $"{url}/signin-oidc");
+            builder.UseSetting($"{client}:PostLogoutRedirectUris:0", $"{url}/signout-callback-oidc");
         }
     }
 
-    private sealed class RecipesApp : WebApplicationFactory<Recipes.AppMarker>
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.UseEnvironment("Testing");
-    }
+    private sealed class SampleWebApp(Apps apps) : ClientApp<SampleApp.AppMarker>(apps, "sample-app");
 
-    private sealed class SampleWebApp(Apps apps) : WebApplicationFactory<SampleApp.AppMarker>
+    private sealed class RecipesApp(Apps apps) : ClientApp<Recipes.AppMarker>(apps, "recipes");
+
+    /// <summary>An app that signs people in through the login server.</summary>
+    private abstract class ClientApp<T>(Apps apps, string clientId) : WebApplicationFactory<T>
+        where T : class
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
             builder.UseSetting("Login:Authority", apps.LoginUrl);
-            builder.UseSetting("Login:ClientId", "sample-app");
+            builder.UseSetting("Login:ClientId", clientId);
             builder.UseSetting("Login:ClientSecret", "test-client-secret");
             builder.ConfigureTestServices(services => services.Configure<OpenIdConnectOptions>(
                 OpenIdConnectDefaults.AuthenticationScheme,

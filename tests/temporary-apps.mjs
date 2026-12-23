@@ -42,6 +42,18 @@ const answers = (url) => new Promise((done) => {
     .on("error", () => done(false));
 });
 
+// The login server's settings for an app that signs people in.
+const client = (index, id, url) => Object.fromEntries(Object.entries({
+  ClientId: id,
+  DisplayName: id,
+  ClientSecret: clientSecret,
+  RedirectUris__0: `${url}/signin-oidc`,
+  PostLogoutRedirectUris__0: `${url}/signout-callback-oidc`,
+}).map(([name, value]) => [`LoginServer__Clients__${index}__${name}`, value]));
+
+// The matching settings for the app itself.
+const signInAs = (id) => ({ Login__Authority: loginUrl, Login__ClientId: id, Login__ClientSecret: clientSecret });
+
 async function start(project, url, healthUrl, settings) {
   const output = join(folder, project);
   run("dotnet", "publish", join(root, project), "--output", output, "--artifacts-path", join(folder, "build"));
@@ -72,23 +84,16 @@ async function main() {
   await start("src/LoginServer", loginUrl, `${loginUrl}/health`, {
     ConnectionStrings__Login: `Host=127.0.0.1;Port=${port};Database=login;Username=postgres;Password=temporary`,
     LoginServer__PublicUrl: loginUrl,
-    LoginServer__Clients__0__ClientId: "sample-app",
-    LoginServer__Clients__0__DisplayName: "Sample app",
-    LoginServer__Clients__0__ClientSecret: clientSecret,
-    LoginServer__Clients__0__RedirectUris__0: `${sampleUrl}/signin-oidc`,
-    LoginServer__Clients__0__PostLogoutRedirectUris__0: `${sampleUrl}/signout-callback-oidc`,
+    ...client(0, "sample-app", sampleUrl),
+    ...client(1, "recipes", recipesUrl),
     ...(forLoadTests && { LoginServer__AccountPostsPerMinute: "1000000", Logging__LogLevel__Default: "Warning" }),
   });
   if (forLoadTests) {
     run("docker", "exec", database, "psql", "--username", "postgres", "--dbname", "login", "--command", confirmNewUsers);
   }
 
-  await start("samples/SampleApp", sampleUrl, sampleUrl, {
-    Login__Authority: loginUrl,
-    Login__ClientId: "sample-app",
-    Login__ClientSecret: clientSecret,
-  });
-  await start("src/Recipes", recipesUrl, recipesUrl, {});
+  await start("samples/SampleApp", sampleUrl, sampleUrl, signInAs("sample-app"));
+  await start("src/Recipes", recipesUrl, recipesUrl, signInAs("recipes"));
 
   if (!command) {
     console.log(`\nReady: ${recipesUrl}, ${sampleUrl} and ${loginUrl}. Emails are printed here. Press Ctrl+C to stop.\n`);
