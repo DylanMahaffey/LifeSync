@@ -26,7 +26,8 @@ public sealed class Apps : IAsyncLifetime
     private const int PhoneWidth = 375;
 
     private readonly X509Certificate2 _certificate = CreateCertificate();
-    private readonly string _connectionString = LoginServer.Tests.TestDatabase.NewConnectionString();
+    private readonly string _loginDatabase = LoginServer.Tests.TestDatabase.NewConnectionString();
+    private readonly string _recipesDatabase = LoginServer.Tests.TestDatabase.NewConnectionString();
     private LoginApp? _login;
     private SampleWebApp? _sample;
     private RecipesApp? _recipes;
@@ -143,7 +144,7 @@ public sealed class Apps : IAsyncLifetime
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
-            builder.UseSetting("ConnectionStrings:Login", apps._connectionString);
+            builder.UseSetting("ConnectionStrings:Login", apps._loginDatabase);
             builder.UseSetting("LoginServer:PublicUrl", apps.LoginUrl);
             builder.UseSetting("LoginServer:AccountPostsPerMinute", "10000");
             AddClient(builder, 0, "sample-app", apps.SampleUrl, "/me");
@@ -165,7 +166,16 @@ public sealed class Apps : IAsyncLifetime
 
     private sealed class SampleWebApp(Apps apps) : ClientApp<SampleApp.AppMarker>(apps, "sample-app");
 
-    private sealed class RecipesApp(Apps apps) : ClientApp<Recipes.AppMarker>(apps, "recipes");
+    private sealed class RecipesApp(Apps apps) : ClientApp<Recipes.AppMarker>(apps, "recipes")
+    {
+        private readonly string _connectionString = apps._recipesDatabase;
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            base.ConfigureWebHost(builder);
+            builder.UseSetting("ConnectionStrings:Recipes", _connectionString);
+        }
+    }
 
     /// <summary>An app that signs people in through the login server.</summary>
     private abstract class ClientApp<T>(Apps apps, string clientId) : WebApplicationFactory<T>

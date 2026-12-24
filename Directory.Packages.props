@@ -13,6 +13,8 @@
     <!-- Indirect dependency, pinned because 10.0.2 has a known vulnerability (GHSA-jhxf-6qff-p2jg). -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
+    <!-- Indirect dependency, pinned so that every project gets the same version as the line above. -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Playwright" Version="1.66.1" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />

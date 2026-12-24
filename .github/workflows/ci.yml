@@ -78,4 +78,6 @@ jobs:
         run: dotnet test --project tests/EndToEnd.Tests --no-build
 
       - name: Run unit and integration tests
-        run: dotnet test --project tests/LoginServer.Tests --no-build
+        run: |
+          dotnet test --project tests/LoginServer.Tests --no-build
+          dotnet test --project tests/Recipes.Tests --no-build

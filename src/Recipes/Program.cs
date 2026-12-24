@@ -1,10 +1,22 @@
 using System.Security.Claims;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.EntityFrameworkCore;
+using Recipes;
+using Recipes.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 var login = builder.Configuration.GetSection("Login"); // Authority, ClientId, ClientSecret
+
+var connectionString = builder.Configuration.GetConnectionString("Recipes")
+    ?? throw new InvalidOperationException("ConnectionStrings:Recipes is missing.");
+builder.Services.AddDbContext<RecipesDbContext>(db => db.UseNpgsql(connectionString));
+builder.Services.AddValidation(); // Checks what people send against the rules in RecipeInput.
+builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(
+    new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
 
 // The server signs people in and remembers them with a cookie that scripts can't read, so tokens never reach the page.
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -30,8 +42,16 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             return Task.CompletedTask;
         };
     });
+builder.Services.AddAuthorization();
 
 var app = builder.Build();
+
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
+{
+    // Elsewhere, migrations are a deliberate deployment step.
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<RecipesDbContext>().Database.MigrateAsync();
+}
 
 app.Use((context, next) =>
 {
@@ -56,9 +76,11 @@ app.UseHttpsRedirection();
 app.UseFileServer(); // The React pages, built from the web folder.
 app.UseRouting(); // After the files, so that the fallbacks below only get what isn't a file.
 app.UseAuthentication();
+app.UseAuthorization();
 
 // Anyone may ask. The name is null for someone who isn't signed in.
 app.MapGet("/api/me", (ClaimsPrincipal user) => new { user.Identity?.Name });
+app.MapRecipes();
 
 app.MapGet("/sign-in", () => Results.Challenge(
     new AuthenticationProperties { RedirectUri = "/" }, [OpenIdConnectDefaults.AuthenticationScheme]));

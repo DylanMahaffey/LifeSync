@@ -9,5 +9,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/EndToEnd.Tests/EndToEnd.Tests.csproj" />
     <Project Path="tests/LoginServer.Tests/LoginServer.Tests.csproj" />
+    <Project Path="tests/Recipes.Tests/Recipes.Tests.csproj" />
   </Folder>
 </Solution>

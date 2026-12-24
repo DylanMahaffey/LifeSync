@@ -10,6 +10,7 @@ A central login for several web apps, and later their mobile apps. Back-end serv
 | `src/Recipes` | The recipe app: a .NET server, with pages written in React and TypeScript in its `web` folder |
 | `samples/SampleApp` | The smallest web app that signs in through the login server |
 | `tests/LoginServer.Tests` | Unit tests, and integration tests that run the server in memory |
+| `tests/Recipes.Tests` | The same for the recipe app's server |
 | `tests/EndToEnd.Tests` | Real-browser tests across all the apps, using the installed Microsoft Edge |
 
 To find where to change something, see the [project map](AGENTS.md). For why it is
@@ -139,6 +140,8 @@ scope and audience for it so that a token for one service isn't accepted by anot
     dotnet tool restore
     dotnet ef migrations add <Name> --project src/LoginServer --output-dir Data/Migrations
 
+For the recipe app's database, use `--project src/Recipes`. Each app has its own database on the same PostgreSQL server.
+
 Set `ASPNETCORE_ENVIRONMENT=Development` first. Development applies migrations at startup; elsewhere, apply them when deploying.
 
 ## Before production
@@ -156,8 +159,9 @@ Still to do:
 - Connect to PostgreSQL over TLS (`SSL Mode=VerifyFull`), as a user with access to this database only.
 - Behind a proxy, configure forwarded headers for that proxy only. Otherwise all users share one rate limit.
 - Check new passwords against a list of breached ones.
+- Limit how many recipes one person can save, and how quickly.
 
-The recipe app needs `Login:Authority` (the login server's address), `Login:ClientId` and `Login:ClientSecret`, and a
+The recipe app needs `ConnectionStrings:Recipes`, `Login:Authority` (the login server's address), `Login:ClientId` and `Login:ClientSecret`, and a
 matching entry in `LoginServer:Clients`. ASP.NET Core's data protection keys must also survive restarts, or everyone is
 signed out of the app each time it restarts.
 
