@@ -121,6 +121,12 @@ public class AccessibilityTests(Apps apps)
         await HasHeadingAsync(page, "Your recipes");
         await page.IsAccessibleAsync();
 
+        await Apps.AddRecipeAsync(page, "Tomato sauce");
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Back to your recipes" }).ClickAsync();
+        await HasHeadingAsync(page, "Your recipes"); // With a recipe in the list.
+        await page.IsAccessibleAsync();
+
         await page.GotoAsync($"{apps.RecipesUrl}/no-such-page");
         await HasHeadingAsync(page, "Page not found");
         await page.IsAccessibleAsync();
@@ -129,6 +135,32 @@ public class AccessibilityTests(Apps apps)
         await page.RouteAsync("**/api/me", route => route.FulfillAsync(new() { Status = 500 }));
         await page.ReloadAsync();
         await Expect(page.GetByRole(AriaRole.Alert)).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
+    }
+
+    [Fact]
+    public async Task The_recipe_form_and_its_errors_are_accessible()
+    {
+        var page = await apps.NewPageAsync();
+        var email = await apps.RegisterAsync(page);
+        await page.GotoAsync($"{apps.RecipesUrl}/sign-in");
+        await Apps.SignInAsync(page, email);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Add a recipe" }).ClickAsync();
+        await HasHeadingAsync(page, "Add a recipe");
+        await page.IsAccessibleAsync();
+
+        await page.GetByLabel("Amount").FillAsync("some");
+        await PressAsync(page, "Save recipe");
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(5);
+        await page.IsAccessibleAsync();
+
+        await page.GetByLabel("Title").FillAsync("Soup");
+        await page.GetByLabel("Sweet or savory").SelectOptionAsync("savory");
+        await page.GetByLabel("Cooking or baking").SelectOptionAsync("cooking");
+        await page.GetByLabel("Amount").FillAsync("");
+        await page.RouteAsync("**/api/recipes", route => route.FulfillAsync(new() { Status = 500 }));
+        await PressAsync(page, "Save recipe");
+        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("wasn't saved");
         await page.IsAccessibleAsync();
     }
 

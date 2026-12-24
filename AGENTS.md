@@ -15,6 +15,8 @@ start of the recipe app, and a small sample app. This page says where things are
 | Change emails, or how they are sent | [AccountEmails.cs](src/LoginServer/Accounts/AccountEmails.cs) for the words, [Email](src/LoginServer/Email) for the sending |
 | Change server settings, rate limits or security headers | [src/LoginServer/Hosting](src/LoginServer/Hosting), put together in [Program.cs](src/LoginServer/Program.cs) |
 | Change what the recipe app shows | [src/Recipes/web/src](src/Recipes/web/src), written in React and TypeScript. [routes.tsx](src/Recipes/web/src/routes.tsx) says which address shows which page |
+| Change what the recipe form asks for, or how it is checked | [RecipeForm.tsx](src/Recipes/web/src/RecipeForm.tsx) and [recipeDraft.ts](src/Recipes/web/src/recipeDraft.ts) |
+| Add a cuisine or a unit | [recipes.ts](src/Recipes/web/src/recipes.ts) and [Recipe.cs](src/Recipes/Data/Recipe.cs), both together |
 | Change the recipe app's server, including how it signs people in | [src/Recipes/Program.cs](src/Recipes/Program.cs) |
 | Change how recipes are saved or read, and who may do it | [RecipeEndpoints.cs](src/Recipes/RecipeEndpoints.cs), with the rules for what is allowed in [RecipeInput.cs](src/Recipes/RecipeInput.cs) |
 | Change what is stored about a recipe | [src/Recipes/Data](src/Recipes/Data), then add a migration as the README shows |
@@ -37,6 +39,7 @@ start of the recipe app, and a small sample app. This page says where things are
 - Every stored item gets a version 7 UUID as its ID, never a counted number or a fully random UUID. See
   [decision 7](docs/decisions/0007-version-7-ids.md).
 - `src/Recipes/wwwroot` is made by the build. Change `src/Recipes/web` instead.
+- Each new address in the recipe app's `routes.tsx` must also be listed in `src/Recipes/Program.cs`.
 - Tests use a real PostgreSQL in Docker, so Docker must be running.
 - Emails are printed in the login server's terminal during development, never sent.
 

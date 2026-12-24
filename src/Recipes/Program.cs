@@ -93,15 +93,24 @@ app.MapPost("/sign-out", (ClaimsPrincipal user) => user.Identity?.IsAuthenticate
         [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme])
     : Results.Redirect("/"));
 
-// The React app shows its "page not found" page. When it gets more pages, list their addresses here to answer with 200.
+// The addresses of the React app's pages, apart from "/". They are the same as in web/src/routes.tsx.
+app.MapGet("/recipes/new", SendReactAppAsync);
+app.MapGet("/recipes/{id:guid}", SendReactAppAsync);
+
+// For any other address, the React app shows its "page not found" page.
 app.MapFallback(context =>
 {
     context.Response.StatusCode = StatusCodes.Status404NotFound;
-    context.Response.ContentType = "text/html; charset=utf-8";
-    return context.Response.SendFileAsync(app.Environment.WebRootFileProvider.GetFileInfo("index.html"));
+    return SendReactAppAsync(context);
 });
 app.MapFallback("/api/{*path}", () => Results.NotFound());
 app.Run();
+
+Task SendReactAppAsync(HttpContext context)
+{
+    context.Response.ContentType = "text/html; charset=utf-8";
+    return context.Response.SendFileAsync(app.Environment.WebRootFileProvider.GetFileInfo("index.html"));
+}
 
 namespace Recipes
 {

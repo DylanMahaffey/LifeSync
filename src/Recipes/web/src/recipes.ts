@@ -1,0 +1,94 @@
+import type { LoaderFunctionArgs } from "react-router";
+import { getJson } from "./server";
+import { isSignedIn } from "./user";
+
+// The choices are the same as in src/Recipes/Data/Recipe.cs. Change both together.
+
+export const tastes = { sweet: "Sweet", savory: "Savory", both: "Sweet and savory" };
+
+export const methods = { cooking: "Cooking", baking: "Baking", both: "Cooking and baking" };
+
+export const cuisines = {
+  african: "African",
+  american: "American",
+  british: "British",
+  caribbean: "Caribbean",
+  chinese: "Chinese",
+  easternEuropean: "Eastern European",
+  french: "French",
+  german: "German",
+  greek: "Greek",
+  indian: "Indian",
+  italian: "Italian",
+  japanese: "Japanese",
+  korean: "Korean",
+  latinAmerican: "Latin American",
+  mediterranean: "Mediterranean",
+  mexican: "Mexican",
+  middleEastern: "Middle Eastern",
+  nordic: "Nordic",
+  spanish: "Spanish",
+  thai: "Thai",
+  vietnamese: "Vietnamese",
+  other: "Other",
+};
+
+/** Each unit's name for one, and for more than one. */
+export const units = {
+  teaspoon: ["teaspoon", "teaspoons"],
+  tablespoon: ["tablespoon", "tablespoons"],
+  fluidOunce: ["fluid ounce", "fluid ounces"],
+  cup: ["cup", "cups"],
+  pint: ["pint", "pints"],
+  quart: ["quart", "quarts"],
+  milliliter: ["ml", "ml"],
+  liter: ["liter", "liters"],
+  gram: ["g", "g"],
+  kilogram: ["kg", "kg"],
+  ounce: ["ounce", "ounces"],
+  pound: ["pound", "pounds"],
+  pinch: ["pinch", "pinches"],
+  clove: ["clove", "cloves"],
+  slice: ["slice", "slices"],
+  can: ["can", "cans"],
+  package: ["package", "packages"],
+} as const;
+
+export interface RecipeSummary {
+  id: string;
+  title: string;
+  taste: keyof typeof tastes;
+  method: keyof typeof methods;
+  cuisine: keyof typeof cuisines | null;
+}
+
+export interface Ingredient {
+  amount: number | null;
+  unit: keyof typeof units | null;
+  name: string;
+}
+
+export interface Recipe extends RecipeSummary {
+  description: string | null;
+  servings: number | null;
+  ingredients: Ingredient[];
+  steps: string[];
+}
+
+/** People who aren't signed in see the landing page instead, so there is nothing to load for them. */
+export async function loadRecipes({ context }: LoaderFunctionArgs) {
+  return isSignedIn(context) ? ((await getJson("/api/recipes")) as RecipeSummary[]) : [];
+}
+
+/** Null when there is no such recipe, or it belongs to someone else. */
+export async function loadRecipe({ context, params }: LoaderFunctionArgs) {
+  return isSignedIn(context) ? ((await getJson(`/api/recipes/${encodeURIComponent(params["id"] ?? "")}`)) as Recipe | null) : null;
+}
+
+export function addRecipe(recipe: Omit<Recipe, "id">) {
+  return fetch("/api/recipes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(recipe),
+  });
+}
