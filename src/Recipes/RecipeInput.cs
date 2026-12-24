@@ -33,19 +33,22 @@ public sealed record RecipeInput(
         }
     }
 
-    public Recipe ToRecipe(Guid ownerId) => new()
+    /// <summary>Fills in a new recipe, or replaces everything in one that is being edited.</summary>
+    public void CopyTo(Recipe recipe)
     {
-        OwnerId = ownerId,
-        Title = Title!.Trim(),
-        Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
-        Taste = Taste!.Value,
-        Method = Method!.Value,
-        Cuisine = Cuisine,
-        Servings = Servings,
-        Ingredients = [.. Ingredients!.Select(ingredient => ingredient.ToIngredient())],
-        Steps = [.. Steps!.Select(step => step.Trim())],
-    };
+        recipe.Title = Title!.Trim();
+        recipe.Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim();
+        recipe.Taste = Taste!.Value;
+        recipe.Method = Method!.Value;
+        recipe.Cuisine = Cuisine;
+        recipe.Servings = Servings;
+        recipe.Ingredients = [.. Ingredients!.Select(ingredient => ingredient.ToIngredient())];
+        recipe.Steps = [.. Steps!.Select(step => step.Trim())];
+    }
 }
+
+/// <summary>An edited recipe, and when the version that was edited had been saved.</summary>
+public sealed record RecipeEdit([Required] DateTimeOffset? UpdatedAtUtc, [Required] RecipeInput? Recipe);
 
 public sealed record IngredientInput(
     [Range(typeof(decimal), "0.001", "99999", ParseLimitsInInvariantCulture = true)] decimal? Amount,

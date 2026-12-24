@@ -4,9 +4,9 @@ import { afterEach, expect, test, vi } from "vitest";
 import { routes } from "./routes";
 
 /** Opens the app at an address, with a server that gives these answers. Recipes start out empty. */
-function open(address: string, me: () => Response, answers: Record<string, () => Response> = {}) {
-  const all: Record<string, () => Response> = { "/api/me": me, "/api/recipes": () => Response.json([]), ...answers };
-  vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve(all[url]?.() ?? new Response(null, { status: 404 }))));
+function open(address: string, me: () => Response, answers: Record<string, (request?: RequestInit) => Response> = {}) {
+  const all: typeof answers = { "/api/me": me, "/api/recipes": () => Response.json([]), ...answers };
+  vi.stubGlobal("fetch", vi.fn((url: string, request?: RequestInit) => Promise.resolve(all[url]?.(request) ?? new Response(null, { status: 404 }))));
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [address] })} />);
 }
 
@@ -73,6 +73,7 @@ const soup = {
   servings: null,
   ingredients: [{ amount: 0.5, unit: "liter", amountText: null, toTaste: false, optional: false, name: "stock" }],
   steps: ["Heat."],
+  updatedAtUtc: "2026-12-24T12:00:00.123456Z",
 };
 
 test("lists recipes and opens one", async () => {
@@ -85,10 +86,64 @@ test("lists recipes and opens one", async () => {
   expect(screen.queryByText(/Serves/)).toBeNull();
 });
 
-test("says when a recipe doesn't exist", async () => {
-  open("/recipes/2", signedIn);
+test.each(["/recipes/2", "/recipes/2/edit"])("says when there is no recipe for %s", async (address) => {
+  open(address, signedIn);
 
   await heading("Page not found");
+});
+
+const stew = {
+  ...soup,
+  title: "Stew",
+  description: "Warm",
+  cuisine: "french",
+  servings: 4,
+  ingredients: [
+    ...soup.ingredients,
+    { amount: null, unit: null, amountText: null, toTaste: true, optional: false, name: "salt" },
+    { amount: null, unit: null, amountText: "a handful", toTaste: false, optional: true, name: "parsley" },
+  ],
+};
+
+test.each([soup, stew])("opens $title for editing with everything filled in", async (recipe) => {
+  let sent: { updatedAtUtc: string; recipe: object } | undefined;
+  open("/recipes/1", signedIn, {
+    "/api/recipes/1": (request) => {
+      if (request?.method !== "PUT") {
+        return Response.json(recipe);
+      }
+
+      sent = JSON.parse(request.body as string) as typeof sent;
+      return new Response(null, { status: 204 });
+    },
+  });
+  fireEvent.click(await screen.findByRole("link", { name: "Edit recipe" }));
+  await heading(`Edit ${recipe.title}`);
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Broth" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save recipe" }));
+
+  await heading(recipe.title); // The recipe's page again. This server still has the old title.
+  expect({ id: "1", updatedAtUtc: sent?.updatedAtUtc, ...sent?.recipe }).toEqual({ ...recipe, title: "Broth" });
+});
+
+test("keeps the changes when the recipe was changed somewhere else", async () => {
+  open("/recipes/1/edit", signedIn, {
+    "/api/recipes/1": (request) => (request?.method === "PUT" ? new Response(null, { status: 409 }) : Response.json(soup)),
+  });
+  await heading("Edit Soup");
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Broth" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save recipe" }));
+
+  expect((await screen.findByRole("alert")).textContent).toContain("changed somewhere else");
+  expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Broth");
+});
+
+test("leaves the recipe alone when editing is cancelled", async () => {
+  open("/recipes/1/edit", signedIn, { "/api/recipes/1": () => Response.json(soup) });
+
+  fireEvent.click(await screen.findByRole("link", { name: "Cancel" }));
+  await heading("Soup");
+  expect(vi.mocked(fetch).mock.calls.every(([, request]) => request === undefined)).toBe(true);
 });
 
 test("asks someone who isn't signed in to sign in before adding a recipe", async () => {

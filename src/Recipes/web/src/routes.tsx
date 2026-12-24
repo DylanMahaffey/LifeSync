@@ -1,5 +1,6 @@
 import type { RouteObject } from "react-router";
 import { DashboardPage } from "./DashboardPage";
+import { EditRecipePage } from "./EditRecipePage";
 import { ErrorPage } from "./ErrorPage";
 import { Layout } from "./Layout";
 import { NotFoundPage } from "./NotFoundPage";
@@ -26,6 +27,7 @@ export const routes: RouteObject[] = [
           { index: true, loader: loadRecipes, Component: DashboardPage },
           { path: "recipes/new", element: <RecipeForm heading="Add a recipe" /> },
           { path: "recipes/:id", loader: loadRecipe, Component: RecipePage },
+          { path: "recipes/:id/edit", loader: loadRecipe, Component: EditRecipePage },
         ],
       },
       { path: "*", Component: NotFoundPage },

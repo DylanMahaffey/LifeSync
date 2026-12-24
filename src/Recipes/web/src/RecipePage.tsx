@@ -11,10 +11,11 @@ export function RecipePage() {
     return <NotFoundPage />;
   }
 
-  const { title, description, servings, ingredients, steps } = recipe;
+  const { id, title, description, servings, ingredients, steps } = recipe;
   return (
     <Page heading={title}>
       <RecipeFacts recipe={recipe} />
+      <p><Link className="button" to={`/recipes/${id}/edit`}>Edit recipe</Link></p>
       {servings !== null && <p>Serves {servings}</p>}
       {description !== null && <p className="written">{description}</p>}
       {ingredients.length > 0 && (

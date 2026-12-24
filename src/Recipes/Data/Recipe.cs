@@ -7,10 +7,10 @@ public class Recipe
     /// <summary>The person's ID from the login server. Only they can see the recipe.</summary>
     public required Guid OwnerId { get; set; }
 
-    public required string Title { get; set; }
+    public string Title { get; set; } = "";
     public string? Description { get; set; }
-    public required Taste Taste { get; set; }
-    public required Method Method { get; set; }
+    public Taste Taste { get; set; }
+    public Method Method { get; set; }
     public Cuisine? Cuisine { get; set; }
 
     /// <summary>How many people it feeds. A recipe without this can't be scaled.</summary>
