@@ -1,10 +1,15 @@
 import { Link, useLoaderData } from "react-router";
+import { NotFoundPage } from "./NotFoundPage";
 import { Page } from "./Page";
 import { RecipeFacts } from "./RecipeFacts";
-import type { RecipeSummary } from "./recipes";
+import { recipeAddress, type RecipeSummary } from "./recipes";
 
 export function DashboardPage() {
-  const recipes = useLoaderData<RecipeSummary[]>();
+  const recipes = useLoaderData<RecipeSummary[] | null>();
+  if (!recipes) {
+    return <NotFoundPage />;
+  }
+
   return (
     <Page heading="Your recipes">
       <p><Link className="button" to="/recipes/new">Add a recipe</Link></p>
@@ -12,7 +17,7 @@ export function DashboardPage() {
         <ul className="recipes">
           {recipes.map((recipe) => (
             <li key={recipe.id}>
-              <h2><Link to={`/recipes/${recipe.id}`}>{recipe.title}</Link></h2>
+              <h2><Link to={recipeAddress(recipe)}>{recipe.title}</Link></h2>
               <RecipeFacts recipe={recipe} />
             </li>
           ))}

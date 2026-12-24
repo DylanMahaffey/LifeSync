@@ -8,6 +8,10 @@ public class Recipe
     public required Guid OwnerId { get; set; }
 
     public string Title { get; set; } = "";
+
+    /// <summary>The last part of its current web address, made from the title.</summary>
+    public string Slug { get; set; } = "";
+
     public string? Description { get; set; }
     public Taste Taste { get; set; }
     public Method Method { get; set; }

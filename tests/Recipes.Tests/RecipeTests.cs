@@ -39,31 +39,55 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
             ["name"] = name,
         };
 
+    /// <summary>Saves a new recipe, and returns the address to read it from.</summary>
     private static async Task<string> AddAsync(HttpClient http, JsonObject recipe)
     {
         var response = await http.PostAsJsonAsync(Address, recipe);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var id = (await response.Content.ReadFromJsonAsync<JsonObject>())!["id"]!.GetValue<string>();
-        Assert.Equal($"{Address}/{id}", response.Headers.Location!.OriginalString);
-        return id;
+        var saved = (await response.Content.ReadFromJsonAsync<SavedRecipe>())!;
+        var address = response.Headers.Location!.OriginalString;
+        Assert.Equal($"{Address}/{saved.Username}/{saved.Slug}", Uri.UnescapeDataString(address));
+        return address;
     }
 
-    /// <summary>The recipe as it would be sent, and when this version was saved.</summary>
-    private static async Task<(JsonObject Recipe, string UpdatedAtUtc)> OpenAsync(HttpClient http, string id)
+    private static JsonObject Titled(string title)
     {
-        var recipe = (await http.GetFromJsonAsync<JsonObject>($"{Address}/{id}"))!;
-        Assert.Equal(id, recipe["id"]!.GetValue<string>());
-        var updatedAtUtc = recipe["updatedAtUtc"]!.GetValue<string>();
-        recipe.Remove("id");
-        recipe.Remove("updatedAtUtc");
-        return (recipe, updatedAtUtc);
+        var recipe = Pancakes();
+        recipe["title"] = title;
+        return recipe;
     }
 
-    private static async Task<HttpStatusCode> EditAsync(HttpClient http, string id, string? updatedAtUtc, JsonObject recipe)
+    /// <summary>A recipe as it would be sent, and what the server adds to it.</summary>
+    private sealed record Opened(JsonObject Recipe, string Id, string Slug, string UpdatedAtUtc);
+
+    private static async Task<Opened> OpenAsync(HttpClient http, string address)
     {
-        var edit = new JsonObject { ["updatedAtUtc"] = updatedAtUtc, ["recipe"] = recipe };
-        return (await http.PutAsJsonAsync($"{Address}/{id}", edit)).StatusCode;
+        var recipe = (await http.GetFromJsonAsync<JsonObject>(address))!;
+        var opened = new Opened(recipe, Take("id"), Take("slug"), Take("updatedAtUtc"));
+        Assert.Equal(address.Split('/')[^2], Take("username"));
+        return opened;
+
+        string Take(string name)
+        {
+            var value = recipe[name]!.GetValue<string>();
+            recipe.Remove(name);
+            return value;
+        }
     }
+
+    private static Task<HttpResponseMessage> SendEditAsync(
+        HttpClient http, string id, string? updatedAtUtc, JsonObject recipe) =>
+        http.PutAsJsonAsync($"{Address}/{id}", new JsonObject { ["updatedAtUtc"] = updatedAtUtc, ["recipe"] = recipe });
+
+    private static async Task<HttpStatusCode> EditAsync(HttpClient http, Opened opened, JsonObject recipe) =>
+        (await SendEditAsync(http, opened.Id, opened.UpdatedAtUtc, recipe)).StatusCode;
+
+    /// <summary>Everything in the person's own list.</summary>
+    private static async Task<JsonArray> ListAsync(HttpClient http) =>
+        (await http.GetFromJsonAsync<JsonArray>($"{Address}/{await UsernameAsync(http)}"))!;
+
+    private static async Task<string> UsernameAsync(HttpClient http) =>
+        (await http.GetFromJsonAsync<JsonObject>("/api/me"))!["username"]!.GetValue<string>();
 
     private static JsonObject Waffles() => new()
     {
@@ -84,17 +108,17 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
     public async Task A_recipe_comes_back_as_it_was_saved()
     {
         var http = app.SignedIn();
-        var id = await AddAsync(http, Pancakes());
+        var opened = await OpenAsync(http, await AddAsync(http, Pancakes()));
 
-        AssertSame(Pancakes(), (await OpenAsync(http, id)).Recipe);
-        Assert.Equal(7, Guid.Parse(id).Version);
+        AssertSame(Pancakes(), opened.Recipe);
+        Assert.Equal(7, Guid.Parse(opened.Id).Version);
     }
 
     [Fact]
     public async Task Only_a_title_taste_and_method_are_needed()
     {
         var http = app.SignedIn();
-        var id = await AddAsync(http, new()
+        var address = await AddAsync(http, new()
         {
             ["title"] = "  Toast ",
             ["description"] = " ",
@@ -116,47 +140,49 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
                 ["ingredients"] = new JsonArray(),
                 ["steps"] = new JsonArray(),
             },
-            (await OpenAsync(http, id)).Recipe);
+            (await OpenAsync(http, address)).Recipe);
     }
 
     [Fact]
     public async Task Recipes_saved_before_ingredients_had_options_still_open()
     {
         var http = app.SignedIn();
-        var id = await AddAsync(http, Pancakes());
+        var address = await AddAsync(http, Pancakes());
+        var id = Guid.Parse((await OpenAsync(http, address)).Id);
         await using (var scope = app.Services.CreateAsyncScope())
         {
             await scope.ServiceProvider.GetRequiredService<RecipesDbContext>().Database.ExecuteSqlAsync(
                 $$"""
                 UPDATE "Recipes" SET "Ingredients" = '[{"Amount": 1.5, "Unit": "Cup", "Name": "Flour"}]'
-                WHERE "Id" = {{Guid.Parse(id)}}
+                WHERE "Id" = {{id}}
                 """);
         }
 
-        var (recipe, _) = await OpenAsync(http, id);
-        AssertSame(new JsonArray(Ingredient("Flour", amount: 1.5, unit: "cup")), recipe["ingredients"]);
+        AssertSame(
+            new JsonArray(Ingredient("Flour", amount: 1.5, unit: "cup")),
+            (await OpenAsync(http, address)).Recipe["ingredients"]);
     }
 
     [Fact]
     public async Task The_list_shows_the_newest_recipe_first()
     {
         var http = app.SignedIn();
-        AssertSame(new JsonArray(), await http.GetFromJsonAsync<JsonArray>(Address));
+        var username = await UsernameAsync(http);
+        AssertSame(new JsonArray(), await ListAsync(http));
 
-        var older = await AddAsync(http, Pancakes());
-        var newer = await AddAsync(http, Waffles());
+        var older = await OpenAsync(http, await AddAsync(http, Pancakes()));
+        var newer = await OpenAsync(http, await AddAsync(http, Waffles()));
+        AssertSame(new JsonArray(Summary(newer), Summary(older)), await ListAsync(http));
 
-        AssertSame(
-            new JsonArray(Summary(newer, Waffles()), Summary(older, Pancakes())),
-            await http.GetFromJsonAsync<JsonArray>(Address));
-
-        static JsonObject Summary(string id, JsonObject recipe) => new()
+        JsonObject Summary(Opened opened) => new()
         {
-            ["id"] = id,
-            ["title"] = recipe["title"]!.DeepClone(),
-            ["taste"] = recipe["taste"]!.DeepClone(),
-            ["method"] = recipe["method"]!.DeepClone(),
-            ["cuisine"] = recipe["cuisine"]?.DeepClone(),
+            ["id"] = opened.Id,
+            ["username"] = username,
+            ["slug"] = opened.Slug,
+            ["title"] = opened.Recipe["title"]!.DeepClone(),
+            ["taste"] = opened.Recipe["taste"]!.DeepClone(),
+            ["method"] = opened.Recipe["method"]!.DeepClone(),
+            ["cuisine"] = opened.Recipe["cuisine"]?.DeepClone(),
         };
     }
 
@@ -164,56 +190,114 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
     public async Task Editing_replaces_everything_in_a_recipe()
     {
         var http = app.SignedIn();
-        var id = await AddAsync(http, Pancakes());
-        var (_, first) = await OpenAsync(http, id);
+        var address = await AddAsync(http, Pancakes());
+        var first = await OpenAsync(http, address);
 
-        Assert.Equal(HttpStatusCode.NoContent, await EditAsync(http, id, first, Waffles()));
-        var (recipe, second) = await OpenAsync(http, id);
-        AssertSame(Waffles(), recipe);
-        Assert.NotEqual(first, second);
+        Assert.Equal(HttpStatusCode.OK, await EditAsync(http, first, Waffles()));
+        var second = await OpenAsync(http, address);
+        AssertSame(Waffles(), second.Recipe);
+        Assert.Equal(first.Id, second.Id);
+        Assert.NotEqual(first.UpdatedAtUtc, second.UpdatedAtUtc);
 
-        Assert.Equal(HttpStatusCode.NoContent, await EditAsync(http, id, second, Pancakes()));
-        AssertSame(Pancakes(), (await OpenAsync(http, id)).Recipe);
+        Assert.Equal(HttpStatusCode.OK, await EditAsync(http, second, Pancakes()));
+        AssertSame(Pancakes(), (await OpenAsync(http, address)).Recipe);
     }
 
     [Fact]
     public async Task An_older_version_cannot_replace_a_newer_one()
     {
         var http = app.SignedIn();
-        var id = await AddAsync(http, Pancakes());
-        var (_, opened) = await OpenAsync(http, id);
-        await EditAsync(http, id, opened, Waffles());
+        var address = await AddAsync(http, Pancakes());
+        var opened = await OpenAsync(http, address);
+        await EditAsync(http, opened, Waffles());
 
-        Assert.Equal(HttpStatusCode.Conflict, await EditAsync(http, id, opened, Pancakes()));
-        AssertSame(Waffles(), (await OpenAsync(http, id)).Recipe);
+        Assert.Equal(HttpStatusCode.Conflict, await EditAsync(http, opened, Pancakes()));
+        Assert.Equal(HttpStatusCode.Conflict, await EditAsync(http, opened, Titled("Something new")));
+        AssertSame(Waffles(), (await OpenAsync(http, address)).Recipe);
     }
 
     [Fact]
     public async Task Invalid_edits_are_not_saved()
     {
         var http = app.SignedIn();
-        var id = await AddAsync(http, Pancakes());
-        var (_, opened) = await OpenAsync(http, id);
-        var untitled = Waffles();
-        untitled["title"] = "";
+        var address = await AddAsync(http, Pancakes());
+        var opened = await OpenAsync(http, address);
 
-        Assert.Equal(HttpStatusCode.BadRequest, await EditAsync(http, id, opened, untitled));
-        Assert.Equal(HttpStatusCode.BadRequest, await EditAsync(http, id, null, Waffles()));
-        AssertSame(Pancakes(), (await OpenAsync(http, id)).Recipe);
+        Assert.Equal(HttpStatusCode.BadRequest, await EditAsync(http, opened, Titled("")));
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendEditAsync(http, opened.Id, null, Waffles())).StatusCode);
+        AssertSame(Pancakes(), (await OpenAsync(http, address)).Recipe);
+    }
+
+    [Fact]
+    public async Task Repeated_titles_get_numbers()
+    {
+        var http = app.SignedIn();
+        Assert.EndsWith("/pancakes", await AddAsync(http, Pancakes()), StringComparison.Ordinal);
+        Assert.EndsWith("/pancakes-2", await AddAsync(http, Titled("Pancakes 2")), StringComparison.Ordinal);
+        Assert.EndsWith("/pancakes-3", await AddAsync(http, Titled("PANCAKES!")), StringComparison.Ordinal);
+        Assert.EndsWith("/pancakes", await AddAsync(app.SignedIn(), Pancakes()), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Recipes_added_at_the_same_moment_get_different_addresses()
+    {
+        var http = app.SignedIn();
+        var addresses = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => AddAsync(http, Pancakes())));
+        Assert.Equal(3, addresses.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Earlier_addresses_still_lead_to_a_renamed_recipe()
+    {
+        var http = app.SignedIn();
+        var first = await AddAsync(http, Titled("Soup"));
+        var opened = await OpenAsync(http, first);
+        await EditAsync(http, opened, Titled("Stew"));
+
+        var renamed = await OpenAsync(http, first);
+        Assert.Equal((opened.Id, "stew"), (renamed.Id, renamed.Slug));
+        Assert.EndsWith("/soup-2", await AddAsync(http, Titled("Soup")), StringComparison.Ordinal); // Never takes over a shared link.
+
+        await EditAsync(http, renamed, Titled("Soup"));
+        Assert.Equal("soup", (await OpenAsync(http, first)).Slug);
+    }
+
+    [Fact]
+    public async Task Editing_without_renaming_keeps_the_address()
+    {
+        var http = app.SignedIn();
+        var first = await OpenAsync(http, await AddAsync(http, Pancakes()));
+        var address = await AddAsync(http, Pancakes());
+        await http.DeleteAsync($"{Address}/{first.Id}"); // Frees "pancakes".
+
+        await EditAsync(http, await OpenAsync(http, address), Titled("Pancakes!"));
+        Assert.Equal("pancakes-2", (await OpenAsync(http, address)).Slug);
+    }
+
+    [Fact]
+    public async Task Addresses_work_in_other_alphabets_and_with_capitals()
+    {
+        var http = app.SignedIn();
+        var username = await UsernameAsync(http);
+        await AddAsync(http, Titled("麻婆豆腐"));
+        await AddAsync(http, Pancakes());
+
+        AssertSame(Titled("麻婆豆腐"), (await OpenAsync(http, $"{Address}/{username}/麻婆豆腐")).Recipe);
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync($"{Address}/{username.ToUpperInvariant()}/PanCakes")).StatusCode);
     }
 
     [Fact]
     public async Task Deleting_removes_only_that_recipe()
     {
         var http = app.SignedIn();
-        var id = await AddAsync(http, Pancakes());
+        var address = await AddAsync(http, Pancakes());
         var kept = await AddAsync(http, Waffles());
-        var (_, opened) = await OpenAsync(http, id);
+        var opened = await OpenAsync(http, address);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"{Address}/{id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync($"{Address}/{id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await http.DeleteAsync($"{Address}/{id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, await EditAsync(http, id, opened, Pancakes()));
+        Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"{Address}/{opened.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(address)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await http.DeleteAsync($"{Address}/{opened.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, await EditAsync(http, opened, Pancakes()));
         AssertSame(Waffles(), (await OpenAsync(http, kept)).Recipe);
     }
 
@@ -221,36 +305,47 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
     public async Task Other_people_cannot_see_or_change_a_recipe()
     {
         var owner = app.SignedIn();
-        var id = await AddAsync(owner, Pancakes());
-        var (_, opened) = await OpenAsync(owner, id);
+        var address = await AddAsync(owner, Pancakes());
+        var opened = await OpenAsync(owner, address);
 
         var other = app.SignedIn();
-        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"{Address}/{id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, await EditAsync(other, id, opened, Waffles()));
-        Assert.Equal(HttpStatusCode.NotFound, (await other.DeleteAsync($"{Address}/{id}")).StatusCode);
-        AssertSame(Pancakes(), (await OpenAsync(owner, id)).Recipe);
-        AssertSame(new JsonArray(), await other.GetFromJsonAsync<JsonArray>(Address));
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(address)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await other.GetAsync($"{Address}/{await UsernameAsync(owner)}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, await EditAsync(other, opened, Waffles()));
+        Assert.Equal(HttpStatusCode.NotFound, (await other.DeleteAsync($"{Address}/{opened.Id}")).StatusCode);
+        AssertSame(Pancakes(), (await OpenAsync(owner, address)).Recipe);
+        AssertSame(new JsonArray(), await ListAsync(other));
     }
 
     [Fact]
-    public async Task The_owner_cannot_be_chosen_in_the_request()
+    public async Task The_owner_and_address_cannot_be_chosen_in_the_request()
     {
         var recipe = Pancakes();
         recipe["ownerId"] = Guid.Empty.ToString();
+        recipe["slug"] = "mine";
         var http = app.SignedIn();
-        await AddAsync(http, recipe);
-        Assert.Single((await http.GetFromJsonAsync<JsonArray>(Address))!);
+        Assert.EndsWith("/pancakes", await AddAsync(http, recipe), StringComparison.Ordinal);
+        Assert.Single(await ListAsync(http));
     }
 
     [Fact]
     public async Task Someone_who_is_not_signed_in_gets_no_recipes()
     {
         var http = app.SignedOut();
-        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync(Address)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync($"{Address}/{Guid.Empty}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync($"{Address}/ada")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync($"{Address}/ada/soup")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.PostAsJsonAsync(Address, Pancakes())).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.DeleteAsync($"{Address}/{Guid.Empty}")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, await EditAsync(http, $"{Guid.Empty}", "2026-01-01T00:00:00Z", Pancakes()));
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await SendEditAsync(http, $"{Guid.Empty}", "2026-01-01T00:00:00Z", Pancakes())).StatusCode);
+    }
+
+    [Fact]
+    public async Task Sessions_from_before_usernames_end()
+    {
+        var http = app.SignedInAs(new("sub", Guid.CreateVersion7().ToString()), new("name", "Ada"));
+        AssertSame(new JsonObject { ["name"] = null, ["username"] = null }, await http.GetFromJsonAsync<JsonObject>("/api/me"));
     }
 
     public static TheoryData<string, string?> InvalidFields => new()
@@ -296,7 +391,7 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         var http = app.SignedIn();
 
         Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync(Address, recipe)).StatusCode);
-        AssertSame(new JsonArray(), await http.GetFromJsonAsync<JsonArray>(Address));
+        AssertSame(new JsonArray(), await ListAsync(http));
     }
 
     [Fact]
@@ -326,6 +421,6 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         using var content = new StringContent(Pancakes().ToJsonString(), Encoding.UTF8, type);
         var http = app.SignedIn();
         Assert.False((await http.PostAsync(Address, content)).IsSuccessStatusCode);
-        AssertSame(new JsonArray(), await http.GetFromJsonAsync<JsonArray>(Address));
+        AssertSame(new JsonArray(), await ListAsync(http));
     }
 }

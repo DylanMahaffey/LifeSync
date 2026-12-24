@@ -4,16 +4,17 @@ import { Link, useNavigate } from "react-router";
 import { Choice, Field } from "./Field";
 import { Page } from "./Page";
 import { amountTypes, checkDraft, draftOf, newDraft, newIngredient, newStep, type Draft, type Errors } from "./recipeDraft";
-import { cuisines, methods, saveRecipe, tastes, units, type Recipe, type RecipeContent } from "./recipes";
+import { cuisines, methods, recipeAddress, saveRecipe, tastes, units, type Recipe, type RecipeAddress, type RecipeContent } from "./recipes";
 
 const mostRows = 100;
 const unitNames = Object.fromEntries(Object.entries(units).map(([unit, [name]]) => [unit, name])) as Record<keyof typeof units, string>;
 
+/** Returns the address of the saved recipe, or what went wrong. */
 async function save(recipe: RecipeContent, opened?: Recipe) {
   try {
     const response = await saveRecipe(recipe, opened);
     if (response.ok) {
-      return opened ?? ((await response.json()) as { id: string });
+      return { address: recipeAddress((await response.json()) as RecipeAddress) };
     }
 
     if (response.status === 409) {
@@ -70,7 +71,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
     if (typeof result === "string") {
       changeAndFocus(() => { setFailure(result); setSaving(false); }, "[role=alert]");
     } else {
-      await navigate(`/recipes/${result.id}`, { replace: true }); // So that Back doesn't lead to an empty form.
+      await navigate(result.address, { replace: true }); // So that Back doesn't lead to an empty form.
     }
   };
 
@@ -171,7 +172,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
 
         <div className="actions">
           <button className="button" disabled={saving}>{saving ? "Saving…" : "Save recipe"}</button>
-          {opened && <Link to={`/recipes/${opened.id}`} replace>Cancel</Link>}
+          {opened && <Link to={recipeAddress(opened)} replace>Cancel</Link>}
         </div>
       </form>
     </Page>

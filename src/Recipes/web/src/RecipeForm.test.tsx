@@ -6,11 +6,11 @@ import { RecipeForm } from "./RecipeForm";
 const server = vi.fn<(address: string, request: RequestInit) => Promise<Response>>();
 
 beforeEach(() => {
-  server.mockResolvedValue(Response.json({ id: "1" }, { status: 201 }));
+  server.mockResolvedValue(Response.json({ username: "ada", slug: "soup" }, { status: 201 }));
   vi.stubGlobal("fetch", server);
   const routes = [
     { path: "/recipes/new", element: <RecipeForm heading="Add a recipe" /> },
-    { path: "/recipes/:id", element: <p>Saved</p> },
+    { path: "/recipes/ada/soup", element: <p>Saved</p> },
   ];
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/recipes/new"] })} />);
 });

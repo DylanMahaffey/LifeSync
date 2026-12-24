@@ -3,7 +3,7 @@ import { describeIngredient } from "./amounts";
 import { NotFoundPage } from "./NotFoundPage";
 import { Page } from "./Page";
 import { RecipeFacts } from "./RecipeFacts";
-import type { Recipe } from "./recipes";
+import { recipeAddress, recipesAddress, type Recipe } from "./recipes";
 
 export function RecipePage() {
   const recipe = useLoaderData<Recipe | null>();
@@ -11,13 +11,13 @@ export function RecipePage() {
     return <NotFoundPage />;
   }
 
-  const { id, title, description, servings, ingredients, steps } = recipe;
+  const { title, description, servings, ingredients, steps } = recipe;
   return (
     <Page heading={title}>
       <RecipeFacts recipe={recipe} />
       <div className="actions">
-        <Link className="button" to={`/recipes/${id}/edit`}>Edit recipe</Link>
-        <Link className="button secondary" to={`/recipes/${id}/delete`}>Delete recipe</Link>
+        <Link className="button" to={`${recipeAddress(recipe)}/edit`}>Edit recipe</Link>
+        <Link className="button secondary" to={`${recipeAddress(recipe)}/delete`}>Delete recipe</Link>
       </div>
       {servings !== null && <p>Serves {servings}</p>}
       {description !== null && <p className="written">{description}</p>}
@@ -33,7 +33,7 @@ export function RecipePage() {
           <ol>{steps.map((step, index) => <li key={index} className="written">{step}</li>)}</ol>
         </>
       )}
-      <p><Link to="/">Back to your recipes</Link></p>
+      <p><Link to={recipesAddress(recipe.username)}>Back to your recipes</Link></p>
     </Page>
   );
 }

@@ -24,6 +24,16 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     {
         options.Cookie.Name = "__Host-recipes";
         options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Events.OnValidatePrincipal = context =>
+        {
+            // Someone who signed in before there were usernames has to sign in again.
+            if (!context.Principal!.HasClaim(claim => claim.Type == "preferred_username"))
+            {
+                context.RejectPrincipal();
+            }
+
+            return Task.CompletedTask;
+        };
     })
     .AddOpenIdConnect(options =>
     {
@@ -34,6 +44,13 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.GetClaimsFromUserInfoEndpoint = true;
         options.MapInboundClaims = false;
         options.TokenValidationParameters.NameClaimType = "name";
+        options.Events.OnTicketReceived = context =>
+        {
+            var person = context.Principal!;
+            return context.HttpContext.RequestServices.GetRequiredService<RecipesDbContext>().SavePersonAsync(
+                Guid.Parse(person.FindFirstValue("sub")!), person.FindFirstValue("preferred_username")!,
+                context.HttpContext.RequestAborted);
+        };
         options.Events.OnRemoteFailure = context =>
         {
             // For example, the sign-in page was left open too long. The failure is already in the log.
@@ -78,8 +95,12 @@ app.UseRouting(); // After the files, so that the fallbacks below only get what 
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Anyone may ask. The name is null for someone who isn't signed in.
-app.MapGet("/api/me", (ClaimsPrincipal user) => new { user.Identity?.Name });
+// Anyone may ask. Both are null for someone who isn't signed in.
+app.MapGet("/api/me", (ClaimsPrincipal user) => new
+{
+    user.Identity?.Name,
+    Username = user.FindFirstValue("preferred_username"),
+});
 app.MapRecipes();
 
 app.MapGet("/sign-in", () => Results.Challenge(
@@ -95,9 +116,10 @@ app.MapPost("/sign-out", (ClaimsPrincipal user) => user.Identity?.IsAuthenticate
 
 // The addresses of the React app's pages, apart from "/". They are the same as in web/src/routes.tsx.
 app.MapGet("/recipes/new", SendReactAppAsync);
-app.MapGet("/recipes/{id:guid}", SendReactAppAsync);
-app.MapGet("/recipes/{id:guid}/edit", SendReactAppAsync);
-app.MapGet("/recipes/{id:guid}/delete", SendReactAppAsync);
+app.MapGet("/recipes/{username}", SendReactAppAsync);
+app.MapGet("/recipes/{username}/{slug}", SendReactAppAsync);
+app.MapGet("/recipes/{username}/{slug}/edit", SendReactAppAsync);
+app.MapGet("/recipes/{username}/{slug}/delete", SendReactAppAsync);
 
 // For any other address, the React app shows its "page not found" page.
 app.MapFallback(context =>

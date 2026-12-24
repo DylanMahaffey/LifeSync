@@ -20,6 +20,7 @@ start of the recipe app, and a small sample app. This page says where things are
 | Add a cuisine or a unit | [recipes.ts](src/Recipes/web/src/recipes.ts) and [Recipe.cs](src/Recipes/Data/Recipe.cs), both together |
 | Change the recipe app's server, including how it signs people in | [src/Recipes/Program.cs](src/Recipes/Program.cs) |
 | Change how recipes are saved or read, and who may do it | [RecipeEndpoints.cs](src/Recipes/RecipeEndpoints.cs), with the rules for what is allowed in [RecipeInput.cs](src/Recipes/RecipeInput.cs) |
+| Change how a recipe's web address is made from its title | [Slugs.cs](src/Recipes/Slugs.cs) |
 | Change what is stored about a recipe | [src/Recipes/Data](src/Recipes/Data), then add a migration as the README shows |
 | See how an app uses the login server | [samples/SampleApp/Program.cs](samples/SampleApp/Program.cs) |
 | Add a unit or integration test | [tests/LoginServer.Tests](tests/LoginServer.Tests) or [tests/Recipes.Tests](tests/Recipes.Tests) |

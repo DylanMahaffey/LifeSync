@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Recipes.Data;
 
 namespace Recipes.Tests;
 
@@ -32,8 +33,20 @@ public class RecipesFactory : WebApplicationFactory<AppMarker>
     /// <summary>A new person, with the same cookie that the app makes after a real sign-in.</summary>
     public HttpClient SignedIn()
     {
+        var (id, username) = (Guid.CreateVersion7(), $"ada-{Guid.NewGuid():N}"[..30]);
+        using (var scope = Services.CreateScope())
+        {
+            scope.ServiceProvider.GetRequiredService<RecipesDbContext>()
+                .SavePersonAsync(id, username, CancellationToken.None).GetAwaiter().GetResult();
+        }
+
+        return SignedInAs(new("sub", id.ToString()), new("preferred_username", username));
+    }
+
+    public HttpClient SignedInAs(params Claim[] claims)
+    {
         const string scheme = CookieAuthenticationDefaults.AuthenticationScheme;
-        var person = new ClaimsPrincipal(new ClaimsIdentity([new("sub", Guid.CreateVersion7().ToString())], scheme));
+        var person = new ClaimsPrincipal(new ClaimsIdentity(claims, scheme));
         var cookie = Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(scheme);
         var value = cookie.TicketDataFormat.Protect(new AuthenticationTicket(person, scheme));
 
