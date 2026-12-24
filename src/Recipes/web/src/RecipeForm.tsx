@@ -20,6 +20,10 @@ async function save(recipe: RecipeContent, opened?: Recipe) {
       return "This recipe was changed somewhere else after you opened it, so your changes weren't saved. Open the recipe in another tab to see the newer version, and make your changes there.";
     }
 
+    if (response.status === 404) {
+      return "This recipe has been deleted, so your changes can't be saved.";
+    }
+
     return response.status === 401
       ? "You've been signed out. Sign in again in another tab, then save the recipe here."
       : "The recipe wasn't saved. Try again in a moment.";

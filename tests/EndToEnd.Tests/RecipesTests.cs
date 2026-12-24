@@ -249,6 +249,23 @@ public class RecipesTests(Apps apps)
     }
 
     [Fact]
+    public async Task Someone_can_delete_a_recipe_with_the_keyboard()
+    {
+        var page = await SignedInAsync();
+        await Apps.AddRecipeAsync(page, "Soup");
+        var recipeUrl = page.Url;
+        await Link(page, "Delete recipe").PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Delete Soup?" })).ToBeFocusedAsync();
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.PressAsync("Enter");
+
+        await Expect(Dashboard(page)).ToBeFocusedAsync();
+        await Expect(page.GetByText("You don't have any recipes yet.")).ToBeVisibleAsync();
+        await page.GotoAsync(recipeUrl);
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Page not found" })).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task Other_people_cannot_open_a_recipe()
     {
         var owner = await SignedInAsync();
@@ -258,8 +275,11 @@ public class RecipesTests(Apps apps)
         await other.GotoAsync(owner.Url);
         await Expect(other.GetByRole(AriaRole.Heading, new() { Name = "Page not found" })).ToBeVisibleAsync();
 
-        await other.GotoAsync($"{owner.Url}/edit");
-        await Expect(other.GetByRole(AriaRole.Heading, new() { Name = "Page not found" })).ToBeVisibleAsync();
+        foreach (var page in new[] { "edit", "delete" })
+        {
+            await other.GotoAsync($"{owner.Url}/{page}");
+            await Expect(other.GetByRole(AriaRole.Heading, new() { Name = "Page not found" })).ToBeVisibleAsync();
+        }
 
         var signedOut = await apps.NewPageAsync();
         Assert.Equal(200, (await signedOut.GotoAsync(owner.Url))!.Status);

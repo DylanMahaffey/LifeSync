@@ -86,7 +86,7 @@ test("lists recipes and opens one", async () => {
   expect(screen.queryByText(/Serves/)).toBeNull();
 });
 
-test.each(["/recipes/2", "/recipes/2/edit"])("says when there is no recipe for %s", async (address) => {
+test.each(["/recipes/2", "/recipes/2/edit", "/recipes/2/delete"])("says when there is no recipe for %s", async (address) => {
   open(address, signedIn);
 
   await heading("Page not found");
@@ -126,15 +126,18 @@ test.each([soup, stew])("opens $title for editing with everything filled in", as
   expect({ id: "1", updatedAtUtc: sent?.updatedAtUtc, ...sent?.recipe }).toEqual({ ...recipe, title: "Broth" });
 });
 
-test("keeps the changes when the recipe was changed somewhere else", async () => {
+test.each([
+  [409, "changed somewhere else"],
+  [404, "has been deleted"],
+])("keeps the changes when the server answers %i to an edit", async (status, message) => {
   open("/recipes/1/edit", signedIn, {
-    "/api/recipes/1": (request) => (request?.method === "PUT" ? new Response(null, { status: 409 }) : Response.json(soup)),
+    "/api/recipes/1": (request) => (request?.method === "PUT" ? new Response(null, { status }) : Response.json(soup)),
   });
   await heading("Edit Soup");
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Broth" } });
   fireEvent.click(screen.getByRole("button", { name: "Save recipe" }));
 
-  expect((await screen.findByRole("alert")).textContent).toContain("changed somewhere else");
+  expect((await screen.findByRole("alert")).textContent).toContain(message);
   expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Broth");
 });
 
@@ -162,4 +165,32 @@ test("notices when someone has signed out in another tab", async () => {
   fireEvent.click(add);
   expect(await screen.findByRole("link", { name: "Sign in" })).toBeTruthy();
   expect(screen.queryByText("Ada Lovelace")).toBeNull();
+});
+
+/** Opens the soup, chooses to delete it, and answers that request like this. */
+async function deleteSoup(answer: () => Response) {
+  open("/recipes/1", signedIn, { "/api/recipes/1": (request) => (request?.method === "DELETE" ? answer() : Response.json(soup)) });
+  fireEvent.click(await screen.findByRole("link", { name: "Delete recipe" }));
+  await heading("Delete Soup?");
+  expect(vi.mocked(fetch).mock.calls.some(([, request]) => request?.method === "DELETE")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Delete recipe" }));
+}
+
+test.each([204, 404])("asks before deleting, then shows the dashboard when the server answers %i", async (status) => {
+  await deleteSoup(() => new Response(null, { status }));
+
+  await heading("Your recipes");
+});
+
+test.each([
+  ["You've been signed out", () => new Response(null, { status: 401 })],
+  ["wasn't deleted. Try again", () => new Response(null, { status: 500 })],
+  ["can't be reached", () => { throw new TypeError("Failed to fetch"); }],
+])("says %s when the recipe can't be deleted", async (message, answer) => {
+  await deleteSoup(answer);
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain(message);
+  expect(document.activeElement).toBe(alert);
+  expect(screen.getByRole("button", { name: "Delete recipe" })).toHaveProperty("disabled", false);
 });
