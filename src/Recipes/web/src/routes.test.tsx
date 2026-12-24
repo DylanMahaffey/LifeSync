@@ -6,7 +6,10 @@ import { routes } from "./routes";
 /** Opens the app at an address, with a server that gives these answers. Recipes start out empty. */
 function open(address: string, me: () => Response, answers: Record<string, () => Response> = {}) {
   const all: Record<string, () => Response> = { "/api/me": me, "/api/recipes": () => Response.json([]), ...answers };
-  vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve(all[url]?.() ?? new Response(null, { status: 404 }))));
+  vi.stubGlobal("fetch", vi.fn((url: string) => {
+    const { pathname } = new URL(url, "https://recipes.test"); // Follows ".." like a browser does.
+    return Promise.resolve(all[pathname]?.() ?? new Response(null, { status: 404 }));
+  }));
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [address] })} />);
 }
 
@@ -85,8 +88,8 @@ test("lists recipes and opens one", async () => {
   expect(screen.queryByText(/Serves/)).toBeNull();
 });
 
-test("says when a recipe doesn't exist", async () => {
-  open("/recipes/2", signedIn);
+test.each(["/recipes/2", "/recipes/..%2Fme"])("says when there is no recipe at %s", async (address) => {
+  open(address, signedIn);
 
   await heading("Page not found");
 });
