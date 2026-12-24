@@ -33,7 +33,14 @@ public sealed record RecipeInput(
         }
     }
 
-    /// <summary>Fills in a new recipe, or replaces everything in one that is being edited.</summary>
+    public Recipe ToRecipe(Guid ownerId)
+    {
+        var recipe = new Recipe { OwnerId = ownerId, Title = Title!, Taste = Taste!.Value, Method = Method!.Value };
+        CopyTo(recipe);
+        return recipe;
+    }
+
+    /// <summary>Replaces everything that a person can change in a recipe.</summary>
     public void CopyTo(Recipe recipe)
     {
         recipe.Title = Title!.Trim();
