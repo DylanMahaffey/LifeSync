@@ -123,10 +123,10 @@ public class AccountTests(LoginServerFactory server) : IClassFixture<LoginServer
         Assert.False(await _browser.IsSignedInAsync());
     }
 
+    public static TheoryData<string> OtherSites => ["https://evil.test/", "//evil.test/", "/\\evil.test/"];
+
     [Theory]
-    [InlineData("https://evil.test/")]
-    [InlineData("//evil.test/")]
-    [InlineData("/\\evil.test/")]
+    [MemberData(nameof(OtherSites))]
     public async Task Sign_in_never_redirects_to_another_site(string returnUrl)
     {
         var user = await server.CreateUserAsync();
@@ -246,6 +246,18 @@ public class AccountTests(LoginServerFactory server) : IClassFixture<LoginServer
         var other = server.CreateBrowser();
         await other.SignInAsync(user.Email!);
         await (await other.SubmitAsync("/account/login/mfa", new() { ["Code"] = code })).ShowsAsync("didn't work");
+    }
+
+    [Theory]
+    [MemberData(nameof(OtherSites))]
+    public async Task Signing_in_with_a_code_never_redirects_to_another_site(string returnUrl)
+    {
+        var user = await server.CreateUserAsync();
+        var (_, code) = await server.EnableMfaAsync(user);
+        await _browser.SignInAsync(user.Email!);
+        var response = await _browser.SubmitAsync(
+            $"/account/login/mfa?returnUrl={Uri.EscapeDataString(returnUrl)}", new() { ["Code"] = code });
+        Assert.Equal("/", response.Headers.Location!.OriginalString);
     }
 
     [Fact]
