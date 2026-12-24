@@ -174,6 +174,25 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         AssertSame(new JsonArray(), await http.GetFromJsonAsync<JsonArray>(Address));
     }
 
+    [Fact]
+    public async Task Very_large_requests_are_refused()
+    {
+        // The in-memory server ignores size limits, so this needs a real one.
+        await using var server = new RecipesFactory();
+        server.UseKestrel(0);
+        server.StartServer();
+
+        // Waits for the server's answer before sending the content, because the server hangs up when it refuses.
+        using var handler = new SocketsHttpHandler { Expect100ContinueTimeout = TimeSpan.FromSeconds(30), UseCookies = false };
+        using var http = new HttpClient(handler) { BaseAddress = server.ClientOptions.BaseAddress };
+        http.DefaultRequestHeaders.ExpectContinue = true;
+        http.DefaultRequestHeaders.Add("Cookie", server.SignedIn().DefaultRequestHeaders.GetValues("Cookie"));
+
+        await AddAsync(http, Pancakes());
+        using var tooLarge = new StringContent(new string(' ', 2 * 1024 * 1024), Encoding.UTF8, "application/json");
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await http.PostAsync(Address, tooLarge)).StatusCode);
+    }
+
     [Theory]
     [InlineData("text/plain")]
     [InlineData("application/x-www-form-urlencoded")]
