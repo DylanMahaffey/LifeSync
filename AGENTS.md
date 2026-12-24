@@ -32,6 +32,8 @@ start of the recipe app, and a small sample app. This page says where things are
 
 - Each new app or service gets its own folder in `src` and keeps its own data. Only the login server reads the login
   database.
+- Every stored item gets a version 7 UUID as its ID, never a counted number or a fully random UUID. See
+  [decision 7](docs/decisions/0007-version-7-ids.md).
 - `src/Recipes/wwwroot` is made by the build. Change `src/Recipes/web` instead.
 - Tests use a real PostgreSQL in Docker, so Docker must be running.
 - Emails are printed in the login server's terminal during development, never sent.

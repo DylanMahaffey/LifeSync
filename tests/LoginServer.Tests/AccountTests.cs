@@ -33,6 +33,18 @@ public class AccountTests(LoginServerFactory server) : IClassFixture<LoginServer
     }
 
     [Fact]
+    public async Task New_accounts_get_version_7_ids()
+    {
+        var email = NewEmail();
+        await RegisterAsync(email);
+
+        await using var scope = server.Services.CreateAsyncScope();
+        var user = await scope.ServiceProvider.GetRequiredService<LoginDbContext>().Users
+            .SingleAsync(u => u.Email == email, TestContext.Current.CancellationToken);
+        Assert.Equal(7, user.Id.Version);
+    }
+
+    [Fact]
     public async Task Confirming_needs_the_password_chosen_at_registration()
     {
         var email = NewEmail();
