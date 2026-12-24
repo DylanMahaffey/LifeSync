@@ -96,6 +96,16 @@ yourself, install k6, then:
 
     node tests/temporary-apps.mjs --for-load-tests k6 run tests/load/sign-in.js
 
+## Code review
+
+Claude reviews every pull request when it is opened, and comments on the lines it questions. It can only read the code
+and comment, and its review doesn't block merging. It can miss problems, so a person still reads every change. Close
+and reopen the pull request to get another review.
+
+Reviews use the owner's Claude subscription, through a token that lasts a year. To replace it, run `claude setup-token`
+and save the result on GitHub as the secret `CLAUDE_CODE_OAUTH_TOKEN`, under
+**Settings > Secrets and variables > Actions**.
+
 ## Security checks
 
 - **Code:** the build rejects unsafe Entity Framework SQL and broken cryptography. On GitHub,
