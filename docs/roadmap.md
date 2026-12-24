@@ -65,3 +65,8 @@ dashboard for people who are.
   [decision 5](decisions/0005-short-lived-tokens.md).
 - **Before public recipes and comments:** a way to report and remove content.
 - **Before real users:** a way for people to delete their account and their data in every app.
+- **Before running more than one copy of an app** behind a load balancer:
+  - Share the keys that protect sign-in cookies between all copies, or people are signed out at random. The login server
+    has a setting for where its keys are kept. The recipe app needs one too.
+  - Count rate limits in one shared place. Each copy counts by itself now, so three copies allow three times the tries.
+  - Keep waiting emails in a database. They are in memory now, so they are lost if that copy stops.
