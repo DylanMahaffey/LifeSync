@@ -51,6 +51,7 @@ public class UsernameModel(UserManager<ApplicationUser> users, ILogger<UsernameM
         }
 
         user.Handle = Usernames.Normalize(Username);
+        user.UpdatedAtUtc = DateTime.UtcNow;
         if (Usernames.IsReserved(user.Handle) || !await SaveAsync(user))
         {
             ModelState.AddModelError(nameof(Username), "That username isn't available. Try another one.");
