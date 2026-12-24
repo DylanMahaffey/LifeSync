@@ -42,7 +42,7 @@ public class LoginMfaModel(LoginSignInManager signIn, ILogger<LoginMfaModel> log
         if (result.Succeeded)
         {
             logger.LogInformation("User {UserId} signed in with a second factor", user.Id);
-            return LocalRedirect(Url.IsLocalUrl(ReturnUrl) ? ReturnUrl : "/");
+            return Redirect(ReturnUrl?.StartsWith('/') == true ? ReturnUrl : "/");
         }
 
         ModelState.AddModelError("", "That code didn't work, or there were too many attempts.");
