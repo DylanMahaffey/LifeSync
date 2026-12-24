@@ -42,7 +42,7 @@ public sealed record RecipeInput(
         Method = Method!.Value,
         Cuisine = Cuisine,
         Servings = Servings,
-        Ingredients = [.. Ingredients!.Select(i => new Ingredient { Amount = i.Amount, Unit = i.Unit, Name = i.Name!.Trim() })],
+        Ingredients = [.. Ingredients!.Select(ingredient => ingredient.ToIngredient())],
         Steps = [.. Steps!.Select(step => step.Trim())],
     };
 }
@@ -50,4 +50,29 @@ public sealed record RecipeInput(
 public sealed record IngredientInput(
     [Range(typeof(decimal), "0.001", "99999", ParseLimitsInInvariantCulture = true)] decimal? Amount,
     Unit? Unit,
-    [Required, StringLength(200)] string? Name);
+    [StringLength(100)] string? AmountText,
+    bool ToTaste,
+    bool Optional,
+    [Required, StringLength(200)] string? Name) : IValidatableObject
+{
+    private bool HasAmountText => !string.IsNullOrWhiteSpace(AmountText);
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        var isExact = Amount is not null || Unit is not null;
+        if ((isExact && (HasAmountText || ToTaste)) || (HasAmountText && ToTaste))
+        {
+            yield return new("An ingredient can only have one kind of amount.", [nameof(Amount)]);
+        }
+    }
+
+    public Ingredient ToIngredient() => new()
+    {
+        Amount = Amount,
+        Unit = Unit,
+        AmountText = HasAmountText ? AmountText!.Trim() : null,
+        ToTaste = ToTaste,
+        Optional = Optional,
+        Name = Name!.Trim(),
+    };
+}

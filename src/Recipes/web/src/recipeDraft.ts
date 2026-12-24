@@ -4,6 +4,18 @@ import type { Ingredient, Recipe } from "./recipes";
 /** One row of a list. The key stays the same when other rows are removed. */
 type Row<T> = T & { key: string };
 
+export const amountTypes = { exact: "Exact", toTaste: "To taste", described: "Describe it" };
+
+/** An ingredient as it is being typed. Only the fields of its amount type are shown and saved. */
+interface IngredientDraft {
+  amountType: keyof typeof amountTypes;
+  amount: string;
+  unit: NonNullable<Ingredient["unit"]> | "";
+  amountText: string;
+  optional: boolean;
+  name: string;
+}
+
 /** A recipe as it is being typed, before it is checked. */
 export interface Draft {
   title: string;
@@ -12,7 +24,7 @@ export interface Draft {
   method: Recipe["method"] | "";
   cuisine: NonNullable<Recipe["cuisine"]> | "";
   servings: string;
-  ingredients: Row<{ amount: string; unit: NonNullable<Ingredient["unit"]> | ""; name: string }>[];
+  ingredients: Row<IngredientDraft>[];
   steps: Row<{ text: string }>[];
 }
 
@@ -20,7 +32,7 @@ export interface Draft {
 export type Errors = Partial<Record<string, string>>;
 
 export const newIngredient = (): Draft["ingredients"][number] =>
-  ({ key: crypto.randomUUID(), amount: "", unit: "", name: "" });
+  ({ key: crypto.randomUUID(), amountType: "exact", amount: "", unit: "", amountText: "", optional: false, name: "" });
 
 export const newStep = (): Draft["steps"][number] => ({ key: crypto.randomUUID(), text: "" });
 
@@ -35,6 +47,31 @@ export const newDraft = (): Draft => ({
   steps: [newStep()],
 });
 
+/** Returns the ingredient to save, or null for an empty row. Adds what is wrong with it to the errors. */
+function checkIngredient({ key, amountType, optional, name, ...typed }: Draft["ingredients"][number], errors: Errors) {
+  const amount = amountType === "exact" ? typed.amount.trim() : "";
+  const unit = amountType === "exact" ? typed.unit : "";
+  const amountText = amountType === "described" ? typed.amountText.trim() : "";
+  if (!name.trim() && !amount && !unit && !optional && amountType === "exact") {
+    return null;
+  }
+
+  const parsed = amount ? parseAmount(amount) : null;
+  if (amount && parsed === null) {
+    errors[`amount-${key}`] = "Enter an amount like 2, 1.5 or 1/2.";
+  }
+
+  if (amountType === "described" && !amountText) {
+    errors[`amountText-${key}`] = "Describe the amount, for example: a handful.";
+  }
+
+  if (!name.trim()) {
+    errors[`name-${key}`] = "Enter what the ingredient is, or remove it.";
+  }
+
+  return { amount: parsed, unit: unit || null, amountText: amountText || null, toTaste: amountType === "toTaste", optional, name };
+}
+
 /** Returns the recipe to save, or what is wrong with it. Empty rows are left out. */
 export function checkDraft(draft: Draft): { recipe: Omit<Recipe, "id"> } | { errors: Errors } {
   const { taste, method } = draft;
@@ -48,19 +85,7 @@ export function checkDraft(draft: Draft): { recipe: Omit<Recipe, "id"> } | { err
     errors["servings"] = "Enter a whole number from 1 to 1000, or leave this empty.";
   }
 
-  const ingredients: Ingredient[] = [];
-  for (const { key, amount, unit, name } of draft.ingredients) {
-    const parsed = amount.trim() === "" ? null : parseAmount(amount);
-    if (parsed === null && amount.trim() !== "") {
-      errors[`amount-${key}`] = "Enter an amount like 2, 1.5 or 1/2.";
-    }
-
-    if (name.trim()) {
-      ingredients.push({ amount: parsed, unit: unit || null, name });
-    } else if (amount.trim() || unit) {
-      errors[`name-${key}`] = "Enter what the ingredient is, or remove it.";
-    }
-  }
+  const ingredients = draft.ingredients.map((row) => checkIngredient(row, errors)).filter((row) => row !== null);
 
   if (!taste) {
     errors["taste"] = "Choose sweet, savory or both.";

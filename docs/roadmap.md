@@ -27,6 +27,7 @@ built. Editing and deleting them comes next.
 - Private or public recipes
 - Public recipes can be viewed without signing in
 - Other users can search public recipes, like or dislike them, and comment on them
+- Ingredients that link to another recipe, such as a sauce
 - Meal plans for the week
 - Shopping lists that leave out what is already in the pantry
 - Calories, protein and other macronutrients for each recipe

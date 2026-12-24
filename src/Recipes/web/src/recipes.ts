@@ -62,9 +62,13 @@ export interface RecipeSummary {
   cuisine: keyof typeof cuisines | null;
 }
 
+/** Has an exact amount, an amount in words, "to taste", or none of them. */
 export interface Ingredient {
   amount: number | null;
   unit: keyof typeof units | null;
+  amountText: string | null;
+  toTaste: boolean;
+  optional: boolean;
   name: string;
 }
 

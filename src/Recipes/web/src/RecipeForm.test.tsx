@@ -57,8 +57,44 @@ test("sends everything that is filled in, and leaves out empty rows", async () =
   await screen.findByText("Saved");
   expect(sent()).toEqual({
     title: "Soup", description: "Warm", taste: "savory", method: "cooking", cuisine: "french", servings: 4,
-    ingredients: [{ amount: 1.5, unit: "liter", name: "stock" }], steps: ["Heat."],
+    ingredients: [{ amount: 1.5, unit: "liter", amountText: null, toTaste: false, optional: false, name: "stock" }], steps: ["Heat."],
   });
+});
+
+test("sends amounts in words, to taste, and optional ingredients", async () => {
+  fillInWhatIsNeeded();
+  const fill = (number: number, label: string, value: string) => {
+    fireEvent.change(ingredient(number).getByLabelText(label), { target: { value } });
+  };
+  fill(1, "Amount", "2"); // Typed before choosing "to taste", so it isn't sent.
+  fill(1, "Amount type", "toTaste");
+  expect(ingredient(1).queryByLabelText("Amount")).toBeNull();
+  fill(1, "Name", "salt");
+  press("Add an ingredient");
+  fill(2, "Amount type", "described");
+  fill(2, "Amount in words", "a handful");
+  fill(2, "Name", "basil");
+  fireEvent.click(ingredient(2).getByLabelText("Optional"));
+  press("Save recipe");
+
+  await screen.findByText("Saved");
+  expect(sent()).toMatchObject({
+    ingredients: [
+      { amount: null, unit: null, amountText: null, toTaste: true, optional: false, name: "salt" },
+      { amount: null, unit: null, amountText: "a handful", toTaste: false, optional: true, name: "basil" },
+    ],
+  });
+});
+
+test("asks for the amount when it should be described", () => {
+  fillInWhatIsNeeded();
+  fireEvent.change(ingredient(1).getByLabelText("Amount type"), { target: { value: "described" } });
+  fireEvent.change(ingredient(1).getByLabelText("Name"), { target: { value: "basil" } });
+  press("Save recipe");
+
+  expect(screen.getByText(/Describe the amount/)).toBeTruthy();
+  expect(document.activeElement).toBe(ingredient(1).getByLabelText("Amount in words"));
+  expect(server).not.toHaveBeenCalled();
 });
 
 test("says what is wrong, and moves to the first problem", () => {
@@ -81,7 +117,7 @@ test("says what is wrong, and moves to the first problem", () => {
 test("adds and removes rows, and keeps focus where the person goes on", () => {
   fireEvent.change(ingredient(1).getByLabelText("Name"), { target: { value: "stock" } });
   press("Add an ingredient");
-  expect(document.activeElement).toBe(ingredient(2).getByLabelText("Amount"));
+  expect(document.activeElement).toBe(ingredient(2).getByLabelText("Amount type"));
   fireEvent.change(ingredient(2).getByLabelText("Name"), { target: { value: "salt" } });
 
   press("Remove ingredient 1");

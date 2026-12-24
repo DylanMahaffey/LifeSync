@@ -25,7 +25,16 @@ test.each([
   [1.3, "liter", "stock", "1.3 liters stock"],
   [3, null, "eggs", "3 eggs"],
   [null, "pinch", "salt", "pinch salt"],
-  [null, null, "pepper, to taste", "pepper, to taste"],
+  [null, null, "pepper", "pepper"],
 ] as const)("describes %s %s %s", (amount, unit, name, text) => {
-  expect(describeIngredient({ amount, unit, name })).toBe(text);
+  expect(describeIngredient({ amount, unit, name, amountText: null, toTaste: false, optional: false })).toBe(text);
+});
+
+test.each([
+  [{ toTaste: true }, "basil, to taste"],
+  [{ amountText: "a handful" }, "basil, a handful"],
+  [{ amountText: "a handful", optional: true }, "basil, a handful (optional)"],
+])("describes basil with %o", (options, text) => {
+  const basil = { amount: null, unit: null, amountText: null, toTaste: false, optional: false, name: "basil" };
+  expect(describeIngredient({ ...basil, ...options })).toBe(text);
 });

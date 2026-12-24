@@ -169,16 +169,20 @@ public class RecipesTests(Apps apps)
         await TabAndTypeAsync("Cooking");
         await TabAndTypeAsync("American");
         await TabAndTypeAsync("4");
+        await page.Keyboard.PressAsync("Tab"); // Amount type
         await TabAndTypeAsync("1 1/2");
         await TabAndTypeAsync("cup");
         await TabAndTypeAsync("flour");
+        await page.Keyboard.PressAsync("Tab"); // Optional
         await page.Keyboard.PressAsync("Tab"); // Remove
         await page.Keyboard.PressAsync("Tab");
-        await page.Keyboard.PressAsync("Enter"); // Add an ingredient, which moves to its amount.
-        await page.Keyboard.TypeAsync("3");
+        await page.Keyboard.PressAsync("Enter"); // Add an ingredient, which moves to its amount type.
+        await page.Keyboard.TypeAsync("Describe");
+        await TabAndTypeAsync("a handful");
+        await TabAndTypeAsync("berries");
         await page.Keyboard.PressAsync("Tab");
-        await TabAndTypeAsync("eggs");
-        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.PressAsync("Space"); // Optional
+        await page.Keyboard.PressAsync("Tab"); // Remove
         await page.Keyboard.PressAsync("Tab");
         await TabAndTypeAsync("Mix, then fry.");
         await page.Keyboard.PressAsync("Tab");
@@ -190,7 +194,7 @@ public class RecipesTests(Apps apps)
         await page.ReloadAsync();
         await Expect(page.GetByText("Sweet and savory · Cooking · American")).ToBeVisibleAsync();
         await Expect(page.GetByText("Serves 4")).ToBeVisibleAsync();
-        await Expect(page.GetByRole(AriaRole.Listitem)).ToHaveTextAsync(["1 1/2 cups flour", "3 eggs", "Mix, then fry."]);
+        await Expect(page.GetByRole(AriaRole.Listitem)).ToHaveTextAsync(["1 1/2 cups flour", "berries, a handful (optional)", "Mix, then fry."]);
 
         await page.GoBackAsync(); // Not to an empty form.
         await Expect(Dashboard(page)).ToBeVisibleAsync();

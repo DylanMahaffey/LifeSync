@@ -149,7 +149,7 @@ public class AccessibilityTests(Apps apps)
         await HasHeadingAsync(page, "Add a recipe");
         await page.IsAccessibleAsync();
 
-        await page.GetByLabel("Amount").FillAsync("some");
+        await page.GetByLabel("Amount", new() { Exact = true }).FillAsync("some");
         await PressAsync(page, "Save recipe");
         await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(5);
         await page.IsAccessibleAsync();
@@ -157,7 +157,12 @@ public class AccessibilityTests(Apps apps)
         await page.GetByLabel("Title").FillAsync("Soup");
         await page.GetByLabel("Sweet or savory").SelectOptionAsync("savory");
         await page.GetByLabel("Cooking or baking").SelectOptionAsync("cooking");
-        await page.GetByLabel("Amount").FillAsync("");
+        await page.GetByLabel("Amount type").SelectOptionAsync("described");
+        await PressAsync(page, "Save recipe");
+        await Expect(page.GetByLabel("Amount in words")).ToBeFocusedAsync();
+        await page.IsAccessibleAsync();
+        await page.GetByLabel("Amount in words").FillAsync("a pot");
+        await page.GetByLabel("Name").FillAsync("Stock");
         await page.RouteAsync("**/api/recipes", route => route.FulfillAsync(new() { Status = 500 }));
         await PressAsync(page, "Save recipe");
         await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("wasn't saved");

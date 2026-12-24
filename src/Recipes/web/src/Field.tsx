@@ -20,22 +20,20 @@ export function Field({ name, label, error, children }: FieldProps) {
 }
 
 interface ChoiceProps<T extends string> extends Omit<FieldProps, "children"> {
-  value: T | "";
-  /** What the empty choice says. */
-  empty: string;
-  choices: Record<T, string>;
+  value: T;
+  /** What each choice says. The one for "" means that nothing is chosen. */
+  choices: Partial<Record<T, string>>;
   required?: boolean;
-  onChange: (value: T | "") => void;
+  onChange: (value: T) => void;
 }
 
 /** A list to choose one thing from. */
-export function Choice<T extends string>({ value, empty, choices, required = false, onChange, ...field }: ChoiceProps<T>) {
+export function Choice<T extends string>({ value, choices, required = false, onChange, ...field }: ChoiceProps<T>) {
   return (
     <Field {...field}>
       {(attributes) => (
-        <select {...attributes} value={value} required={required} onChange={(event) => { onChange(event.target.value as T | ""); }}>
-          <option value="">{empty}</option>
-          {Object.entries<string>(choices).map(([choice, label]) => <option key={choice} value={choice}>{label}</option>)}
+        <select {...attributes} value={value} required={required} onChange={(event) => { onChange(event.target.value as T); }}>
+          {Object.entries(choices as Record<string, string>).map(([choice, label]) => <option key={choice} value={choice}>{label}</option>)}
         </select>
       )}
     </Field>

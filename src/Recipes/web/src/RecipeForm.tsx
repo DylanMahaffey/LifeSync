@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
 import { Choice, Field } from "./Field";
 import { Page } from "./Page";
-import { checkDraft, newDraft, newIngredient, newStep, type Draft, type Errors } from "./recipeDraft";
+import { amountTypes, checkDraft, newDraft, newIngredient, newStep, type Draft, type Errors } from "./recipeDraft";
 import { addRecipe, cuisines, methods, tastes, units } from "./recipes";
 
 const mostRows = 100;
@@ -80,9 +80,9 @@ export function RecipeForm({ heading }: { heading: string }) {
           )}
         </Field>
         <div className="row">
-          <Choice name="taste" label="Sweet or savory" error={errors["taste"]} empty="Choose" choices={tastes} required value={draft.taste} onChange={(taste) => { change({ taste }); }} />
-          <Choice name="method" label="Cooking or baking" error={errors["method"]} empty="Choose" choices={methods} required value={draft.method} onChange={(method) => { change({ method }); }} />
-          <Choice name="cuisine" label="Cuisine (optional)" error={undefined} empty="Not set" choices={cuisines} value={draft.cuisine} onChange={(cuisine) => { change({ cuisine }); }} />
+          <Choice name="taste" label="Sweet or savory" error={errors["taste"]} choices={{ "": "Choose", ...tastes }} required value={draft.taste} onChange={(taste) => { change({ taste }); }} />
+          <Choice name="method" label="Cooking or baking" error={errors["method"]} choices={{ "": "Choose", ...methods }} required value={draft.method} onChange={(method) => { change({ method }); }} />
+          <Choice name="cuisine" label="Cuisine (optional)" error={undefined} choices={{ "": "Not set", ...cuisines }} value={draft.cuisine} onChange={(cuisine) => { change({ cuisine }); }} />
         </div>
         <Field name="servings" label="Servings (optional)" error={errors["servings"]}>
           {(attributes) => (
@@ -91,20 +91,36 @@ export function RecipeForm({ heading }: { heading: string }) {
         </Field>
 
         <h2>Ingredients</h2>
-        {draft.ingredients.map(({ key, amount, unit, name }, index) => {
+        {draft.ingredients.map(({ key, amountType, amount, unit, amountText, optional, name }, index) => {
           const number = String(index + 1);
           const update = (changes: Partial<Draft["ingredients"][number]>) => { change({ ingredients: changeRow(draft.ingredients, key, changes) }); };
           return (
             <fieldset key={key}>
               <legend>Ingredient {number}</legend>
-              <div className="row ingredient">
-                <Field name={`amount-${key}`} label="Amount" error={errors[`amount-${key}`]}>
-                  {(attributes) => <input {...attributes} maxLength={20} value={amount} onChange={(event) => { update({ amount: event.target.value }); }} />}
-                </Field>
-                <Choice name={`unit-${key}`} label="Unit" error={undefined} empty="None" choices={unitNames} value={unit} onChange={(value) => { update({ unit: value }); }} />
+              <div className="row">
+                <Choice name={`amountType-${key}`} label="Amount type" error={undefined} choices={amountTypes} value={amountType} onChange={(value) => { update({ amountType: value }); }} />
+                {amountType === "exact" && (
+                  <>
+                    <Field name={`amount-${key}`} label="Amount" error={errors[`amount-${key}`]}>
+                      {(attributes) => <input {...attributes} maxLength={20} value={amount} onChange={(event) => { update({ amount: event.target.value }); }} />}
+                    </Field>
+                    <Choice name={`unit-${key}`} label="Unit" error={undefined} choices={{ "": "None", ...unitNames }} value={unit} onChange={(value) => { update({ unit: value }); }} />
+                  </>
+                )}
+                {amountType === "described" && (
+                  <Field name={`amountText-${key}`} label="Amount in words" error={errors[`amountText-${key}`]}>
+                    {(attributes) => <input {...attributes} required maxLength={100} value={amountText} onChange={(event) => { update({ amountText: event.target.value }); }} />}
+                  </Field>
+                )}
                 <Field name={`name-${key}`} label="Name" error={errors[`name-${key}`]}>
                   {(attributes) => <input {...attributes} maxLength={200} value={name} onChange={(event) => { update({ name: event.target.value }); }} />}
                 </Field>
+              </div>
+              <div className="row">
+                <label className="check">
+                  <input type="checkbox" checked={optional} onChange={(event) => { update({ optional: event.target.checked }); }} />
+                  Optional
+                </label>
                 <button type="button" className="button secondary" aria-label={`Remove ingredient ${number}`} onClick={() => {
                   changeAndFocus(() => { change({ ingredients: without(draft.ingredients, key) }); }, "#add-ingredient");
                 }}>Remove</button>
@@ -114,7 +130,7 @@ export function RecipeForm({ heading }: { heading: string }) {
         })}
         <button type="button" id="add-ingredient" className="button secondary" disabled={draft.ingredients.length >= mostRows} onClick={() => {
           const added = newIngredient();
-          changeAndFocus(() => { change({ ingredients: [...draft.ingredients, added] }); }, `[name="amount-${added.key}"]`);
+          changeAndFocus(() => { change({ ingredients: [...draft.ingredients, added] }); }, `[name="amountType-${added.key}"]`);
         }}>Add an ingredient</button>
 
         <h2>Steps</h2>
