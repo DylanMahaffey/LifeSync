@@ -12,6 +12,7 @@ start of the recipe app, and a small sample app. This page says where things are
 | Change how people sign up, sign in or edit their profile | [src/LoginServer/Pages/Account](src/LoginServer/Pages/Account), with shared account logic in [Accounts](src/LoginServer/Accounts) |
 | Change how apps sign people in, or what tokens contain | [src/LoginServer/OpenId](src/LoginServer/OpenId) |
 | Change what is stored about a person | [src/LoginServer/Data](src/LoginServer/Data), then add a migration as the README shows |
+| Change what a username may be | [Usernames.cs](src/LoginServer/Accounts/Usernames.cs) |
 | Change emails, or how they are sent | [AccountEmails.cs](src/LoginServer/Accounts/AccountEmails.cs) for the words, [Email](src/LoginServer/Email) for the sending |
 | Change server settings, rate limits or security headers | [src/LoginServer/Hosting](src/LoginServer/Hosting), put together in [Program.cs](src/LoginServer/Program.cs) |
 | Change what the recipe app shows | [src/Recipes/web/src](src/Recipes/web/src), written in React and TypeScript. [routes.tsx](src/Recipes/web/src/routes.tsx) says which address shows which page |

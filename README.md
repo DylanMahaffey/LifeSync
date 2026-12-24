@@ -132,7 +132,7 @@ and have none. Both use the authorization code flow with PKCE. Browser-only apps
 small server, as the sample does, so tokens never reach the page.
 
 Microservices validate access tokens with the keys published at `/.well-known/openid-configuration`. The tokens hold
-only the user's ID (`sub`); names and email come from `/connect/userinfo`. Before the first API service, define a
+only the user's ID (`sub`); the username (`preferred_username`), names and email come from `/connect/userinfo`. Before the first API service, define a
 scope and audience for it so that a token for one service isn't accepted by another.
 
 ## Change the database
@@ -170,4 +170,4 @@ signed out of the app each time it restarts.
 - Signing out ends the central session and the app you signed out from. Other apps keep their own session until it expires.
 - After a password change, access tokens already issued last up to 15 minutes. Other browsers are signed out within about a minute.
 - An authenticator code can be used again while it is still valid.
-- Users can't yet change their email address or delete their account.
+- Users can't yet change their email address or username, or delete their account.

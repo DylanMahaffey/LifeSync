@@ -111,6 +111,9 @@ public class RecipesTests(Apps apps)
         await Link(page, "Create an account").ClickAsync();
         var email = await apps.FillInRegistrationAsync(page);
         await Apps.SignInAsync(page, email);
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Choose a username" })).ToBeVisibleAsync();
+        await page.GetByLabel("Username").FillAsync(Apps.NewUsername());
+        await page.Keyboard.PressAsync("Enter");
         await Expect(page).ToHaveURLAsync($"{apps.RecipesUrl}/");
         await Expect(Dashboard(page)).ToBeVisibleAsync();
     }

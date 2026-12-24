@@ -149,6 +149,7 @@ builder.Services.AddHealthChecks().AddDbContextCheck<LoginDbContext>();
 builder.Services.AddRazorPages(pages =>
 {
     pages.Conventions.AuthorizePage("/Account/Profile");
+    pages.Conventions.AuthorizePage("/Account/Username");
     pages.Conventions.AuthorizePage("/Account/ChangePassword");
     pages.Conventions.AuthorizePage("/Account/Mfa");
 });

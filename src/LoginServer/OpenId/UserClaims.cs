@@ -26,6 +26,7 @@ public static class UserClaims
         if (scopes.Contains(Scopes.Profile))
         {
             identity.SetClaim(Claims.Name, user.DisplayName)
+                .SetClaim(Claims.PreferredUsername, user.Handle)
                 .SetClaim(Claims.GivenName, user.GivenName)
                 .SetClaim(Claims.FamilyName, user.FamilyName);
         }
@@ -51,6 +52,7 @@ public static class UserClaims
             info[Claims.Name] = user.DisplayName;
             info[Claims.UpdatedAt] =
                 new DateTimeOffset(DateTime.SpecifyKind(user.UpdatedAtUtc, DateTimeKind.Utc)).ToUnixTimeSeconds();
+            if (user.Handle is not null) info[Claims.PreferredUsername] = user.Handle;
             if (user.GivenName is not null) info[Claims.GivenName] = user.GivenName;
             if (user.FamilyName is not null) info[Claims.FamilyName] = user.FamilyName;
         }

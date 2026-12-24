@@ -44,12 +44,8 @@ public static class OpenIdEndpoints
 
             // Drop the parameters that forced this login, or the user would be sent round in circles.
             // Apps that depend on a fresh login check the auth_time claim.
-            var parameters = (context.Request.HasFormContentType
-                    ? context.Request.Form.ToList()
-                    : context.Request.Query.ToList())
-                .Where(parameter => parameter.Key is not (Parameters.Prompt or Parameters.MaxAge));
             return Results.Challenge(
-                new AuthenticationProperties { RedirectUri = context.Request.Path + QueryString.Create(parameters) },
+                new AuthenticationProperties { RedirectUri = AddressWithout(Parameters.Prompt, Parameters.MaxAge) },
                 [IdentityConstants.ApplicationScheme]);
         }
 
@@ -58,8 +54,21 @@ public static class OpenIdEndpoints
             return Error(Errors.AccessDenied, "This account can't sign in.");
         }
 
+        // Apps use the username in their addresses, so nobody enters one without it.
+        if (user.Handle is null)
+        {
+            return request.HasPromptValue(PromptValues.None)
+                ? Error(Errors.InteractionRequired, "The user must choose a username.")
+                : Results.Redirect("/account/username" + QueryString.Create("returnUrl", AddressWithout()));
+        }
+
         var principal = UserClaims.CreatePrincipal(user, request.GetScopes(), authTime?.ToUnixTimeSeconds());
         return Results.SignIn(principal, authenticationScheme: OpenIddictScheme);
+
+        // Where this request can continue later, whether it came as a link or as a form.
+        string AddressWithout(params string[] names) => context.Request.Path + QueryString.Create(
+            (context.Request.HasFormContentType ? context.Request.Form.ToList() : context.Request.Query.ToList())
+            .Where(parameter => !names.Contains(parameter.Key)));
     }
 
     private static async Task<IResult> ExchangeAsync(HttpContext context, LoginSignInManager signIn)

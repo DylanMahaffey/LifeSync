@@ -16,6 +16,7 @@ public class UnitTests
         Id = Guid.NewGuid(),
         Email = "ada@example.test",
         EmailConfirmed = true,
+        Handle = "ada",
         DisplayName = "Ada",
         GivenName = "Ada",
     };

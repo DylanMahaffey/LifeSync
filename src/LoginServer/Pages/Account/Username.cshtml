@@ -1,0 +1,13 @@
+@page "/account/username"
+@model LoginServer.Pages.Account.UsernameModel
+@{ ViewData["Title"] = "Choose a username"; }
+<p>Your username is part of the address of what you make here, such as your recipes. You still sign in with your email.</p>
+<form method="post">
+    <div asp-validation-summary="ModelOnly"></div>
+    <input type="hidden" asp-for="ReturnUrl" />
+    <label asp-for="Username"></label>
+    <input asp-for="Username" autocomplete="nickname" autocapitalize="none" spellcheck="false" aria-describedby="username-hint" />
+    <span asp-validation-for="Username"></span>
+    <p class="hint" id="username-hint">3 to 30 lowercase letters, numbers or hyphens. Other people may see it, and you can't change it later.</p>
+    <button>Save username</button>
+</form>

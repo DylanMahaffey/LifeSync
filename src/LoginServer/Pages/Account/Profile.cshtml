@@ -2,6 +2,14 @@
 @model LoginServer.Pages.Account.ProfileModel
 @{ ViewData["Title"] = "Your profile"; }
 <p>Signed in as <strong>@Model.Email</strong></p>
+@if (Model.Username is null)
+{
+    <p><a asp-page="Username">Choose a username</a></p>
+}
+else
+{
+    <p>Username: <strong>@Model.Username</strong></p>
+}
 <form method="post">
     <div asp-validation-summary="ModelOnly"></div>
     <label asp-for="DisplayName"></label>
