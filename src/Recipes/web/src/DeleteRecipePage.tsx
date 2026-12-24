@@ -1,0 +1,60 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useLoaderData, useNavigate } from "react-router";
+import { NotFoundPage } from "./NotFoundPage";
+import { Page } from "./Page";
+import { deleteRecipe, type Recipe } from "./recipes";
+
+/** Returns what went wrong, or null when the recipe is gone. */
+async function remove(id: string) {
+  try {
+    const response = await deleteRecipe(id);
+    if (response.ok || response.status === 404) { // Not found means that it was already deleted.
+      return null;
+    }
+
+    return response.status === 401
+      ? "You've been signed out. Sign in again in another tab, then delete the recipe here."
+      : "The recipe wasn't deleted. Try again in a moment.";
+  } catch {
+    return "The recipe wasn't deleted, because the server can't be reached. Check your connection and try again.";
+  }
+}
+
+/** Asks before deleting, because a deleted recipe can't be brought back. */
+export function DeleteRecipePage() {
+  const recipe = useLoaderData<Recipe | null>();
+  const [failure, setFailure] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const alert = useRef<HTMLParagraphElement>(null);
+  const navigate = useNavigate();
+  useEffect(() => { alert.current?.focus(); }, [failure]);
+
+  if (!recipe) {
+    return <NotFoundPage />;
+  }
+
+  const confirm = async () => {
+    setFailure("");
+    setDeleting(true);
+    const problem = await remove(recipe.id);
+    if (problem === null) {
+      await navigate("/", { replace: true });
+    } else {
+      setFailure(problem);
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <Page heading={`Delete ${recipe.title}?`} hasErrors={failure !== ""}>
+      {failure && <p ref={alert} className="validation-summary-errors" role="alert" tabIndex={-1}>{failure}</p>}
+      <p>The recipe will be gone for good. This can't be undone.</p>
+      <div className="actions">
+        <button type="button" className="button danger" disabled={deleting} onClick={() => { void confirm(); }}>
+          {deleting ? "Deleting…" : "Delete recipe"}
+        </button>
+        <Link to={`/recipes/${recipe.id}`} replace>Cancel</Link>
+      </div>
+    </Page>
+  );
+}

@@ -97,6 +97,7 @@ app.MapPost("/sign-out", (ClaimsPrincipal user) => user.Identity?.IsAuthenticate
 app.MapGet("/recipes/new", SendReactAppAsync);
 app.MapGet("/recipes/{id:guid}", SendReactAppAsync);
 app.MapGet("/recipes/{id:guid}/edit", SendReactAppAsync);
+app.MapGet("/recipes/{id:guid}/delete", SendReactAppAsync);
 
 // For any other address, the React app shows its "page not found" page.
 app.MapFallback(context =>

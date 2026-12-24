@@ -128,6 +128,11 @@ public class AccessibilityTests(Apps apps)
         await page.IsAccessibleAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
         await HasHeadingAsync(page, "Tomato sauce");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Delete recipe" }).ClickAsync();
+        await HasHeadingAsync(page, "Delete Tomato sauce?");
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
+        await HasHeadingAsync(page, "Tomato sauce");
         await page.GetByRole(AriaRole.Link, new() { Name = "Back to your recipes" }).ClickAsync();
         await HasHeadingAsync(page, "Your recipes"); // With a recipe in the list.
         await page.IsAccessibleAsync();

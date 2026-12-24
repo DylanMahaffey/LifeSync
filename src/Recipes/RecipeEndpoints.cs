@@ -6,7 +6,7 @@ using Recipes.Data;
 
 namespace Recipes;
 
-/// <summary>Adds, reads and edits recipes. People only ever reach their own.</summary>
+/// <summary>Adds, reads, edits and deletes recipes. People only ever reach their own.</summary>
 public static class RecipeEndpoints
 {
     private const int LargestRequest = 1024 * 1024;
@@ -19,6 +19,9 @@ public static class RecipeEndpoints
         // These only accept JSON, which other sites can't send with someone's cookie.
         recipes.MapPost("/", AddAsync).WithMetadata(new RequestSizeLimitAttribute(LargestRequest));
         recipes.MapPut("/{id:guid}", EditAsync).WithMetadata(new RequestSizeLimitAttribute(LargestRequest));
+
+        // Browsers don't let other sites send a DELETE.
+        recipes.MapDelete("/{id:guid}", DeleteAsync);
     }
 
     private static async Task<Ok<List<RecipeSummary>>> ListAsync(
@@ -74,6 +77,13 @@ public static class RecipeEndpoints
         {
             return TypedResults.Conflict();
         }
+    }
+
+    private static async Task<Results<NoContent, NotFound>> DeleteAsync(
+        Guid id, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
+    {
+        var deleted = await Own(db.Recipes, user).Where(recipe => recipe.Id == id).ExecuteDeleteAsync(cancellationToken);
+        return deleted == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
     }
 
     private static IQueryable<Recipe> Own(IQueryable<Recipe> recipes, ClaimsPrincipal user)

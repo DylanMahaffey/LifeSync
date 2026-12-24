@@ -103,3 +103,5 @@ export function saveRecipe(recipe: RecipeContent, opened?: Recipe) {
     ? send("PUT", `/api/recipes/${opened.id}`, { updatedAtUtc: opened.updatedAtUtc, recipe })
     : send("POST", "/api/recipes", recipe);
 }
+
+export const deleteRecipe = (id: string) => fetch(`/api/recipes/${id}`, { method: "DELETE" });

@@ -15,7 +15,10 @@ export function RecipePage() {
   return (
     <Page heading={title}>
       <RecipeFacts recipe={recipe} />
-      <p><Link className="button" to={`/recipes/${id}/edit`}>Edit recipe</Link></p>
+      <div className="actions">
+        <Link className="button" to={`/recipes/${id}/edit`}>Edit recipe</Link>
+        <Link className="button secondary" to={`/recipes/${id}/delete`}>Delete recipe</Link>
+      </div>
       {servings !== null && <p>Serves {servings}</p>}
       {description !== null && <p className="written">{description}</p>}
       {ingredients.length > 0 && (

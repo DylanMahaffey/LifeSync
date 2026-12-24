@@ -203,7 +203,22 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
     }
 
     [Fact]
-    public async Task Other_people_cannot_see_or_edit_a_recipe()
+    public async Task Deleting_removes_only_that_recipe()
+    {
+        var http = app.SignedIn();
+        var id = await AddAsync(http, Pancakes());
+        var kept = await AddAsync(http, Waffles());
+        var (_, opened) = await OpenAsync(http, id);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"{Address}/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync($"{Address}/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await http.DeleteAsync($"{Address}/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, await EditAsync(http, id, opened, Pancakes()));
+        AssertSame(Waffles(), (await OpenAsync(http, kept)).Recipe);
+    }
+
+    [Fact]
+    public async Task Other_people_cannot_see_or_change_a_recipe()
     {
         var owner = app.SignedIn();
         var id = await AddAsync(owner, Pancakes());
@@ -212,6 +227,7 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         var other = app.SignedIn();
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"{Address}/{id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, await EditAsync(other, id, opened, Waffles()));
+        Assert.Equal(HttpStatusCode.NotFound, (await other.DeleteAsync($"{Address}/{id}")).StatusCode);
         AssertSame(Pancakes(), (await OpenAsync(owner, id)).Recipe);
         AssertSame(new JsonArray(), await other.GetFromJsonAsync<JsonArray>(Address));
     }
@@ -233,6 +249,7 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync(Address)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync($"{Address}/{Guid.Empty}")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.PostAsJsonAsync(Address, Pancakes())).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.DeleteAsync($"{Address}/{Guid.Empty}")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, await EditAsync(http, $"{Guid.Empty}", "2026-01-01T00:00:00Z", Pancakes()));
     }
 
