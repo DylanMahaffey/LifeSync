@@ -143,6 +143,20 @@ public class RecipesTests(Apps apps)
         Assert.Equal("{\"name\":\"Ada Lovelace\"}", await me.TextAsync());
     }
 
+    [Fact]
+    public async Task Very_large_requests_are_refused()
+    {
+        var page = await apps.NewPageAsync();
+        var email = await apps.RegisterAsync(page);
+        await page.GotoAsync($"{apps.RecipesUrl}/sign-in");
+        await Apps.SignInAsync(page, email);
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
+
+        var response = await page.APIRequest.PostAsync($"{apps.RecipesUrl}/api/recipes",
+            new() { DataObject = new { title = new string('a', 2 * 1024 * 1024) } });
+        Assert.Equal(413, response.Status);
+    }
+
     [Theory]
     [InlineData("/no-such-page")]
     [InlineData("/recipes/no-such-page")]

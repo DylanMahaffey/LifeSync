@@ -1,0 +1,187 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json.Nodes;
+
+namespace Recipes.Tests;
+
+public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
+{
+    private const string Address = "/api/recipes";
+
+    private static JsonObject Pancakes() => new()
+    {
+        ["title"] = "Pancakes",
+        ["description"] = "For a slow morning",
+        ["taste"] = "both",
+        ["method"] = "cooking",
+        ["cuisine"] = "american",
+        ["servings"] = 4,
+        ["ingredients"] = new JsonArray(
+            new JsonObject { ["amount"] = 1.5, ["unit"] = "cup", ["name"] = "Flour" },
+            new JsonObject { ["amount"] = 2, ["unit"] = null, ["name"] = "Eggs" },
+            new JsonObject { ["amount"] = null, ["unit"] = null, ["name"] = "Salt, to taste" }),
+        ["steps"] = new JsonArray("Mix everything.", "Fry."),
+    };
+
+    private static async Task<string> AddAsync(HttpClient http, JsonObject recipe)
+    {
+        var response = await http.PostAsJsonAsync(Address, recipe);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var id = (await response.Content.ReadFromJsonAsync<JsonObject>())!["id"]!.GetValue<string>();
+        Assert.Equal($"{Address}/{id}", response.Headers.Location!.OriginalString);
+        return id;
+    }
+
+    private static void AssertSame(JsonNode expected, JsonNode? actual) =>
+        Assert.True(JsonNode.DeepEquals(expected, actual), $"Expected {expected}\nbut got {actual}");
+
+    [Fact]
+    public async Task A_recipe_comes_back_as_it_was_saved()
+    {
+        var http = app.SignedIn();
+        var id = await AddAsync(http, Pancakes());
+
+        var expected = Pancakes();
+        expected["id"] = id;
+        AssertSame(expected, await http.GetFromJsonAsync<JsonObject>($"{Address}/{id}"));
+        Assert.Equal(7, Guid.Parse(id).Version);
+    }
+
+    [Fact]
+    public async Task Only_a_title_taste_and_method_are_needed()
+    {
+        var http = app.SignedIn();
+        var id = await AddAsync(http, new()
+        {
+            ["title"] = "  Toast ",
+            ["description"] = " ",
+            ["taste"] = "savory",
+            ["method"] = "baking",
+            ["ingredients"] = new JsonArray(),
+            ["steps"] = new JsonArray(),
+        });
+
+        AssertSame(
+            new JsonObject
+            {
+                ["id"] = id,
+                ["title"] = "Toast",
+                ["description"] = null,
+                ["taste"] = "savory",
+                ["method"] = "baking",
+                ["cuisine"] = null,
+                ["servings"] = null,
+                ["ingredients"] = new JsonArray(),
+                ["steps"] = new JsonArray(),
+            },
+            await http.GetFromJsonAsync<JsonObject>($"{Address}/{id}"));
+    }
+
+    [Fact]
+    public async Task The_list_shows_the_newest_recipe_first()
+    {
+        var http = app.SignedIn();
+        AssertSame(new JsonArray(), await http.GetFromJsonAsync<JsonArray>(Address));
+
+        var older = await AddAsync(http, Pancakes());
+        var waffles = Pancakes();
+        waffles["title"] = "Waffles";
+        var newer = await AddAsync(http, waffles);
+
+        AssertSame(
+            new JsonArray(Summary(newer, "Waffles"), Summary(older, "Pancakes")),
+            await http.GetFromJsonAsync<JsonArray>(Address));
+
+        static JsonObject Summary(string id, string title) => new()
+        {
+            ["id"] = id,
+            ["title"] = title,
+            ["taste"] = "both",
+            ["method"] = "cooking",
+            ["cuisine"] = "american",
+        };
+    }
+
+    [Fact]
+    public async Task Other_people_cannot_see_a_recipe()
+    {
+        var id = await AddAsync(app.SignedIn(), Pancakes());
+
+        var other = app.SignedIn();
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"{Address}/{id}")).StatusCode);
+        AssertSame(new JsonArray(), await other.GetFromJsonAsync<JsonArray>(Address));
+    }
+
+    [Fact]
+    public async Task The_owner_cannot_be_chosen_in_the_request()
+    {
+        var recipe = Pancakes();
+        recipe["ownerId"] = Guid.Empty.ToString();
+        var http = app.SignedIn();
+        await AddAsync(http, recipe);
+        Assert.Single((await http.GetFromJsonAsync<JsonArray>(Address))!);
+    }
+
+    [Fact]
+    public async Task Someone_who_is_not_signed_in_gets_no_recipes()
+    {
+        var http = app.SignedOut();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync(Address)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync($"{Address}/{Guid.Empty}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.PostAsJsonAsync(Address, Pancakes())).StatusCode);
+    }
+
+    public static TheoryData<string, string?> InvalidFields => new()
+    {
+        { "title", null },
+        { "title", "\"  \"" },
+        { "title", Text(201) },
+        { "description", Text(2001) },
+        { "taste", null },
+        { "taste", "\"sour\"" },
+        { "taste", "1" },
+        { "method", null },
+        { "cuisine", "\"space\"" },
+        { "servings", "0" },
+        { "servings", "1001" },
+        { "ingredients", null },
+        { "ingredients", "[null]" },
+        { "ingredients", """[{ "name": " " }]""" },
+        { "ingredients", $$"""[{ "name": {{Text(201)}} }]""" },
+        { "ingredients", """[{ "name": "Flour", "amount": 0 }]""" },
+        { "ingredients", """[{ "name": "Flour", "amount": 100000 }]""" },
+        { "ingredients", """[{ "name": "Flour", "unit": "bucket" }]""" },
+        { "ingredients", $"[{string.Join(',', Enumerable.Repeat("""{ "name": "Flour" }""", 101))}]" },
+        { "steps", null },
+        { "steps", "[null]" },
+        { "steps", """[" "]""" },
+        { "steps", $"[{Text(2001)}]" },
+        { "steps", $"[{string.Join(',', Enumerable.Repeat("\"Stir.\"", 101))}]" },
+    };
+
+    private static string Text(int length) => $"\"{new string('a', length)}\"";
+
+    [Theory]
+    [MemberData(nameof(InvalidFields))]
+    public async Task Invalid_recipes_are_not_saved(string field, string? json)
+    {
+        var recipe = Pancakes();
+        recipe[field] = json is null ? null : JsonNode.Parse(json);
+        var http = app.SignedIn();
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync(Address, recipe)).StatusCode);
+        AssertSame(new JsonArray(), await http.GetFromJsonAsync<JsonArray>(Address));
+    }
+
+    [Theory]
+    [InlineData("text/plain")]
+    [InlineData("application/x-www-form-urlencoded")]
+    public async Task Other_sites_cannot_send_a_recipe_with_a_form(string type)
+    {
+        using var content = new StringContent(Pancakes().ToJsonString(), Encoding.UTF8, type);
+        var http = app.SignedIn();
+        Assert.False((await http.PostAsync(Address, content)).IsSuccessStatusCode);
+        AssertSame(new JsonArray(), await http.GetFromJsonAsync<JsonArray>(Address));
+    }
+}

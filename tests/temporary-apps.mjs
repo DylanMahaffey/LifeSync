@@ -82,8 +82,10 @@ async function main() {
     "--publish", "127.0.0.1::5432", "postgres:18", "-c", "fsync=off");
   const port = run("docker", "port", database, "5432").split(":").at(-1);
 
+  const connectTo = (name) => `Host=127.0.0.1;Port=${port};Database=${name};Username=postgres;Password=temporary`;
+
   await start("src/LoginServer", loginUrl, `${loginUrl}/health`, {
-    ConnectionStrings__Login: `Host=127.0.0.1;Port=${port};Database=login;Username=postgres;Password=temporary`,
+    ConnectionStrings__Login: connectTo("login"),
     LoginServer__PublicUrl: loginUrl,
     ...client(0, "sample-app", sampleUrl, "/me"),
     ...client(1, "recipes", recipesUrl, "/sign-in"),
@@ -94,7 +96,10 @@ async function main() {
   }
 
   await start("samples/SampleApp", sampleUrl, sampleUrl, signInAs("sample-app"));
-  await start("src/Recipes", recipesUrl, recipesUrl, signInAs("recipes"));
+  await start("src/Recipes", recipesUrl, recipesUrl, {
+    ConnectionStrings__Recipes: connectTo("recipes"),
+    ...signInAs("recipes"),
+  });
 
   if (!command) {
     console.log(`\nReady: ${recipesUrl}, ${sampleUrl} and ${loginUrl}. Emails are printed here. Press Ctrl+C to stop.\n`);

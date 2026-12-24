@@ -1,0 +1,53 @@
+using System.ComponentModel.DataAnnotations;
+using Recipes.Data;
+
+namespace Recipes;
+
+/// <summary>What the form sends. The limits are far above what a real recipe needs.</summary>
+public sealed record RecipeInput(
+    [Required, StringLength(RecipeInput.TitleLength)] string? Title,
+    [StringLength(RecipeInput.DescriptionLength)] string? Description,
+    [Required] Taste? Taste,
+    [Required] Method? Method,
+    Cuisine? Cuisine,
+    [Range(1, 1000)] int? Servings,
+    [Required, MaxLength(RecipeInput.ListLength)] IReadOnlyList<IngredientInput>? Ingredients,
+    [Required, MaxLength(RecipeInput.ListLength)] IReadOnlyList<string>? Steps) : IValidatableObject
+{
+    public const int TitleLength = 200;
+    public const int DescriptionLength = 2000;
+    public const int StepLength = 2000;
+    public const int ListLength = 100;
+
+    /// <summary>Checks inside the lists, where attributes don't reach: missing items, and the length of each step.</summary>
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (Ingredients!.Any(ingredient => ingredient is null))
+        {
+            yield return new("An ingredient is missing.", [nameof(Ingredients)]);
+        }
+
+        if (Steps!.Any(step => string.IsNullOrWhiteSpace(step) || step.Length > StepLength))
+        {
+            yield return new($"Each step needs 1 to {StepLength} characters.", [nameof(Steps)]);
+        }
+    }
+
+    public Recipe ToRecipe(Guid ownerId) => new()
+    {
+        OwnerId = ownerId,
+        Title = Title!.Trim(),
+        Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
+        Taste = Taste!.Value,
+        Method = Method!.Value,
+        Cuisine = Cuisine,
+        Servings = Servings,
+        Ingredients = [.. Ingredients!.Select(i => new Ingredient { Amount = i.Amount, Unit = i.Unit, Name = i.Name!.Trim() })],
+        Steps = [.. Steps!.Select(step => step.Trim())],
+    };
+}
+
+public sealed record IngredientInput(
+    [Range(typeof(decimal), "0.001", "99999", ParseLimitsInInvariantCulture = true)] decimal? Amount,
+    Unit? Unit,
+    [Required, StringLength(200)] string? Name);

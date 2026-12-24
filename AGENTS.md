@@ -16,8 +16,10 @@ start of the recipe app, and a small sample app. This page says where things are
 | Change server settings, rate limits or security headers | [src/LoginServer/Hosting](src/LoginServer/Hosting), put together in [Program.cs](src/LoginServer/Program.cs) |
 | Change what the recipe app shows | [src/Recipes/web/src](src/Recipes/web/src), written in React and TypeScript. [routes.tsx](src/Recipes/web/src/routes.tsx) says which address shows which page |
 | Change the recipe app's server, including how it signs people in | [src/Recipes/Program.cs](src/Recipes/Program.cs) |
+| Change how recipes are saved or read, and who may do it | [RecipeEndpoints.cs](src/Recipes/RecipeEndpoints.cs), with the rules for what is allowed in [RecipeInput.cs](src/Recipes/RecipeInput.cs) |
+| Change what is stored about a recipe | [src/Recipes/Data](src/Recipes/Data), then add a migration as the README shows |
 | See how an app uses the login server | [samples/SampleApp/Program.cs](samples/SampleApp/Program.cs) |
-| Add a unit or integration test | [tests/LoginServer.Tests](tests/LoginServer.Tests) |
+| Add a unit or integration test | [tests/LoginServer.Tests](tests/LoginServer.Tests) or [tests/Recipes.Tests](tests/Recipes.Tests) |
 | Add a test of a React page | Next to the page in [src/Recipes/web/src](src/Recipes/web/src), named `<Page>.test.tsx` |
 | Add a browser test | [tests/EndToEnd.Tests](tests/EndToEnd.Tests) |
 | Check that a new page is accessible | Add it to [AccessibilityTests.cs](tests/EndToEnd.Tests/AccessibilityTests.cs) |
