@@ -46,8 +46,7 @@ public static class RecipeEndpoints
     private static async Task<Created<AddedRecipe>> AddAsync(
         RecipeInput input, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
     {
-        var recipe = new Recipe { OwnerId = OwnerId(user) };
-        input.CopyTo(recipe);
+        var recipe = input.ToRecipe(OwnerId(user));
         db.Add(recipe);
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Created($"/api/recipes/{recipe.Id}", new AddedRecipe(recipe.Id));
