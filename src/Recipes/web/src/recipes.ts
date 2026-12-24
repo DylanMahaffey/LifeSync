@@ -91,7 +91,7 @@ export async function loadRecipes({ context }: LoaderFunctionArgs) {
 
 /** Null when there is no such recipe, or it belongs to someone else. */
 export async function loadRecipe({ context, params }: LoaderFunctionArgs) {
-  return isSignedIn(context) ? ((await getJson(`/api/recipes/${params["id"] ?? ""}`)) as Recipe | null) : null;
+  return isSignedIn(context) ? ((await getJson(`/api/recipes/${encodeURIComponent(params["id"] ?? "")}`)) as Recipe | null) : null;
 }
 
 const send = (method: string, address: string, content: unknown) =>
