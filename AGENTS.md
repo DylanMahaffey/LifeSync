@@ -14,7 +14,7 @@ start of the recipe app, and a small sample app. This page says where things are
 | Change what is stored about a person | [src/LoginServer/Data](src/LoginServer/Data), then add a migration as the README shows |
 | Change emails, or how they are sent | [AccountEmails.cs](src/LoginServer/Accounts/AccountEmails.cs) for the words, [Email](src/LoginServer/Email) for the sending |
 | Change server settings, rate limits or security headers | [src/LoginServer/Hosting](src/LoginServer/Hosting), put together in [Program.cs](src/LoginServer/Program.cs) |
-| Change what the recipe app shows | [src/Recipes/web/src](src/Recipes/web/src), written in React and TypeScript |
+| Change what the recipe app shows | [src/Recipes/web/src](src/Recipes/web/src), written in React and TypeScript. [routes.tsx](src/Recipes/web/src/routes.tsx) says which address shows which page |
 | Change the recipe app's server, including how it signs people in | [src/Recipes/Program.cs](src/Recipes/Program.cs) |
 | See how an app uses the login server | [samples/SampleApp/Program.cs](samples/SampleApp/Program.cs) |
 | Add a unit or integration test | [tests/LoginServer.Tests](tests/LoginServer.Tests) |
