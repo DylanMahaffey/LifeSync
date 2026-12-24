@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useLoaderData, useNavigate } from "react-router";
 import { NotFoundPage } from "./NotFoundPage";
 import { Page } from "./Page";
@@ -27,7 +27,9 @@ export function DeleteRecipePage() {
   const [deleting, setDeleting] = useState(false);
   const alert = useRef<HTMLParagraphElement>(null);
   const navigate = useNavigate();
-  useEffect(() => { alert.current?.focus(); }, [failure]);
+
+  // A layout effect, so that the message never shows without having focus.
+  useLayoutEffect(() => { alert.current?.focus(); }, [failure]);
 
   if (!recipe) {
     return <NotFoundPage />;

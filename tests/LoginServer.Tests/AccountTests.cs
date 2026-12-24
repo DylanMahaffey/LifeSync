@@ -222,6 +222,17 @@ public class AccountTests(LoginServerFactory server) : IClassFixture<LoginServer
         await (await _browser.GetAsync("/account/profile")).ShowsAsync($"<strong>{username}</strong>");
     }
 
+    [Fact]
+    public async Task Choosing_a_username_counts_as_a_change_to_the_profile()
+    {
+        var user = await server.CreateUserAsync(hasUsername: false);
+        await _browser.SignInAsync(user.Email!);
+        await _browser.SubmitAsync("/account/username", new() { ["Username"] = LoginServerFactory.NewUsername() });
+
+        var updatedAtUtc = await server.WithUserAsync(user, (_, saved) => Task.FromResult(saved.UpdatedAtUtc));
+        Assert.True(updatedAtUtc > user.UpdatedAtUtc, "Apps wouldn't know that they have to update their copy.");
+    }
+
     [Theory]
     [InlineData("", "required")]
     [InlineData("al", "minimum length of 3")]
