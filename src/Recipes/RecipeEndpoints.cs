@@ -65,8 +65,7 @@ public static class RecipeEndpoints
     private static async Task<Created<SavedRecipe>> AddAsync(
         RecipeInput input, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
     {
-        var recipe = new Recipe { OwnerId = OwnerId(user) };
-        input.CopyTo(recipe);
+        var recipe = input.ToRecipe(OwnerId(user));
         db.Add(recipe);
         await SaveWithNewAddressAsync(recipe, db, cancellationToken);
         var username = Username(user);
