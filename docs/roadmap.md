@@ -19,14 +19,18 @@ editing and deleting recipes comes next.
 
 - A landing page that asks people to sign in
 - A dashboard for people who are signed in
-- Add, edit and delete recipes
+- Add, edit and delete recipes. Each one says whether it is sweet or savory, whether it is cooked or baked, and
+  optionally its cuisine.
+- Search your own recipes by title, sweet or savory, cooking or baking, and cuisine
+- Scale a recipe to a number of people, or to the amount you have of one ingredient. The number of servings is
+  optional, and a recipe without it can't be scaled.
 - Put a recipe on a date, so that the calendar has something to show
 
 **Target**
 
 - Private or public recipes
 - Public recipes can be viewed without signing in
-- Other users can search public recipes, like or dislike them, and comment on them
+- Other users can search public recipes in the same ways, like or dislike them, and comment on them
 - Meal plans for the week
 - Shopping lists that leave out what is already in the pantry
 - Calories, protein and other macronutrients for each recipe
