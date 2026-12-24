@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { describeIngredient, parseAmount } from "./amounts";
+import { describeIngredient, formatAmount, parseAmount } from "./amounts";
 
 test.each([
   ["2", 2],
@@ -28,6 +28,10 @@ test.each([
   [null, null, "pepper", "pepper"],
 ] as const)("describes %s %s %s", (amount, unit, name, text) => {
   expect(describeIngredient({ amount, unit, name, amountText: null, toTaste: false, optional: false })).toBe(text);
+});
+
+test.each([0.125, 0.126, 0.333, 0.334, 0.667, 1.5, 2, 2.05, 250])("reads %d again after writing it", (amount) => {
+  expect(parseAmount(formatAmount(amount))).toBe(amount);
 });
 
 test.each([

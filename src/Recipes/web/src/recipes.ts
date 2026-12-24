@@ -77,7 +77,12 @@ export interface Recipe extends RecipeSummary {
   servings: number | null;
   ingredients: Ingredient[];
   steps: string[];
+  /** Says which version this is, so that an edit can't replace a newer one. */
+  updatedAtUtc: string;
 }
+
+/** What someone can fill in. The server decides the rest. */
+export type RecipeContent = Omit<Recipe, "id" | "updatedAtUtc">;
 
 /** People who aren't signed in see the landing page instead, so there is nothing to load for them. */
 export async function loadRecipes({ context }: LoaderFunctionArgs) {
@@ -89,10 +94,12 @@ export async function loadRecipe({ context, params }: LoaderFunctionArgs) {
   return isSignedIn(context) ? ((await getJson(`/api/recipes/${encodeURIComponent(params["id"] ?? "")}`)) as Recipe | null) : null;
 }
 
-export function addRecipe(recipe: Omit<Recipe, "id">) {
-  return fetch("/api/recipes", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(recipe),
-  });
+const send = (method: string, address: string, content: unknown) =>
+  fetch(address, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(content) });
+
+/** Adds a recipe, or replaces the version that was opened for editing. */
+export function saveRecipe(recipe: RecipeContent, opened?: Recipe) {
+  return opened
+    ? send("PUT", `/api/recipes/${opened.id}`, { updatedAtUtc: opened.updatedAtUtc, recipe })
+    : send("POST", "/api/recipes", recipe);
 }

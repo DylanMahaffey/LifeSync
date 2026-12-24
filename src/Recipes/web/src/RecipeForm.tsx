@@ -1,19 +1,23 @@
 import { useRef, useState, type SubmitEvent } from "react";
 import { flushSync } from "react-dom";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Choice, Field } from "./Field";
 import { Page } from "./Page";
-import { amountTypes, checkDraft, newDraft, newIngredient, newStep, type Draft, type Errors } from "./recipeDraft";
-import { addRecipe, cuisines, methods, tastes, units } from "./recipes";
+import { amountTypes, checkDraft, draftOf, newDraft, newIngredient, newStep, type Draft, type Errors } from "./recipeDraft";
+import { cuisines, methods, saveRecipe, tastes, units, type Recipe, type RecipeContent } from "./recipes";
 
 const mostRows = 100;
 const unitNames = Object.fromEntries(Object.entries(units).map(([unit, [name]]) => [unit, name])) as Record<keyof typeof units, string>;
 
-async function save(recipe: Parameters<typeof addRecipe>[0]) {
+async function save(recipe: RecipeContent, opened?: Recipe) {
   try {
-    const response = await addRecipe(recipe);
+    const response = await saveRecipe(recipe, opened);
     if (response.ok) {
-      return (await response.json()) as { id: string };
+      return opened ?? ((await response.json()) as { id: string });
+    }
+
+    if (response.status === 409) {
+      return "This recipe was changed somewhere else after you opened it, so your changes weren't saved. Open the recipe in another tab to see the newer version, and make your changes there.";
     }
 
     return response.status === 401
@@ -24,8 +28,15 @@ async function save(recipe: Parameters<typeof addRecipe>[0]) {
   }
 }
 
-export function RecipeForm({ heading }: { heading: string }) {
-  const [draft, setDraft] = useState(newDraft);
+interface RecipeFormProps {
+  heading: string;
+  /** The recipe to edit. Leave out to add a new one. */
+  saved?: Recipe;
+}
+
+export function RecipeForm({ heading, saved }: RecipeFormProps) {
+  const [opened] = useState(saved); // Stays the version that is being edited, even if a newer one is loaded.
+  const [draft, setDraft] = useState(() => (opened ? draftOf(opened) : newDraft()));
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState("");
   const [saving, setSaving] = useState(false);
@@ -51,7 +62,7 @@ export function RecipeForm({ heading }: { heading: string }) {
     setErrors({});
     setFailure("");
     setSaving(true);
-    const result = await save(checked.recipe);
+    const result = await save(checked.recipe, opened);
     if (typeof result === "string") {
       changeAndFocus(() => { setFailure(result); setSaving(false); }, "[role=alert]");
     } else {
@@ -156,6 +167,7 @@ export function RecipeForm({ heading }: { heading: string }) {
 
         <div className="actions">
           <button className="button" disabled={saving}>{saving ? "Saving…" : "Save recipe"}</button>
+          {opened && <Link to={`/recipes/${opened.id}`} replace>Cancel</Link>}
         </div>
       </form>
     </Page>

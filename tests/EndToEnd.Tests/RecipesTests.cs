@@ -209,6 +209,46 @@ public class RecipesTests(Apps apps)
     }
 
     [Fact]
+    public async Task Someone_can_edit_a_recipe_with_the_keyboard()
+    {
+        var page = await SignedInAsync();
+        await Apps.AddRecipeAsync(page, "Soup");
+        await Link(page, "Edit recipe").PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Edit Soup" })).ToBeFocusedAsync();
+
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.TypeAsync("Stew"); // Tabbing to a field selects what is in it.
+        await page.Keyboard.PressAsync("Enter");
+
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Stew" })).ToBeFocusedAsync();
+        await page.ReloadAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Stew" })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Listitem)).ToHaveTextAsync(["Tomatoes", "Simmer."]);
+    }
+
+    [Fact]
+    public async Task An_older_tab_cannot_replace_newer_changes()
+    {
+        var page = await SignedInAsync();
+        await Apps.AddRecipeAsync(page, "Soup");
+        var recipeUrl = page.Url;
+        var olderTab = await page.Context.NewPageAsync();
+        await olderTab.GotoAsync($"{recipeUrl}/edit");
+        await olderTab.GetByLabel("Title").FillAsync("Older");
+
+        await Link(page, "Edit recipe").ClickAsync();
+        await page.GetByLabel("Title").FillAsync("Newer");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save recipe" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Newer" })).ToBeVisibleAsync();
+
+        await olderTab.GetByRole(AriaRole.Button, new() { Name = "Save recipe" }).ClickAsync();
+        await Expect(olderTab.GetByRole(AriaRole.Alert)).ToContainTextAsync("changed somewhere else");
+        await Expect(olderTab.GetByLabel("Title")).ToHaveValueAsync("Older");
+        await page.ReloadAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Newer" })).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task Other_people_cannot_open_a_recipe()
     {
         var owner = await SignedInAsync();
@@ -216,6 +256,9 @@ public class RecipesTests(Apps apps)
 
         var other = await SignedInAsync();
         await other.GotoAsync(owner.Url);
+        await Expect(other.GetByRole(AriaRole.Heading, new() { Name = "Page not found" })).ToBeVisibleAsync();
+
+        await other.GotoAsync($"{owner.Url}/edit");
         await Expect(other.GetByRole(AriaRole.Heading, new() { Name = "Page not found" })).ToBeVisibleAsync();
 
         var signedOut = await apps.NewPageAsync();

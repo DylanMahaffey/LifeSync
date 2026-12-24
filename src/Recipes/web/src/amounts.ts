@@ -17,10 +17,11 @@ export function parseAmount(text: string) {
   return rounded > 0 && rounded < 100_000 ? rounded : null;
 }
 
-/** Writes 1.5 as "1 1/2", the way recipes do. */
-function formatAmount(amount: number) {
+/** Writes 1.5 as "1 1/2", the way recipes do. Reading it again gives the same amount. */
+export function formatAmount(amount: number) {
   const whole = Math.floor(amount);
-  const fraction = fractions.find(([top, bottom]) => Math.abs(amount - whole - top / bottom) < 0.001);
+  const thousandths = Math.round((amount - whole) * 1000);
+  const fraction = fractions.find(([top, bottom]) => Math.round((top / bottom) * 1000) === thousandths);
   if (!fraction) {
     return String(amount);
   }

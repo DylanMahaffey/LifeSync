@@ -96,6 +96,7 @@ app.MapPost("/sign-out", (ClaimsPrincipal user) => user.Identity?.IsAuthenticate
 // The addresses of the React app's pages, apart from "/". They are the same as in web/src/routes.tsx.
 app.MapGet("/recipes/new", SendReactAppAsync);
 app.MapGet("/recipes/{id:guid}", SendReactAppAsync);
+app.MapGet("/recipes/{id:guid}/edit", SendReactAppAsync);
 
 // For any other address, the React app shows its "page not found" page.
 app.MapFallback(context =>

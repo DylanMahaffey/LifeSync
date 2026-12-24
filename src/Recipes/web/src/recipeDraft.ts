@@ -1,5 +1,5 @@
-import { parseAmount } from "./amounts";
-import type { Ingredient, Recipe } from "./recipes";
+import { formatAmount, parseAmount } from "./amounts";
+import type { Ingredient, Recipe, RecipeContent } from "./recipes";
 
 /** One row of a list. The key stays the same when other rows are removed. */
 type Row<T> = T & { key: string };
@@ -47,6 +47,26 @@ export const newDraft = (): Draft => ({
   steps: [newStep()],
 });
 
+/** A saved recipe, ready to be changed. */
+export const draftOf = (recipe: Recipe): Draft => ({
+  title: recipe.title,
+  description: recipe.description ?? "",
+  taste: recipe.taste,
+  method: recipe.method,
+  cuisine: recipe.cuisine ?? "",
+  servings: recipe.servings === null ? "" : String(recipe.servings),
+  ingredients: recipe.ingredients.map(({ amount, unit, amountText, toTaste, optional, name }) => ({
+    ...newIngredient(),
+    amountType: toTaste ? "toTaste" : amountText === null ? "exact" : "described",
+    amount: amount === null ? "" : formatAmount(amount),
+    unit: unit ?? "",
+    amountText: amountText ?? "",
+    optional,
+    name,
+  })),
+  steps: recipe.steps.map((text) => ({ ...newStep(), text })),
+});
+
 /** Returns the ingredient to save, or null for an empty row. Adds what is wrong with it to the errors. */
 function checkIngredient({ key, amountType, optional, name, ...typed }: Draft["ingredients"][number], errors: Errors) {
   const amount = amountType === "exact" ? typed.amount.trim() : "";
@@ -73,7 +93,7 @@ function checkIngredient({ key, amountType, optional, name, ...typed }: Draft["i
 }
 
 /** Returns the recipe to save, or what is wrong with it. Empty rows are left out. */
-export function checkDraft(draft: Draft): { recipe: Omit<Recipe, "id"> } | { errors: Errors } {
+export function checkDraft(draft: Draft): { recipe: RecipeContent } | { errors: Errors } {
   const { taste, method } = draft;
   const errors: Errors = {};
   if (!draft.title.trim()) {

@@ -6,7 +6,7 @@ using Recipes.Data;
 
 namespace Recipes;
 
-/// <summary>Adds and reads recipes. People only ever reach their own.</summary>
+/// <summary>Adds, reads and edits recipes. People only ever reach their own.</summary>
 public static class RecipeEndpoints
 {
     private const int LargestRequest = 1024 * 1024;
@@ -16,16 +16,15 @@ public static class RecipeEndpoints
         var recipes = app.MapGroup("/api/recipes").RequireAuthorization();
         recipes.MapGet("/", ListAsync);
         recipes.MapGet("/{id:guid}", GetAsync);
-        // Only accepts JSON, which other sites can't send with someone's cookie.
+        // These only accept JSON, which other sites can't send with someone's cookie.
         recipes.MapPost("/", AddAsync).WithMetadata(new RequestSizeLimitAttribute(LargestRequest));
+        recipes.MapPut("/{id:guid}", EditAsync).WithMetadata(new RequestSizeLimitAttribute(LargestRequest));
     }
 
     private static async Task<Ok<List<RecipeSummary>>> ListAsync(
         ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
     {
-        var ownerId = OwnerId(user);
-        return TypedResults.Ok(await db.Recipes
-            .Where(recipe => recipe.OwnerId == ownerId)
+        return TypedResults.Ok(await Own(db.Recipes, user)
             .OrderByDescending(recipe => recipe.CreatedAtUtc)
             .Select(recipe => new RecipeSummary(recipe.Id, recipe.Title, recipe.Taste, recipe.Method, recipe.Cuisine))
             .ToListAsync(cancellationToken));
@@ -35,13 +34,13 @@ public static class RecipeEndpoints
     private static async Task<Results<Ok<RecipeDetails>, NotFound>> GetAsync(
         Guid id, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
     {
-        var ownerId = OwnerId(user);
-        var recipe = await db.Recipes.AsNoTracking()
-            .SingleOrDefaultAsync(recipe => recipe.Id == id && recipe.OwnerId == ownerId, cancellationToken);
+        var recipe = await Own(db.Recipes, user).AsNoTracking()
+            .SingleOrDefaultAsync(recipe => recipe.Id == id, cancellationToken);
         return recipe is null
             ? TypedResults.NotFound()
             : TypedResults.Ok(new RecipeDetails(recipe.Id, recipe.Title, recipe.Description, recipe.Taste, recipe.Method,
-                recipe.Cuisine, recipe.Servings, recipe.Ingredients, recipe.Steps));
+                recipe.Cuisine, recipe.Servings, recipe.Ingredients, recipe.Steps,
+                recipe.UpdatedAtUtc));
     }
 
     private static async Task<Created<AddedRecipe>> AddAsync(
@@ -51,6 +50,36 @@ public static class RecipeEndpoints
         db.Add(recipe);
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Created($"/api/recipes/{recipe.Id}", new AddedRecipe(recipe.Id));
+    }
+
+    // A conflict means that the recipe was changed or deleted somewhere else after this person opened it.
+    private static async Task<Results<NoContent, NotFound, Conflict>> EditAsync(
+        Guid id, RecipeEdit edit, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
+    {
+        var recipe = await Own(db.Recipes, user).SingleOrDefaultAsync(recipe => recipe.Id == id, cancellationToken);
+        if (recipe is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        db.Entry(recipe).Property(r => r.UpdatedAtUtc).OriginalValue = edit.UpdatedAtUtc!.Value.UtcDateTime;
+        edit.Recipe!.CopyTo(recipe);
+        recipe.UpdatedAtUtc = DateTime.UtcNow;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return TypedResults.NoContent();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return TypedResults.Conflict();
+        }
+    }
+
+    private static IQueryable<Recipe> Own(IQueryable<Recipe> recipes, ClaimsPrincipal user)
+    {
+        var ownerId = OwnerId(user);
+        return recipes.Where(recipe => recipe.OwnerId == ownerId);
     }
 
     private static Guid OwnerId(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue("sub")!);
@@ -67,6 +96,7 @@ public sealed record RecipeDetails(
     Cuisine? Cuisine,
     int? Servings,
     IReadOnlyList<Ingredient> Ingredients,
-    IReadOnlyList<string> Steps);
+    IReadOnlyList<string> Steps,
+    DateTime UpdatedAtUtc);
 
 public sealed record AddedRecipe(Guid Id);
