@@ -202,6 +202,61 @@ public class AccountTests(LoginServerFactory server) : IClassFixture<LoginServer
         Assert.DoesNotContain("<b>Countess", html);
     }
 
+    private async Task<HttpResponseMessage> ChooseUsernameAsync(string username, string? returnUrl = null)
+    {
+        await _browser.SignInAsync((await server.CreateUserAsync(hasUsername: false)).Email!);
+        return await _browser.SubmitAsync(
+            $"/account/username?returnUrl={Uri.EscapeDataString(returnUrl ?? "/")}", new() { ["Username"] = username });
+    }
+
+    [Fact]
+    public async Task A_username_is_saved_in_lowercase_and_cannot_be_changed()
+    {
+        var username = LoginServerFactory.NewUsername();
+        (await ChooseUsernameAsync(username.ToUpperInvariant())).RedirectsTo("/");
+        await (await _browser.GetAsync("/account/profile")).ShowsAsync($"<strong>{username}</strong>");
+
+        (await _browser.GetAsync("/account/username")).RedirectsTo("/");
+        (await _browser.SubmitAsync(
+            "/account/profile", new() { ["Username"] = "another" }, "/account/username")).RedirectsTo("/");
+        await (await _browser.GetAsync("/account/profile")).ShowsAsync($"<strong>{username}</strong>");
+    }
+
+    [Theory]
+    [InlineData("", "required")]
+    [InlineData("al", "minimum length of 3")]
+    [InlineData("a234567890123456789012345678901", "maximum length of 30")]
+    [InlineData("ada lovelace", "only letters and numbers")]
+    [InlineData("ada/../admin", "only letters and numbers")]
+    [InlineData("-ada", "only letters and numbers")]
+    [InlineData("ada--l", "only letters and numbers")]
+    [InlineData("ad\u00e4", "only letters and numbers")]
+    [InlineData("New", "isn't available")]
+    public async Task Unusable_usernames_are_refused(string username, string message)
+    {
+        await (await ChooseUsernameAsync(username)).ShowsAsync(message);
+        await (await _browser.GetAsync("/account/profile")).ShowsAsync("Choose a username");
+    }
+
+    [Fact]
+    public async Task Two_people_cannot_have_the_same_username()
+    {
+        var username = (await server.CreateUserAsync()).Handle!;
+        await (await ChooseUsernameAsync(username.ToUpperInvariant())).ShowsAsync("isn't available");
+    }
+
+    [Theory]
+    [MemberData(nameof(OtherSites))]
+    public async Task Choosing_a_username_never_redirects_to_another_site(string returnUrl)
+    {
+        var response = await ChooseUsernameAsync(LoginServerFactory.NewUsername(), returnUrl);
+        Assert.Equal("/", response.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
+    public async Task Choosing_a_username_needs_a_session() =>
+        (await _browser.GetAsync("/account/username")).RedirectsTo("https://login.test/account/login");
+
     [Fact]
     public async Task Signing_out_ends_the_session()
     {

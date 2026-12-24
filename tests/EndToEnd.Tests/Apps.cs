@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
@@ -66,14 +67,20 @@ public sealed class Apps : IAsyncLifetime
         return await context.NewPageAsync();
     }
 
-    /// <summary>Creates an account for Ada Lovelace, and returns its email address.</summary>
+    /// <summary>Creates an account with a username for Ada Lovelace, and returns its email address.</summary>
     public async Task<string> RegisterAsync(IPage page)
     {
         await page.GotoAsync($"{LoginUrl}/account/register");
-        return await FillInRegistrationAsync(page);
+        var email = await FillInRegistrationAsync(page);
+        await using var scope = _login!.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<LoginDbContext>().Users.Where(user => user.Email == email)
+            .ExecuteUpdateAsync(user => user.SetProperty(u => u.Handle, NewUsername()));
+        return email;
     }
 
-    /// <summary>Does the same from a sign-up page that is already open.</summary>
+    public static string NewUsername() => $"ada-{Guid.NewGuid():N}"[..30];
+
+    /// <summary>Creates an account from a sign-up page that is already open. It has no username yet.</summary>
     public async Task<string> FillInRegistrationAsync(IPage page)
     {
         var email = $"{Guid.NewGuid():N}@example.test";

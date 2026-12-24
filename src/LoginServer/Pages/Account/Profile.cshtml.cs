@@ -9,6 +9,7 @@ namespace LoginServer.Pages.Account;
 public class ProfileModel(LoginSignInManager signIn) : PageModel
 {
     public string Email { get; private set; } = "";
+    public string? Username { get; private set; }
     public bool MfaEnabled { get; private set; }
 
     [BindProperty, Required, StringLength(100), Display(Name = "Display name")]
@@ -61,6 +62,7 @@ public class ProfileModel(LoginSignInManager signIn) : PageModel
     {
         var user = await signIn.UserManager.GetUserAsync(User);
         Email = user?.Email ?? "";
+        Username = user?.Handle;
         MfaEnabled = user?.TwoFactorEnabled ?? false;
         return user;
     }

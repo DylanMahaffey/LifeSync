@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using LoginServer.Accounts;
 using LoginServer.Data;
 using LoginServer.Email;
 using Microsoft.AspNetCore.DataProtection;
@@ -55,13 +56,14 @@ public class LoginServerFactory : WebApplicationFactory<ApplicationUser>
         AllowAutoRedirect = false,
     }));
 
-    public async Task<ApplicationUser> CreateUserAsync(string? email = null, bool confirmed = true)
+    public async Task<ApplicationUser> CreateUserAsync(string? email = null, bool confirmed = true, bool hasUsername = true)
     {
         email ??= $"{Guid.NewGuid():N}@example.test";
         var user = new ApplicationUser
         {
             UserName = email,
             Email = email,
+            Handle = hasUsername ? NewUsername() : null,
             DisplayName = "Ada Lovelace",
             EmailConfirmed = confirmed,
         };
@@ -71,6 +73,8 @@ public class LoginServerFactory : WebApplicationFactory<ApplicationUser>
         Assert.True(result.Succeeded, string.Join("; ", result.Errors.Select(e => e.Description)));
         return user;
     }
+
+    public static string NewUsername() => $"ada-{Guid.NewGuid():N}"[..Usernames.Longest];
 
     public async Task<T> WithUserAsync<T>(
         ApplicationUser user, Func<UserManager<ApplicationUser>, ApplicationUser, Task<T>> action)

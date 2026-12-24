@@ -75,6 +75,25 @@ public class AccessibilityTests(Apps apps)
     }
 
     [Fact]
+    public async Task The_username_page_is_accessible()
+    {
+        var page = await apps.NewPageAsync(phone: true);
+        await page.GotoAsync($"{apps.LoginUrl}/account/register");
+        await Apps.SignInAsync(page, await apps.FillInRegistrationAsync(page));
+        await page.IsAccessibleAsync(); // The profile, without a username.
+        await page.GetByRole(AriaRole.Link, new() { Name = "Choose a username" }).ClickAsync();
+        await HasHeadingAsync(page, "Choose a username");
+        await Apps.FitsPhoneAsync(page);
+        await page.IsAccessibleAsync();
+
+        await page.GetByLabel("Username").FillAsync("new");
+        await PressAsync(page, "Save username");
+        await Expect(page.GetByText("isn't available")).ToBeVisibleAsync();
+        await Expect(page.GetByLabel("Username")).ToBeFocusedAsync();
+        await page.IsAccessibleAsync();
+    }
+
+    [Fact]
     public async Task Two_step_pages_are_accessible()
     {
         var page = await apps.NewPageAsync();

@@ -110,6 +110,25 @@ public class OpenIdTests(LoginServerFactory server) : IClassFixture<LoginServerF
     }
 
     [Fact]
+    public async Task Someone_without_a_username_chooses_one_before_entering_an_app()
+    {
+        var user = await server.CreateUserAsync(hasUsername: false);
+        await _browser.SignInAsync(user.Email!);
+        Assert.Equal("interaction_required",
+            CallbackParameters(await _browser.GetAsync(AuthorizeUrl(new() { ["prompt"] = "none" })))["error"]);
+
+        var page = await _browser.GetAsync(AuthorizeUrl());
+        page.RedirectsTo("/account/username?");
+        var username = LoginServerFactory.NewUsername();
+        var chosen = await _browser.SubmitAsync(page.Headers.Location!.OriginalString, new() { ["Username"] = username });
+        var callback = CallbackParameters(await _browser.GetAsync(chosen.Headers.Location!.OriginalString));
+        Assert.Equal("some-state", callback["state"]);
+
+        var tokens = await JsonAsync(await RedeemAsync(callback["code"]));
+        Assert.Equal(username, Text(Claims(Text(tokens, "id_token")), "preferred_username"));
+    }
+
+    [Fact]
     public async Task Signing_in_through_an_app_returns_to_it_with_tokens()
     {
         var user = await server.CreateUserAsync();
@@ -126,6 +145,7 @@ public class OpenIdTests(LoginServerFactory server) : IClassFixture<LoginServerF
         Assert.Equal("some-nonce", Text(id, "nonce"));
         Assert.Equal("web", Text(id, "aud"));
         Assert.Equal("Ada Lovelace", Text(id, "name"));
+        Assert.Equal(user.Handle, Text(id, "preferred_username"));
         Assert.InRange(id.GetProperty("auth_time").GetInt64(), DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeSeconds(),
             DateTimeOffset.UtcNow.ToUnixTimeSeconds());
 
