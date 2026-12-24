@@ -99,8 +99,12 @@ yourself, install k6, then:
 ## Code review
 
 Claude reviews every pull request when it is opened, and comments on the lines it questions. It can only read the code
-and comment, and its review doesn't block merging. It can miss problems, so a person still reads every change. Close
-and reopen the pull request to get another review.
+and comment. It can miss problems, so a person still reads every change. Close and reopen the pull request to get
+another review.
+
+GitHub blocks merging until every comment on a line of code is resolved. Click **Resolve conversation** once the problem
+is fixed, or if you disagree with it. Nothing blocks merging before the review has finished, so wait for the check named
+**Claude reviews the changes**.
 
 Reviews use the owner's Claude subscription, through a token that lasts a year. To replace it, run `claude setup-token`
 and save the result on GitHub as the secret `CLAUDE_CODE_OAUTH_TOKEN`, under
