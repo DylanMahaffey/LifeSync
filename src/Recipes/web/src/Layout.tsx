@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import { useUser } from "./user";
 
@@ -9,7 +9,7 @@ export function Layout() {
 
   // Browsers do this when they load a page, but not when the router changes it. Without it, people using a keyboard or
   // a screen reader wouldn't know that the page changed.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (previousPathname.current !== pathname) {
       previousPathname.current = pathname;
       document.querySelector("h1")?.focus();
