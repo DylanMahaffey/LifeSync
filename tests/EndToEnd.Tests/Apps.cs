@@ -98,6 +98,19 @@ public sealed class Apps : IAsyncLifetime
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
     }
 
+    /// <summary>Adds a small recipe from the recipe app's dashboard, and waits for its page.</summary>
+    public static async Task AddRecipeAsync(IPage page, string title)
+    {
+        await page.GetByRole(AriaRole.Link, new() { Name = "Add a recipe" }).ClickAsync();
+        await page.GetByLabel("Title").FillAsync(title);
+        await page.GetByLabel("Sweet or savory").SelectOptionAsync("savory");
+        await page.GetByLabel("Cooking or baking").SelectOptionAsync("cooking");
+        await page.GetByRole(AriaRole.Group, new() { Name = "Ingredient 1" }).GetByLabel("Name").FillAsync("Tomatoes");
+        await page.GetByLabel("Step 1").First.FillAsync("Simmer.");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save recipe" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = title, Exact = true })).ToBeVisibleAsync();
+    }
+
     // Without a viewport setting, or with content that is too wide, phones zoom out and the text becomes tiny.
     public static async Task FitsPhoneAsync(IPage page) =>
         Assert.Equal(PhoneWidth, await page.EvaluateAsync<int>("window.innerWidth"));

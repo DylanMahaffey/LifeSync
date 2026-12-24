@@ -20,7 +20,7 @@ public static class Accessibility
             const problems = [];
             const describes = (field, element) =>
                 element.id !== "" && (field.getAttribute("aria-describedby") ?? "").split(" ").includes(element.id);
-            const fields = [...document.querySelectorAll("input:not([type=hidden])")];
+            const fields = [...document.querySelectorAll("input:not([type=hidden]), select, textarea")];
             for (const field of fields.filter(field => field.hasAttribute("data-val-required") && field.type !== "checkbox")) {
                 if (field.getAttribute("aria-required") !== "true") problems.push(`${field.name} isn't announced as required`);
             }

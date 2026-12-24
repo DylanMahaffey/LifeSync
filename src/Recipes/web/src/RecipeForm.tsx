@@ -1,0 +1,147 @@
+import { useRef, useState, type SubmitEvent } from "react";
+import { flushSync } from "react-dom";
+import { useNavigate } from "react-router";
+import { Choice, Field } from "./Field";
+import { Page } from "./Page";
+import { checkDraft, newDraft, newIngredient, newStep, type Draft, type Errors } from "./recipeDraft";
+import { addRecipe, cuisines, methods, tastes, units } from "./recipes";
+
+const mostRows = 100;
+const unitNames = Object.fromEntries(Object.entries(units).map(([unit, [name]]) => [unit, name])) as Record<keyof typeof units, string>;
+
+async function save(recipe: Parameters<typeof addRecipe>[0]) {
+  try {
+    const response = await addRecipe(recipe);
+    if (response.ok) {
+      return (await response.json()) as { id: string };
+    }
+
+    return response.status === 401
+      ? "You've been signed out. Sign in again in another tab, then save the recipe here."
+      : "The recipe wasn't saved. Try again in a moment.";
+  } catch {
+    return "The recipe wasn't saved, because the server can't be reached. Check your connection and try again.";
+  }
+}
+
+export function RecipeForm({ heading }: { heading: string }) {
+  const [draft, setDraft] = useState(newDraft);
+  const [errors, setErrors] = useState<Errors>({});
+  const [failure, setFailure] = useState("");
+  const [saving, setSaving] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const navigate = useNavigate();
+
+  const change = (changes: Partial<Draft>) => { setDraft({ ...draft, ...changes }); };
+
+  /** Makes a change, then moves focus to where the person will go on. */
+  const changeAndFocus = (update: () => void, selector: string) => {
+    flushSync(update);
+    form.current?.querySelector<HTMLElement>(selector)?.focus();
+  };
+
+  const submit = async (event: SubmitEvent) => {
+    event.preventDefault();
+    const checked = checkDraft(draft);
+    if ("errors" in checked) {
+      changeAndFocus(() => { setFailure(""); setErrors(checked.errors); }, "[aria-invalid]");
+      return;
+    }
+
+    setErrors({});
+    setFailure("");
+    setSaving(true);
+    const result = await save(checked.recipe);
+    if (typeof result === "string") {
+      changeAndFocus(() => { setFailure(result); setSaving(false); }, "[role=alert]");
+    } else {
+      await navigate(`/recipes/${result.id}`, { replace: true }); // So that Back doesn't lead to an empty form.
+    }
+  };
+
+  /** Changes one row of a list. */
+  const changeRow = <T extends { key: string }>(rows: T[], key: string, changes: Partial<T>) =>
+    rows.map((row) => (row.key === key ? { ...row, ...changes } : row));
+
+  const without = <T extends { key: string }>(rows: T[], key: string) => rows.filter((row) => row.key !== key);
+
+  return (
+    <Page heading={heading} hasErrors={failure !== "" || Object.keys(errors).length > 0}>
+      <form ref={form} className="recipe" noValidate onSubmit={(event) => { void submit(event); }}>
+        {failure && <p className="validation-summary-errors" role="alert" tabIndex={-1}>{failure}</p>}
+        <Field name="title" label="Title" error={errors["title"]}>
+          {(attributes) => (
+            <input {...attributes} required maxLength={200} value={draft.title} onChange={(event) => { change({ title: event.target.value }); }} />
+          )}
+        </Field>
+        <Field name="description" label="Description (optional)" error={undefined}>
+          {(attributes) => (
+            <textarea {...attributes} rows={3} maxLength={2000} value={draft.description} onChange={(event) => { change({ description: event.target.value }); }} />
+          )}
+        </Field>
+        <div className="row">
+          <Choice name="taste" label="Sweet or savory" error={errors["taste"]} empty="Choose" choices={tastes} required value={draft.taste} onChange={(taste) => { change({ taste }); }} />
+          <Choice name="method" label="Cooking or baking" error={errors["method"]} empty="Choose" choices={methods} required value={draft.method} onChange={(method) => { change({ method }); }} />
+          <Choice name="cuisine" label="Cuisine (optional)" error={undefined} empty="Not set" choices={cuisines} value={draft.cuisine} onChange={(cuisine) => { change({ cuisine }); }} />
+        </div>
+        <Field name="servings" label="Servings (optional)" error={errors["servings"]}>
+          {(attributes) => (
+            <input {...attributes} className="short" inputMode="numeric" value={draft.servings} onChange={(event) => { change({ servings: event.target.value }); }} />
+          )}
+        </Field>
+
+        <h2>Ingredients</h2>
+        {draft.ingredients.map(({ key, amount, unit, name }, index) => {
+          const number = String(index + 1);
+          const update = (changes: Partial<Draft["ingredients"][number]>) => { change({ ingredients: changeRow(draft.ingredients, key, changes) }); };
+          return (
+            <fieldset key={key}>
+              <legend>Ingredient {number}</legend>
+              <div className="row ingredient">
+                <Field name={`amount-${key}`} label="Amount" error={errors[`amount-${key}`]}>
+                  {(attributes) => <input {...attributes} maxLength={20} value={amount} onChange={(event) => { update({ amount: event.target.value }); }} />}
+                </Field>
+                <Choice name={`unit-${key}`} label="Unit" error={undefined} empty="None" choices={unitNames} value={unit} onChange={(value) => { update({ unit: value }); }} />
+                <Field name={`name-${key}`} label="Name" error={errors[`name-${key}`]}>
+                  {(attributes) => <input {...attributes} maxLength={200} value={name} onChange={(event) => { update({ name: event.target.value }); }} />}
+                </Field>
+                <button type="button" className="button secondary" aria-label={`Remove ingredient ${number}`} onClick={() => {
+                  changeAndFocus(() => { change({ ingredients: without(draft.ingredients, key) }); }, "#add-ingredient");
+                }}>Remove</button>
+              </div>
+            </fieldset>
+          );
+        })}
+        <button type="button" id="add-ingredient" className="button secondary" disabled={draft.ingredients.length >= mostRows} onClick={() => {
+          const added = newIngredient();
+          changeAndFocus(() => { change({ ingredients: [...draft.ingredients, added] }); }, `[name="amount-${added.key}"]`);
+        }}>Add an ingredient</button>
+
+        <h2>Steps</h2>
+        {draft.steps.map(({ key, text }, index) => {
+          const number = String(index + 1);
+          return (
+            <div key={key} className="row step">
+              <Field name={`step-${key}`} label={`Step ${number}`} error={undefined}>
+                {(attributes) => (
+                  <textarea {...attributes} rows={2} maxLength={2000} value={text} onChange={(event) => { change({ steps: changeRow(draft.steps, key, { text: event.target.value }) }); }} />
+                )}
+              </Field>
+              <button type="button" className="button secondary" aria-label={`Remove step ${number}`} onClick={() => {
+                changeAndFocus(() => { change({ steps: without(draft.steps, key) }); }, "#add-step");
+              }}>Remove</button>
+            </div>
+          );
+        })}
+        <button type="button" id="add-step" className="button secondary" disabled={draft.steps.length >= mostRows} onClick={() => {
+          const added = newStep();
+          changeAndFocus(() => { change({ steps: [...draft.steps, added] }); }, `[name="step-${added.key}"]`);
+        }}>Add a step</button>
+
+        <div className="actions">
+          <button className="button" disabled={saving}>{saving ? "Saving…" : "Save recipe"}</button>
+        </div>
+      </form>
+    </Page>
+  );
+}

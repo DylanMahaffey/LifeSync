@@ -1,24 +1,33 @@
 import type { RouteObject } from "react-router";
 import { DashboardPage } from "./DashboardPage";
 import { ErrorPage } from "./ErrorPage";
-import { LandingPage } from "./LandingPage";
 import { Layout } from "./Layout";
 import { NotFoundPage } from "./NotFoundPage";
-import { loadUser, useUser } from "./user";
+import { RecipeForm } from "./RecipeForm";
+import { RecipePage } from "./RecipePage";
+import { loadRecipe, loadRecipes } from "./recipes";
+import { SignedIn } from "./SignedIn";
+import { findUser, loadUser } from "./user";
 
-function Home() {
-  return useUser().name === null ? <LandingPage /> : <DashboardPage />;
-}
-
+// List each new address in src/Recipes/Program.cs too, or the server answers that it doesn't exist.
 export const routes: RouteObject[] = [
   {
     id: "root",
+    middleware: [findUser],
     loader: loadUser,
+    shouldRevalidate: () => true, // Someone can sign out in another tab.
     Component: Layout,
     ErrorBoundary: ErrorPage,
     HydrateFallback: () => null, // Shows nothing until the server has said who is signed in.
     children: [
-      { index: true, Component: Home },
+      {
+        Component: SignedIn,
+        children: [
+          { index: true, loader: loadRecipes, Component: DashboardPage },
+          { path: "recipes/new", element: <RecipeForm heading="Add a recipe" /> },
+          { path: "recipes/:id", loader: loadRecipe, Component: RecipePage },
+        ],
+      },
       { path: "*", Component: NotFoundPage },
     ],
   },

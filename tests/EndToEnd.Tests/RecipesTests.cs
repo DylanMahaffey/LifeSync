@@ -8,6 +8,23 @@ public class RecipesTests(Apps apps)
     private static ILocator Link(IPage page, string name) => page.GetByRole(AriaRole.Link, new() { Name = name });
     private static ILocator Dashboard(IPage page) => page.GetByRole(AriaRole.Heading, new() { Name = "Your recipes" });
 
+    /// <summary>A new person on their dashboard.</summary>
+    private async Task<IPage> SignedInAsync(bool phone = false)
+    {
+        var page = await apps.NewPageAsync(phone);
+        var email = await apps.RegisterAsync(page);
+        await page.GotoAsync($"{apps.RecipesUrl}/sign-in");
+        await Apps.SignInAsync(page, email);
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
+        return page;
+    }
+
+    private static async Task PretendSignedInAsync(IPage page, string name)
+    {
+        await page.RouteAsync("**/api/me", route => route.FulfillAsync(new() { Json = new { name } }));
+        await page.RouteAsync("**/api/recipes", route => route.FulfillAsync(new() { Json = Array.Empty<object>() }));
+    }
+
     [Fact]
     public async Task The_landing_page_opens_without_signing_in()
     {
@@ -44,7 +61,7 @@ public class RecipesTests(Apps apps)
     public async Task A_very_long_name_fits_a_phone_screen()
     {
         var page = await apps.NewPageAsync(phone: true);
-        await page.RouteAsync("**/api/me", route => route.FulfillAsync(new() { Json = new { name = new string('W', 100) } }));
+        await PretendSignedInAsync(page, new string('W', 100));
         await page.GotoAsync(apps.RecipesUrl);
         await Expect(page.GetByText("WWW")).ToBeVisibleAsync();
         await Apps.FitsPhoneAsync(page);
@@ -130,11 +147,7 @@ public class RecipesTests(Apps apps)
     [Fact]
     public async Task Signing_in_leaves_nothing_that_scripts_can_read()
     {
-        var page = await apps.NewPageAsync();
-        var email = await apps.RegisterAsync(page);
-        await page.GotoAsync($"{apps.RecipesUrl}/sign-in");
-        await Apps.SignInAsync(page, email);
-        await Expect(Dashboard(page)).ToBeVisibleAsync();
+        var page = await SignedInAsync();
         Assert.Equal("", await page.EvaluateAsync<string>("document.cookie"));
         Assert.Equal(0, await page.EvaluateAsync<int>("localStorage.length + sessionStorage.length"));
 
@@ -143,9 +156,92 @@ public class RecipesTests(Apps apps)
         Assert.Equal("{\"name\":\"Ada Lovelace\"}", await me.TextAsync());
     }
 
+    [Fact]
+    public async Task Someone_can_add_a_recipe_with_the_keyboard()
+    {
+        var page = await SignedInAsync();
+        await Link(page, "Add a recipe").PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Add a recipe" })).ToBeFocusedAsync();
+
+        await TabAndTypeAsync("Pancakes");
+        await TabAndTypeAsync("For a slow morning");
+        await TabAndTypeAsync("Sweet and"); // Typing picks the matching choice in a list.
+        await TabAndTypeAsync("Cooking");
+        await TabAndTypeAsync("American");
+        await TabAndTypeAsync("4");
+        await TabAndTypeAsync("1 1/2");
+        await TabAndTypeAsync("cup");
+        await TabAndTypeAsync("flour");
+        await page.Keyboard.PressAsync("Tab"); // Remove
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.PressAsync("Enter"); // Add an ingredient, which moves to its amount.
+        await page.Keyboard.TypeAsync("3");
+        await page.Keyboard.PressAsync("Tab");
+        await TabAndTypeAsync("eggs");
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.PressAsync("Tab");
+        await TabAndTypeAsync("Mix, then fry.");
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.PressAsync("Enter"); // Save recipe
+
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Pancakes" })).ToBeFocusedAsync();
+        await page.ReloadAsync();
+        await Expect(page.GetByText("Sweet and savory · Cooking · American")).ToBeVisibleAsync();
+        await Expect(page.GetByText("Serves 4")).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Listitem)).ToHaveTextAsync(["1 1/2 cups flour", "3 eggs", "Mix, then fry."]);
+
+        await page.GoBackAsync(); // Not to an empty form.
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
+        await Link(page, "Pancakes").ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Pancakes" })).ToBeVisibleAsync();
+
+        async Task TabAndTypeAsync(string text)
+        {
+            await page.Keyboard.PressAsync("Tab");
+            await page.Keyboard.TypeAsync(text);
+        }
+    }
+
+    [Fact]
+    public async Task Other_people_cannot_open_a_recipe()
+    {
+        var owner = await SignedInAsync();
+        await Apps.AddRecipeAsync(owner, "Secret sauce");
+
+        var other = await SignedInAsync();
+        await other.GotoAsync(owner.Url);
+        await Expect(other.GetByRole(AriaRole.Heading, new() { Name = "Page not found" })).ToBeVisibleAsync();
+
+        var signedOut = await apps.NewPageAsync();
+        Assert.Equal(200, (await signedOut.GotoAsync(owner.Url))!.Status);
+        await Expect(Link(signedOut, "Sign in")).ToBeVisibleAsync();
+        await Expect(signedOut.GetByText("Secret sauce")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task A_recipe_is_shown_as_text_even_if_it_looks_like_code()
+    {
+        const string title = "<img src=x onerror=alert(1)>";
+        var page = await SignedInAsync();
+        await Apps.AddRecipeAsync(page, title);
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = title })).ToBeVisibleAsync();
+        await Expect(page.Locator("img")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task The_recipe_form_fits_a_phone_screen()
+    {
+        var page = await SignedInAsync(phone: true);
+        await page.GotoAsync($"{apps.RecipesUrl}/recipes/new");
+        await Expect(page.GetByLabel("Title")).ToBeVisibleAsync();
+        await Apps.FitsPhoneAsync(page);
+    }
+
     [Theory]
     [InlineData("/no-such-page")]
-    [InlineData("/recipes/no-such-page")]
+    [InlineData("/recipes/no/such/page")]
     public async Task Unknown_addresses_show_a_page_with_a_not_found_status(string path)
     {
         var page = await apps.NewPageAsync();
@@ -171,7 +267,7 @@ public class RecipesTests(Apps apps)
     public async Task The_keyboard_can_skip_to_the_content()
     {
         var page = await apps.NewPageAsync();
-        await page.RouteAsync("**/api/me", route => route.FulfillAsync(new() { Json = new { name = "Ada Lovelace" } }));
+        await PretendSignedInAsync(page, "Ada Lovelace");
         await page.GotoAsync(apps.RecipesUrl);
         await Expect(Dashboard(page)).ToBeVisibleAsync();
         await page.Keyboard.PressAsync("Tab");
