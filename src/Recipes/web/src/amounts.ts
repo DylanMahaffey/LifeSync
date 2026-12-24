@@ -28,8 +28,10 @@ function formatAmount(amount: number) {
   return `${whole === 0 ? "" : `${String(whole)} `}${fraction.join("/")}`;
 }
 
-/** For example "1 1/2 cups flour", "3 eggs" or "salt". */
-export function describeIngredient({ amount, unit, name }: Ingredient) {
+/** For example "1 1/2 cups flour", "salt, to taste" or "basil, a handful (optional)". */
+export function describeIngredient({ amount, unit, amountText, toTaste, optional, name }: Ingredient) {
   const unitName = unit && units[unit][amount !== null && amount > 1 ? 1 : 0];
-  return [amount !== null && formatAmount(amount), unitName, name].filter(Boolean).join(" ");
+  const exact = [amount !== null && formatAmount(amount), unitName, name].filter(Boolean).join(" ");
+  const inWords = toTaste ? "to taste" : amountText;
+  return `${exact}${inWords ? `, ${inWords}` : ""}${optional ? " (optional)" : ""}`;
 }

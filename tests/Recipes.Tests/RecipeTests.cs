@@ -2,6 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Recipes.Data;
 
 namespace Recipes.Tests;
 
@@ -18,11 +21,23 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         ["cuisine"] = "american",
         ["servings"] = 4,
         ["ingredients"] = new JsonArray(
-            new JsonObject { ["amount"] = 1.5, ["unit"] = "cup", ["name"] = "Flour" },
-            new JsonObject { ["amount"] = 2, ["unit"] = null, ["name"] = "Eggs" },
-            new JsonObject { ["amount"] = null, ["unit"] = null, ["name"] = "Salt, to taste" }),
+            Ingredient("Flour", amount: 1.5, unit: "cup"),
+            Ingredient("Eggs", amount: 2),
+            Ingredient("Berries", amountText: "a handful", optional: true),
+            Ingredient("Salt", toTaste: true)),
         ["steps"] = new JsonArray("Mix everything.", "Fry."),
     };
+
+    private static JsonObject Ingredient(string name, double? amount = null, string? unit = null, string? amountText = null,
+        bool toTaste = false, bool optional = false) => new()
+        {
+            ["amount"] = amount,
+            ["unit"] = unit,
+            ["amountText"] = amountText,
+            ["toTaste"] = toTaste,
+            ["optional"] = optional,
+            ["name"] = name,
+        };
 
     private static async Task<string> AddAsync(HttpClient http, JsonObject recipe)
     {
@@ -76,6 +91,24 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
                 ["steps"] = new JsonArray(),
             },
             await http.GetFromJsonAsync<JsonObject>($"{Address}/{id}"));
+    }
+
+    [Fact]
+    public async Task Recipes_saved_before_ingredients_had_options_still_open()
+    {
+        var http = app.SignedIn();
+        var id = await AddAsync(http, Pancakes());
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<RecipesDbContext>().Database.ExecuteSqlAsync(
+                $$"""
+                UPDATE "Recipes" SET "Ingredients" = '[{"Amount": 1.5, "Unit": "Cup", "Name": "Flour"}]'
+                WHERE "Id" = {{Guid.Parse(id)}}
+                """);
+        }
+
+        var recipe = await http.GetFromJsonAsync<JsonObject>($"{Address}/{id}");
+        AssertSame(new JsonArray(Ingredient("Flour", amount: 1.5, unit: "cup")), recipe!["ingredients"]);
     }
 
     [Fact]
@@ -152,6 +185,10 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         { "ingredients", """[{ "name": "Flour", "amount": 0 }]""" },
         { "ingredients", """[{ "name": "Flour", "amount": 100000 }]""" },
         { "ingredients", """[{ "name": "Flour", "unit": "bucket" }]""" },
+        { "ingredients", """[{ "name": "Salt", "amount": 1, "toTaste": true }]""" },
+        { "ingredients", """[{ "name": "Salt", "unit": "pinch", "amountText": "a little" }]""" },
+        { "ingredients", """[{ "name": "Salt", "amountText": "a little", "toTaste": true }]""" },
+        { "ingredients", $$"""[{ "name": "Salt", "amountText": {{Text(101)}} }]""" },
         { "ingredients", $"[{string.Join(',', Enumerable.Repeat("""{ "name": "Flour" }""", 101))}]" },
         { "steps", null },
         { "steps", "[null]" },

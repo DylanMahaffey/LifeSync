@@ -74,7 +74,7 @@ const soup = {
   method: "cooking",
   cuisine: null,
   servings: null,
-  ingredients: [{ amount: 0.5, unit: "liter", name: "stock" }],
+  ingredients: [{ amount: 0.5, unit: "liter", amountText: null, toTaste: false, optional: false, name: "stock" }],
   steps: ["Heat."],
 };
 

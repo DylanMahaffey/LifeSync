@@ -22,13 +22,21 @@ public class Recipe
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
+/// <summary>Has an exact amount, an amount in words, "to taste", or none of them. Only exact amounts can be scaled.</summary>
 public class Ingredient
 {
-    /// <summary>Empty for something like "salt, to taste".</summary>
     public decimal? Amount { get; set; }
 
     /// <summary>Empty for something that is counted, like "3 eggs".</summary>
     public Unit? Unit { get; set; }
+
+    /// <summary>An amount in the person's own words, like "a handful".</summary>
+    public string? AmountText { get; set; }
+
+    public bool ToTaste { get; set; }
+
+    /// <summary>Whether the recipe also works without it.</summary>
+    public bool Optional { get; set; }
 
     public required string Name { get; set; }
 }
