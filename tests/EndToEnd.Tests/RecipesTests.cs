@@ -234,6 +234,39 @@ public class RecipesTests(Apps apps)
     }
 
     [Fact]
+    public async Task Someone_can_search_their_recipes_with_the_keyboard()
+    {
+        var page = await SignedInAsync(phone: true);
+        await Apps.AddRecipeAsync(page, "Soup");
+        await Link(page, "Back to your recipes").ClickAsync();
+        await Apps.AddRecipeAsync(page, "Stew", "Shrimp");
+        await Link(page, "Back to your recipes").ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Listitem)).ToHaveCountAsync(2);
+        await Apps.FitsPhoneAsync(page);
+
+        await page.GetByLabel("Title").FocusAsync();
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.TypeAsync("shrimp");
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Status)).ToHaveTextAsync("Showing 1 of 2 recipes");
+        await Expect(page.GetByLabel("Ingredient")).ToBeFocusedAsync();
+        await Expect(Link(page, "Soup")).ToHaveCountAsync(0);
+        await page.ReloadAsync();
+        await Expect(page.GetByRole(AriaRole.Status)).ToHaveTextAsync("Showing 1 of 2 recipes");
+
+        await Link(page, "Stew").PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Stew" })).ToBeFocusedAsync();
+        await page.GoBackAsync();
+        await Expect(page.GetByRole(AriaRole.Status)).ToHaveTextAsync("Showing 1 of 2 recipes");
+        await Expect(page.GetByLabel("Ingredient")).ToHaveValueAsync("shrimp");
+
+        var clear = page.GetByRole(AriaRole.Button, new() { Name = "Clear" });
+        await clear.PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Status)).ToHaveTextAsync("2 recipes");
+        await Expect(clear).ToBeFocusedAsync();
+    }
+
+    [Fact]
     public async Task A_shared_link_still_works_after_a_recipe_is_renamed()
     {
         var page = await SignedInAsync();

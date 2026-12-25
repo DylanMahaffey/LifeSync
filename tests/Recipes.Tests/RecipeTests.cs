@@ -172,7 +172,10 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
 
         var older = await OpenAsync(http, await AddAsync(http, Pancakes()));
         var newer = await OpenAsync(http, await AddAsync(http, Waffles()));
-        AssertSame(new JsonArray(Summary(newer), Summary(older)), await ListAsync(http));
+        var water = Titled("Water");
+        water["ingredients"] = new JsonArray();
+        var newest = await OpenAsync(http, await AddAsync(http, water));
+        AssertSame(new JsonArray(Summary(newest), Summary(newer), Summary(older)), await ListAsync(http));
 
         JsonObject Summary(Opened opened) => new()
         {
@@ -183,6 +186,8 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
             ["taste"] = opened.Recipe["taste"]!.DeepClone(),
             ["method"] = opened.Recipe["method"]!.DeepClone(),
             ["cuisine"] = opened.Recipe["cuisine"]?.DeepClone(),
+            ["ingredientNames"] = new JsonArray(
+                [.. opened.Recipe["ingredients"]!.AsArray().Select(ingredient => ingredient!["name"]!.DeepClone())]),
         };
     }
 

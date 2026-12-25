@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { routes } from "./routes";
@@ -39,6 +39,7 @@ test("shows someone who is signed in their dashboard and lets them sign out", as
   expect(router.state.location.pathname).toBe("/recipes/ada");
   expect(document.activeElement).toBe(document.body); // The app only just opened.
   expect(screen.getByText("You don't have any recipes yet.")).toBeTruthy();
+  expect(screen.queryByRole("search")).toBeNull();
   expect(screen.getByText("Ada Lovelace")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
@@ -85,14 +86,77 @@ const soup = {
   updatedAtUtc: "2026-12-24T12:00:00.123456Z",
 };
 
+/** The same recipe as the list has it. */
+const listed = { id: "1", username: "ada", slug: "soup", title: "Soup", taste: "savory", method: "cooking", cuisine: null, ingredientNames: ["stock"] };
+
 test("lists recipes and opens one", async () => {
-  open("/", signedIn, { "/api/recipes/ada": () => Response.json([soup]), "/api/recipes/ada/soup": () => Response.json(soup) });
+  open("/", signedIn, { "/api/recipes/ada": () => Response.json([listed]), "/api/recipes/ada/soup": () => Response.json(soup) });
 
   fireEvent.click(await screen.findByRole("link", { name: "Soup" }));
   await heading("Soup");
   expect(document.title).toBe("Soup - LifeSync Recipes");
   expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["1/2 liter stock", "Heat."]);
   expect(screen.queryByText(/Serves/)).toBeNull();
+});
+
+/** Opens a list with a soup and a cake. */
+function openList(address: string) {
+  const cake = { ...listed, id: "2", slug: "cake", title: "Cake", taste: "sweet", method: "baking", ingredientNames: ["flour"] };
+  return open(address, signedIn, {
+    "/api/recipes/ada": () => Response.json([listed, cake]),
+    "/api/recipes/ada/soup": () => Response.json(soup),
+  });
+}
+
+const results = () => screen.queryAllByRole("listitem").map((item) => item.querySelector("h2")?.textContent);
+const says = async (text: string) => { await waitFor(() => { expect(screen.getByRole("status").textContent).toBe(text); }); };
+const fieldValue = (label: string) => screen.getByLabelText<HTMLInputElement>(label).value;
+
+test("searches by title and ingredient, and clears the search", async () => {
+  const router = openList("/recipes/ada");
+  await heading("Your recipes");
+  await says("2 recipes");
+
+  fireEvent.change(screen.getByLabelText("Ingredient"), { target: { value: "stock " } });
+  expect(results()).toEqual(["Soup", "Cake"]); // Nothing changes before the search.
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  await says("Showing 1 of 2 recipes");
+  expect(results()).toEqual(["Soup"]);
+  expect(router.state.location.search).toBe("?ingredient=stock");
+
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "cake" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  await says("No recipes match your search.");
+  expect(results()).toEqual([]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+  await says("2 recipes");
+  expect(router.state.location.search).toBe("");
+  expect([fieldValue("Title"), fieldValue("Ingredient")]).toEqual(["", ""]);
+});
+
+test("still shows a search after opening a recipe and going back", async () => {
+  const router = openList("/recipes/ada?taste=savory&title=soup");
+  fireEvent.click(await screen.findByRole("link", { name: "Soup" }));
+  await heading("Soup");
+
+  await act(() => router.navigate(-1));
+  await says("Showing 1 of 2 recipes");
+  expect([fieldValue("Title"), fieldValue("Sweet or savory")]).toEqual(["soup", "savory"]);
+});
+
+test("goes back to the search before, and not to the same one twice", async () => {
+  const router = openList("/recipes/ada?title=soup");
+  await heading("Your recipes");
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "cake" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  await waitFor(() => { expect(results()).toEqual(["Cake"]); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Search" })); await Promise.resolve(); });
+  await waitFor(() => { expect(router.state.navigation.state).toBe("idle"); });
+
+  await act(() => router.navigate(-1));
+  await waitFor(() => { expect(results()).toEqual(["Soup"]); });
+  expect(fieldValue("Title")).toBe("soup");
 });
 
 test.each(["stew", "麻婆豆腐"])("corrects an earlier address of a recipe to %s", async (slug) => {

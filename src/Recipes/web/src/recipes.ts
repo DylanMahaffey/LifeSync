@@ -68,6 +68,11 @@ export interface RecipeSummary extends RecipeAddress {
   cuisine: keyof typeof cuisines | null;
 }
 
+/** A recipe in someone's list. The ingredients are only there to search by. */
+export interface ListedRecipe extends RecipeSummary {
+  ingredientNames: string[];
+}
+
 /** Has an exact amount, an amount in words, "to taste", or none of them. */
 export interface Ingredient {
   amount: number | null;
@@ -108,7 +113,7 @@ async function load({ context, params }: LoaderFunctionArgs) {
   return findUsername(context) === null ? null : getJson(`/api/recipes/${parts.map(encodeURIComponent).join("/")}`);
 }
 
-export const loadRecipes = async (args: LoaderFunctionArgs) => (await load(args)) as RecipeSummary[] | null;
+export const loadRecipes = async (args: LoaderFunctionArgs) => (await load(args)) as ListedRecipe[] | null;
 
 export const loadRecipe = async (args: LoaderFunctionArgs) => (await load(args)) as Recipe | null;
 
