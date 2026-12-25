@@ -16,6 +16,8 @@ public class SlugTests
     [InlineData("麻婆豆腐", "麻婆豆腐")]
     [InlineData("たまごごはん", "たまごごはん")]
     [InlineData("Чай с мёдом", "чай-с-мёдом")]
+    [InlineData("टमाटर सूप", "टमाटर-सूप")]
+    [InlineData("ต้มยำกุ้ง", "ต้มยำกุ้ง")]
     [InlineData("../../api?x=<b>", "api-x-b")]
     [InlineData("!!! 🍕", "recipe")]
     public void Titles_become_readable_addresses(string title, string slug) => Assert.Equal(slug, Slugs.From(title));
@@ -32,12 +34,13 @@ public class SlugTests
     public async Task Recipes_from_before_there_were_addresses_get_one()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
+        await using var app = new RecipesFactory();
         await using var db = new RecipesDbContext(new DbContextOptionsBuilder<RecipesDbContext>()
-            .UseNpgsql(LoginServer.Tests.TestDatabase.NewConnectionString()).Options);
-        var migrations = db.GetService<IMigrator>();
-        await migrations.MigrateAsync("Initial", cancellationToken);
+            .UseNpgsql(app.ConnectionString).Options);
+        await db.GetService<IMigrator>().MigrateAsync("Initial", cancellationToken);
 
-        string[] titles = ["Soup", "Soup 2", "soup!", "Mom's Crème Brûlée", "麻婆豆腐", "???"];
+        string[] titles = ["Soup", "Soup 2", "soup!", "Mom's Crème Brûlée", "टमाटर सूप", "ต้มยำกุ้ง", "???",
+            string.Join(' ', Enumerable.Repeat("pancake", 25))];
         var owner = Guid.CreateVersion7();
         foreach (var (index, title) in titles.Index())
         {
@@ -48,11 +51,11 @@ public class SlugTests
                 """, cancellationToken);
         }
 
-        await migrations.MigrateAsync(cancellationToken: cancellationToken);
+        app.StartServer();
         var slugs = await db.Database.SqlQuery<string>($"""
             SELECT a."Slug" AS "Value" FROM "Addresses" a
             JOIN "Recipes" r ON r."Id" = a."RecipeId" AND r."Slug" = a."Slug" ORDER BY r."CreatedAtUtc"
             """).ToListAsync(cancellationToken);
-        Assert.Equal(["soup", "soup-2", "soup-3", "moms-creme-brulee", "麻婆豆腐", "recipe"], slugs);
+        Assert.Equal(["soup", "soup-2", "soup-3", .. titles[3..].Select(Slugs.From)], slugs);
     }
 }

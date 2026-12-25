@@ -13,12 +13,12 @@ namespace Recipes.Tests;
 /// <summary>Runs the real recipe app in memory with its own empty database, and without a login server.</summary>
 public class RecipesFactory : WebApplicationFactory<AppMarker>
 {
-    private readonly string _connectionString = TestDatabase.NewConnectionString();
+    public string ConnectionString { get; } = TestDatabase.NewConnectionString();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:Recipes", _connectionString);
+        builder.UseSetting("ConnectionStrings:Recipes", ConnectionString);
         builder.UseSetting("Login:Authority", "https://login.test");
         builder.UseSetting("Login:ClientId", "recipes");
         builder.UseSetting("Login:ClientSecret", "test-client-secret");

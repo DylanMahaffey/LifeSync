@@ -65,9 +65,12 @@ var app = builder.Build();
 
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {
-    // Elsewhere, migrations are a deliberate deployment step.
+    // Elsewhere, migrations are a deliberate deployment step. Missing addresses can't exist there: the first deployment
+    // already has them.
     await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<RecipesDbContext>().Database.MigrateAsync();
+    var db = scope.ServiceProvider.GetRequiredService<RecipesDbContext>();
+    await db.Database.MigrateAsync();
+    await db.AddMissingAddressesAsync(app.Lifetime.ApplicationStopping);
 }
 
 app.Use((context, next) =>

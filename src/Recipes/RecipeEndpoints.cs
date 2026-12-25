@@ -2,7 +2,6 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Recipes.Data;
 
 namespace Recipes;
@@ -67,7 +66,7 @@ public static class RecipeEndpoints
     {
         var recipe = input.ToRecipe(OwnerId(user));
         db.Add(recipe);
-        await SaveWithNewAddressAsync(recipe, db, cancellationToken);
+        await db.SaveWithNewAddressAsync(recipe, cancellationToken);
         var username = Username(user);
         return TypedResults.Created(
             $"/api/recipes/{username}/{Uri.EscapeDataString(recipe.Slug)}", new SavedRecipe(username, recipe.Slug));
@@ -95,7 +94,7 @@ public static class RecipeEndpoints
             }
             else
             {
-                await SaveWithNewAddressAsync(recipe, db, cancellationToken);
+                await db.SaveWithNewAddressAsync(recipe, cancellationToken);
             }
 
             return TypedResults.Ok(new SavedRecipe(Username(user), recipe.Slug));
@@ -111,40 +110,6 @@ public static class RecipeEndpoints
     {
         var deleted = await Own(db.Recipes, user).Where(recipe => recipe.Id == id).ExecuteDeleteAsync(cancellationToken);
         return deleted == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
-    }
-
-    /// <summary>
-    /// Saves a recipe with an address made from its title: "soup", or "soup-2" when another of the person's recipes has
-    /// or had that one.
-    /// </summary>
-    private static async Task SaveWithNewAddressAsync(Recipe recipe, RecipesDbContext db, CancellationToken cancellationToken)
-    {
-        const int mostTries = 4;
-        var wanted = Slugs.From(recipe.Title);
-        for (var attempt = 1; ; attempt++)
-        {
-            var taken = await db.Addresses
-                .Where(address => address.OwnerId == recipe.OwnerId
-                    && (address.Slug == wanted || address.Slug.StartsWith(wanted + "-")))
-                .ToDictionaryAsync(address => address.Slug, address => address.RecipeId, cancellationToken);
-            recipe.Slug = Enumerable.Range(1, taken.Count + 1)
-                .Select(number => number == 1 ? wanted : $"{wanted}-{number}")
-                .First(slug => !taken.TryGetValue(slug, out var recipeId) || recipeId == recipe.Id);
-
-            var added = taken.ContainsKey(recipe.Slug)
-                ? null // The recipe had this title before.
-                : db.Add(new RecipeAddress { OwnerId = recipe.OwnerId, Slug = recipe.Slug, RecipeId = recipe.Id });
-            try
-            {
-                await db.SaveChangesAsync(cancellationToken);
-                return;
-            }
-            catch (DbUpdateException exception) when (added is not null && attempt < mostTries
-                && exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-            {
-                added.State = EntityState.Detached; // Another request took the address first, so choose again.
-            }
-        }
     }
 
     /// <summary>The person with this username, if that is who is asking.</summary>
