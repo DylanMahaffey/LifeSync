@@ -106,7 +106,7 @@ public sealed class Apps : IAsyncLifetime
     }
 
     /// <summary>Adds a small recipe from the recipe app's dashboard, and waits for its page.</summary>
-    public static async Task AddRecipeAsync(IPage page, string title, string ingredient = "Tomatoes")
+    public static async Task AddRecipeAsync(IPage page, string title, string ingredient = "Tomatoes", string amount = "", string servings = "")
     {
         await page.GetByRole(AriaRole.Link, new() { Name = "Add a recipe" }).ClickAsync();
         // The dashboard's search also has a title, so wait for the form.
@@ -115,6 +115,8 @@ public sealed class Apps : IAsyncLifetime
         await page.GetByLabel("Sweet or savory").SelectOptionAsync("savory");
         await page.GetByLabel("Cooking or baking").SelectOptionAsync("cooking");
         await page.GetByRole(AriaRole.Group, new() { Name = "Ingredient 1" }).GetByLabel("Name").FillAsync(ingredient);
+        await page.GetByLabel("Amount", new() { Exact = true }).FillAsync(amount);
+        await page.GetByLabel("Servings").FillAsync(servings);
         await page.GetByLabel("Step 1").First.FillAsync("Simmer.");
         await page.GetByRole(AriaRole.Button, new() { Name = "Save recipe" }).ClickAsync();
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = title, Exact = true })).ToBeVisibleAsync();

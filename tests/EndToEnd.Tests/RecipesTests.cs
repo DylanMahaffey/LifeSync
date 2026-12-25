@@ -267,6 +267,43 @@ public class RecipesTests(Apps apps)
     }
 
     [Fact]
+    public async Task Someone_can_scale_a_recipe_with_the_keyboard()
+    {
+        var page = await SignedInAsync(phone: true);
+        await Apps.AddRecipeAsync(page, "Soup", "tomatoes", amount: "3", servings: "4");
+        var ingredient = page.GetByRole(AriaRole.Listitem).First;
+        var status = page.GetByRole(AriaRole.Status);
+        await Expect(status).ToHaveTextAsync("Showing the amounts as saved.");
+        await Apps.FitsPhoneAsync(page);
+
+        await page.GetByLabel("Scale by").FocusAsync();
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.TypeAsync("6"); // Tabbing to a field selects what is in it.
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(status).ToHaveTextAsync("Showing amounts for 6 people.");
+        await Expect(ingredient).ToHaveTextAsync("4 1/2 tomatoes");
+        await Expect(page.GetByLabel("How many people")).ToBeFocusedAsync();
+        await page.ReloadAsync();
+        await Expect(ingredient).ToHaveTextAsync("4 1/2 tomatoes");
+
+        await page.GetByLabel("Scale by").FocusAsync();
+        await page.Keyboard.TypeAsync("3 tom");
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.TypeAsync("9");
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(status).ToHaveTextAsync("Showing amounts for 9 tomatoes, enough for 12 people.");
+        await page.GoBackAsync();
+        await Expect(page.GetByLabel("How many people")).ToHaveValueAsync("6");
+
+        var reset = page.GetByRole(AriaRole.Button, new() { Name = "Reset" });
+        await reset.PressAsync("Enter");
+        await Expect(ingredient).ToHaveTextAsync("3 tomatoes");
+        await Expect(reset).ToBeFocusedAsync();
+        await Link(page, "Edit recipe").ClickAsync(); // Scaling never changes the recipe.
+        await Expect(page.GetByLabel("Servings")).ToHaveValueAsync("4");
+    }
+
+    [Fact]
     public async Task A_shared_link_still_works_after_a_recipe_is_renamed()
     {
         var page = await SignedInAsync();

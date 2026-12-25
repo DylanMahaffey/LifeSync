@@ -140,7 +140,15 @@ public class AccessibilityTests(Apps apps)
         await HasHeadingAsync(page, "Your recipes");
         await page.IsAccessibleAsync();
 
-        await Apps.AddRecipeAsync(page, "Tomato sauce");
+        await Apps.AddRecipeAsync(page, "Tomato sauce", amount: "3", servings: "4");
+        await page.IsAccessibleAsync();
+        await page.GetByLabel("How many people").FillAsync("6");
+        await PressAsync(page, "Scale");
+        await Expect(page.GetByText("Showing amounts for 6 people.")).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
+        await page.GetByLabel("How many people").FillAsync("none");
+        await PressAsync(page, "Scale");
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(1);
         await page.IsAccessibleAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Edit recipe" }).ClickAsync();
         await HasHeadingAsync(page, "Edit Tomato sauce");
