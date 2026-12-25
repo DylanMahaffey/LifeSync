@@ -23,6 +23,24 @@ namespace Recipes.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Recipes.Data.Person", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Username")
+                        .IsUnique();
+
+                    b.ToTable("People");
+                });
+
             modelBuilder.Entity("Recipes.Data.Recipe", b =>
                 {
                     b.Property<Guid>("Id")
@@ -51,6 +69,11 @@ namespace Recipes.Data.Migrations
                     b.Property<int?>("Servings")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(90)
+                        .HasColumnType("character varying(90)");
+
                     b.PrimitiveCollection<List<string>>("Steps")
                         .IsRequired()
                         .HasColumnType("text[]");
@@ -66,6 +89,7 @@ namespace Recipes.Data.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.Property<DateTime>("UpdatedAtUtc")
+                        .IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
@@ -73,6 +97,25 @@ namespace Recipes.Data.Migrations
                     b.HasIndex("OwnerId", "CreatedAtUtc");
 
                     b.ToTable("Recipes");
+                });
+
+            modelBuilder.Entity("Recipes.Data.RecipeAddress", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Slug")
+                        .HasMaxLength(90)
+                        .HasColumnType("character varying(90)");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("OwnerId", "Slug");
+
+                    b.HasIndex("RecipeId");
+
+                    b.ToTable("Addresses");
                 });
 
             modelBuilder.Entity("Recipes.Data.Recipe", b =>
@@ -86,8 +129,14 @@ namespace Recipes.Data.Migrations
 
                             b1.Property<decimal?>("Amount");
 
+                            b1.Property<string>("AmountText");
+
                             b1.Property<string>("Name")
                                 .IsRequired();
+
+                            b1.Property<bool>("Optional");
+
+                            b1.Property<bool>("ToTaste");
 
                             b1.Property<string>("Unit");
 
@@ -104,6 +153,17 @@ namespace Recipes.Data.Migrations
                         });
 
                     b.Navigation("Ingredients");
+                });
+
+            modelBuilder.Entity("Recipes.Data.RecipeAddress", b =>
+                {
+                    b.HasOne("Recipes.Data.Recipe", "Recipe")
+                        .WithMany()
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Recipe");
                 });
 #pragma warning restore 612, 618
         }

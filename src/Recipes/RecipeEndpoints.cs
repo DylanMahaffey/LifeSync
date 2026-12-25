@@ -14,8 +14,9 @@ public static class RecipeEndpoints
     public static void MapRecipes(this IEndpointRouteBuilder app)
     {
         var recipes = app.MapGroup("/api/recipes").RequireAuthorization();
-        recipes.MapGet("/", ListAsync);
-        recipes.MapGet("/{id:guid}", GetAsync);
+        recipes.MapGet("/{username}", ListAsync);
+        recipes.MapGet("/{username}/{slug}", GetAsync);
+
         // These only accept JSON, which other sites can't send with someone's cookie.
         recipes.MapPost("/", AddAsync).WithMetadata(new RequestSizeLimitAttribute(LargestRequest));
         recipes.MapPut("/{id:guid}", EditAsync).WithMetadata(new RequestSizeLimitAttribute(LargestRequest));
@@ -24,39 +25,55 @@ public static class RecipeEndpoints
         recipes.MapDelete("/{id:guid}", DeleteAsync);
     }
 
-    private static async Task<Ok<List<RecipeSummary>>> ListAsync(
-        ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
+    // Someone else's recipes look the same as a person who doesn't exist.
+    private static async Task<Results<Ok<List<RecipeSummary>>, NotFound>> ListAsync(
+        string username, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
     {
+        if (await FindSelfAsync(username, user, db, cancellationToken) is not { } person)
+        {
+            return TypedResults.NotFound();
+        }
+
         return TypedResults.Ok(await Own(db.Recipes, user)
             .OrderByDescending(recipe => recipe.CreatedAtUtc)
-            .Select(recipe => new RecipeSummary(recipe.Id, recipe.Title, recipe.Taste, recipe.Method, recipe.Cuisine))
+            .Select(recipe => new RecipeSummary(
+                recipe.Id, person.Username, recipe.Slug, recipe.Title, recipe.Taste, recipe.Method, recipe.Cuisine))
             .ToListAsync(cancellationToken));
     }
 
-    // Someone else's recipe looks the same as one that doesn't exist.
     private static async Task<Results<Ok<RecipeDetails>, NotFound>> GetAsync(
-        Guid id, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
+        string username, string slug, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
     {
-        var recipe = await Own(db.Recipes, user).AsNoTracking()
-            .SingleOrDefaultAsync(recipe => recipe.Id == id, cancellationToken);
+        if (await FindSelfAsync(username, user, db, cancellationToken) is not { } person)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var normalized = Slugs.Normalize(slug);
+        var recipe = await db.Addresses.AsNoTracking()
+            .Where(address => address.OwnerId == person.Id && address.Slug == normalized)
+            .Select(address => address.Recipe)
+            .SingleOrDefaultAsync(cancellationToken);
         return recipe is null
             ? TypedResults.NotFound()
-            : TypedResults.Ok(new RecipeDetails(recipe.Id, recipe.Title, recipe.Description, recipe.Taste, recipe.Method,
+            : TypedResults.Ok(new RecipeDetails(recipe.Id, person.Username, recipe.Slug, recipe.Title, recipe.Description, recipe.Taste, recipe.Method,
                 recipe.Cuisine, recipe.Servings, recipe.Ingredients, recipe.Steps,
                 recipe.UpdatedAtUtc));
     }
 
-    private static async Task<Created<AddedRecipe>> AddAsync(
+    private static async Task<Created<SavedRecipe>> AddAsync(
         RecipeInput input, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
     {
         var recipe = input.ToRecipe(OwnerId(user));
         db.Add(recipe);
-        await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Created($"/api/recipes/{recipe.Id}", new AddedRecipe(recipe.Id));
+        await db.SaveWithNewAddressAsync(recipe, cancellationToken);
+        var username = Username(user);
+        return TypedResults.Created(
+            $"/api/recipes/{username}/{Uri.EscapeDataString(recipe.Slug)}", new SavedRecipe(username, recipe.Slug));
     }
 
     // A conflict means that the recipe was changed or deleted somewhere else after this person opened it.
-    private static async Task<Results<NoContent, NotFound, Conflict>> EditAsync(
+    private static async Task<Results<Ok<SavedRecipe>, NotFound, Conflict>> EditAsync(
         Guid id, RecipeEdit edit, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
     {
         var recipe = await Own(db.Recipes, user).SingleOrDefaultAsync(recipe => recipe.Id == id, cancellationToken);
@@ -66,12 +83,21 @@ public static class RecipeEndpoints
         }
 
         db.Entry(recipe).Property(r => r.UpdatedAtUtc).OriginalValue = edit.UpdatedAtUtc!.Value.UtcDateTime;
+        var oldTitle = recipe.Title;
         edit.Recipe!.CopyTo(recipe);
         recipe.UpdatedAtUtc = DateTime.UtcNow;
         try
         {
-            await db.SaveChangesAsync(cancellationToken);
-            return TypedResults.NoContent();
+            if (Slugs.From(recipe.Title) == Slugs.From(oldTitle))
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            else
+            {
+                await db.SaveWithNewAddressAsync(recipe, cancellationToken);
+            }
+
+            return TypedResults.Ok(new SavedRecipe(Username(user), recipe.Slug));
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -86,6 +112,15 @@ public static class RecipeEndpoints
         return deleted == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
     }
 
+    /// <summary>The person with this username, if that is who is asking.</summary>
+    private static async Task<Person?> FindSelfAsync(
+        string username, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
+    {
+        var (ownerId, normalized) = (OwnerId(user), username.ToLowerInvariant());
+        return await db.People.AsNoTracking()
+            .SingleOrDefaultAsync(person => person.Username == normalized && person.Id == ownerId, cancellationToken);
+    }
+
     private static IQueryable<Recipe> Own(IQueryable<Recipe> recipes, ClaimsPrincipal user)
     {
         var ownerId = OwnerId(user);
@@ -93,12 +128,17 @@ public static class RecipeEndpoints
     }
 
     private static Guid OwnerId(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue("sub")!);
+
+    private static string Username(ClaimsPrincipal user) => user.FindFirstValue("preferred_username")!;
 }
 
-public sealed record RecipeSummary(Guid Id, string Title, Taste Taste, Method Method, Cuisine? Cuisine);
+public sealed record RecipeSummary(
+    Guid Id, string Username, string Slug, string Title, Taste Taste, Method Method, Cuisine? Cuisine);
 
 public sealed record RecipeDetails(
     Guid Id,
+    string Username,
+    string Slug,
     string Title,
     string? Description,
     Taste Taste,
@@ -109,4 +149,5 @@ public sealed record RecipeDetails(
     IReadOnlyList<string> Steps,
     DateTime UpdatedAtUtc);
 
-public sealed record AddedRecipe(Guid Id);
+/// <summary>Where a recipe is after it was saved.</summary>
+public sealed record SavedRecipe(string Username, string Slug);

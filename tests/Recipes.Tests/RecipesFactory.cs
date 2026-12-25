@@ -6,18 +6,19 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Recipes.Data;
 
 namespace Recipes.Tests;
 
 /// <summary>Runs the real recipe app in memory with its own empty database, and without a login server.</summary>
 public class RecipesFactory : WebApplicationFactory<AppMarker>
 {
-    private readonly string _connectionString = TestDatabase.NewConnectionString();
+    public string ConnectionString { get; } = TestDatabase.NewConnectionString();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:Recipes", _connectionString);
+        builder.UseSetting("ConnectionStrings:Recipes", ConnectionString);
         builder.UseSetting("Login:Authority", "https://login.test");
         builder.UseSetting("Login:ClientId", "recipes");
         builder.UseSetting("Login:ClientSecret", "test-client-secret");
@@ -32,8 +33,20 @@ public class RecipesFactory : WebApplicationFactory<AppMarker>
     /// <summary>A new person, with the same cookie that the app makes after a real sign-in.</summary>
     public HttpClient SignedIn()
     {
+        var (id, username) = (Guid.CreateVersion7(), $"ada-{Guid.NewGuid():N}"[..30]);
+        using (var scope = Services.CreateScope())
+        {
+            scope.ServiceProvider.GetRequiredService<RecipesDbContext>()
+                .SavePersonAsync(id, username, CancellationToken.None).GetAwaiter().GetResult();
+        }
+
+        return SignedInAs(new("sub", id.ToString()), new("preferred_username", username));
+    }
+
+    public HttpClient SignedInAs(params Claim[] claims)
+    {
         const string scheme = CookieAuthenticationDefaults.AuthenticationScheme;
-        var person = new ClaimsPrincipal(new ClaimsIdentity([new("sub", Guid.CreateVersion7().ToString())], scheme));
+        var person = new ClaimsPrincipal(new ClaimsIdentity(claims, scheme));
         var cookie = Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(scheme);
         var value = cookie.TicketDataFormat.Protect(new AuthenticationTicket(person, scheme));
 

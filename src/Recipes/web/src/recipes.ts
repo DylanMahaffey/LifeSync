@@ -1,6 +1,6 @@
-import type { LoaderFunctionArgs } from "react-router";
+import { replace, type LoaderFunctionArgs } from "react-router";
 import { getJson } from "./server";
-import { isSignedIn } from "./user";
+import { findUsername } from "./user";
 
 // The choices are the same as in src/Recipes/Data/Recipe.cs. Change both together.
 
@@ -54,7 +54,13 @@ export const units = {
   package: ["package", "packages"],
 } as const;
 
-export interface RecipeSummary {
+/** Where a recipe is, for example /recipes/ada/tomato-soup. The server makes the last part from the title. */
+export interface RecipeAddress {
+  username: string;
+  slug: string;
+}
+
+export interface RecipeSummary extends RecipeAddress {
   id: string;
   title: string;
   taste: keyof typeof tastes;
@@ -82,16 +88,35 @@ export interface Recipe extends RecipeSummary {
 }
 
 /** What someone can fill in. The server decides the rest. */
-export type RecipeContent = Omit<Recipe, "id" | "updatedAtUtc">;
+export type RecipeContent = Omit<Recipe, "id" | "updatedAtUtc" | keyof RecipeAddress>;
 
-/** People who aren't signed in see the landing page instead, so there is nothing to load for them. */
-export async function loadRecipes({ context }: LoaderFunctionArgs) {
-  return isSignedIn(context) ? ((await getJson("/api/recipes")) as RecipeSummary[]) : [];
+export const recipesAddress = (username: string) => `/recipes/${username}`;
+
+/** Encoded, because a redirect can't contain letters of every alphabet. */
+export const recipeAddress = ({ username, slug }: RecipeAddress) =>
+  `${recipesAddress(username)}/${encodeURIComponent(slug)}`;
+
+/** Sends people who are signed in to their own recipes. Everyone else sees the landing page. */
+export function openStartPage({ context }: LoaderFunctionArgs) {
+  const username = findUsername(context);
+  return username === null ? null : replace(recipesAddress(username));
 }
 
-/** Null when there is no such recipe, or it belongs to someone else. */
-export async function loadRecipe({ context, params }: LoaderFunctionArgs) {
-  return isSignedIn(context) ? ((await getJson(`/api/recipes/${encodeURIComponent(params["id"] ?? "")}`)) as Recipe | null) : null;
+/** Null when there is nothing to show at the address: it is someone else's, or nobody is signed in. */
+async function load({ context, params }: LoaderFunctionArgs) {
+  const parts = [params["username"], params["slug"]].filter((part) => part !== undefined);
+  return findUsername(context) === null ? null : getJson(`/api/recipes/${parts.map(encodeURIComponent).join("/")}`);
+}
+
+export const loadRecipes = async (args: LoaderFunctionArgs) => (await load(args)) as RecipeSummary[] | null;
+
+export const loadRecipe = async (args: LoaderFunctionArgs) => (await load(args)) as Recipe | null;
+
+/** Also corrects the address, when the recipe has been renamed since the link was made. */
+export async function openRecipe(args: LoaderFunctionArgs) {
+  const recipe = await loadRecipe(args);
+  const { username = "", slug = "" } = args.params;
+  return recipe && recipeAddress(recipe) !== recipeAddress({ username, slug }) ? replace(recipeAddress(recipe)) : recipe;
 }
 
 const send = (method: string, address: string, content: unknown) =>

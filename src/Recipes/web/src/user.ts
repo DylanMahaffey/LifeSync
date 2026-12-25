@@ -1,10 +1,8 @@
 import { createContext, useRouteLoaderData, type LoaderFunctionArgs, type MiddlewareFunction } from "react-router";
 import { getJson } from "./server";
 
-/** The name is null for someone who isn't signed in. */
-interface User {
-  name: string | null;
-}
+/** Both are null for someone who isn't signed in. */
+type User = { name: string; username: string } | { name: null; username: null };
 
 const userContext = createContext<User>();
 
@@ -17,8 +15,9 @@ export function loadUser({ context }: LoaderFunctionArgs) {
   return context.get(userContext);
 }
 
-export function isSignedIn(context: LoaderFunctionArgs["context"]) {
-  return context.get(userContext).name !== null;
+/** Null for someone who isn't signed in. */
+export function findUsername(context: LoaderFunctionArgs["context"]) {
+  return context.get(userContext).username;
 }
 
 export function useUser() {

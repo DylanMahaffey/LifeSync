@@ -7,7 +7,7 @@ import { Layout } from "./Layout";
 import { NotFoundPage } from "./NotFoundPage";
 import { RecipeForm } from "./RecipeForm";
 import { RecipePage } from "./RecipePage";
-import { loadRecipe, loadRecipes } from "./recipes";
+import { loadRecipe, loadRecipes, openRecipe, openStartPage } from "./recipes";
 import { SignedIn } from "./SignedIn";
 import { findUser, loadUser } from "./user";
 
@@ -25,11 +25,12 @@ export const routes: RouteObject[] = [
       {
         Component: SignedIn,
         children: [
-          { index: true, loader: loadRecipes, Component: DashboardPage },
+          { index: true, loader: openStartPage, element: null },
           { path: "recipes/new", element: <RecipeForm heading="Add a recipe" /> },
-          { path: "recipes/:id", loader: loadRecipe, Component: RecipePage },
-          { path: "recipes/:id/edit", loader: loadRecipe, Component: EditRecipePage },
-          { path: "recipes/:id/delete", loader: loadRecipe, Component: DeleteRecipePage },
+          { path: "recipes/:username", loader: loadRecipes, Component: DashboardPage },
+          { path: "recipes/:username/:slug", loader: openRecipe, Component: RecipePage },
+          { path: "recipes/:username/:slug/edit", loader: loadRecipe, Component: EditRecipePage },
+          { path: "recipes/:username/:slug/delete", loader: loadRecipe, Component: DeleteRecipePage },
         ],
       },
       { path: "*", Component: NotFoundPage },

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
@@ -7,6 +8,9 @@ public class RecipesTests(Apps apps)
 {
     private static ILocator Link(IPage page, string name) => page.GetByRole(AriaRole.Link, new() { Name = name });
     private static ILocator Dashboard(IPage page) => page.GetByRole(AriaRole.Heading, new() { Name = "Your recipes" });
+
+    /// <summary>The address of someone's dashboard.</summary>
+    private static readonly Regex OwnRecipes = new("/recipes/ada-[0-9a-f]+$");
 
     /// <summary>A new person on their dashboard.</summary>
     private async Task<IPage> SignedInAsync(bool phone = false)
@@ -21,8 +25,8 @@ public class RecipesTests(Apps apps)
 
     private static async Task PretendSignedInAsync(IPage page, string name)
     {
-        await page.RouteAsync("**/api/me", route => route.FulfillAsync(new() { Json = new { name } }));
-        await page.RouteAsync("**/api/recipes", route => route.FulfillAsync(new() { Json = Array.Empty<object>() }));
+        await page.RouteAsync("**/api/me", route => route.FulfillAsync(new() { Json = new { name, username = "ada" } }));
+        await page.RouteAsync("**/api/recipes/ada", route => route.FulfillAsync(new() { Json = Array.Empty<object>() }));
     }
 
     [Fact]
@@ -75,7 +79,7 @@ public class RecipesTests(Apps apps)
         await page.GotoAsync(apps.RecipesUrl);
         await Link(page, "Sign in").ClickAsync();
         await Apps.SignInAsync(page, email);
-        await Expect(page).ToHaveURLAsync($"{apps.RecipesUrl}/");
+        await Expect(page).ToHaveURLAsync(OwnRecipes);
         await Expect(Dashboard(page)).ToBeVisibleAsync();
         await page.ReloadAsync();
         await Expect(Dashboard(page)).ToBeVisibleAsync();
@@ -114,7 +118,7 @@ public class RecipesTests(Apps apps)
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Choose a username" })).ToBeVisibleAsync();
         await page.GetByLabel("Username").FillAsync(Apps.NewUsername());
         await page.Keyboard.PressAsync("Enter");
-        await Expect(page).ToHaveURLAsync($"{apps.RecipesUrl}/");
+        await Expect(page).ToHaveURLAsync(OwnRecipes);
         await Expect(Dashboard(page)).ToBeVisibleAsync();
     }
 
@@ -134,7 +138,7 @@ public class RecipesTests(Apps apps)
         await page.GetByRole(AriaRole.Button, new() { Name = "Change password" }).ClickAsync();
         await Expect(page.GetByRole(AriaRole.Status)).ToContainTextAsync("Your password is changed");
         await Apps.SignInAsync(page, email, newPassword);
-        await Expect(page).ToHaveURLAsync($"{apps.RecipesUrl}/");
+        await Expect(page).ToHaveURLAsync(OwnRecipes);
         await Expect(Dashboard(page)).ToBeVisibleAsync();
     }
 
@@ -156,7 +160,7 @@ public class RecipesTests(Apps apps)
 
         var me = await page.APIRequest.GetAsync($"{apps.RecipesUrl}/api/me");
         Assert.Equal("no-store", me.Headers["cache-control"]);
-        Assert.Equal("{\"name\":\"Ada Lovelace\"}", await me.TextAsync());
+        Assert.StartsWith("{\"name\":\"Ada Lovelace\",\"username\":\"ada-", await me.TextAsync(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -227,6 +231,26 @@ public class RecipesTests(Apps apps)
         await page.ReloadAsync();
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Stew" })).ToBeVisibleAsync();
         await Expect(page.GetByRole(AriaRole.Listitem)).ToHaveTextAsync(["Tomatoes", "Simmer."]);
+    }
+
+    [Fact]
+    public async Task A_shared_link_still_works_after_a_recipe_is_renamed()
+    {
+        var page = await SignedInAsync();
+        await Apps.AddRecipeAsync(page, "Crème brûlée");
+        var shared = page.Url;
+        Assert.EndsWith("/creme-brulee", shared, StringComparison.Ordinal);
+
+        await Link(page, "Edit recipe").ClickAsync();
+        await page.GetByLabel("Title").FillAsync("麻婆豆腐");
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "麻婆豆腐", Exact = true })).ToBeVisibleAsync();
+        var renamed = page.Url;
+        Assert.EndsWith("/麻婆豆腐", Uri.UnescapeDataString(renamed), StringComparison.Ordinal);
+
+        await page.GotoAsync(shared);
+        await Expect(page).ToHaveURLAsync(renamed);
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "麻婆豆腐" })).ToBeVisibleAsync();
     }
 
     [Fact]
@@ -343,7 +367,7 @@ public class RecipesTests(Apps apps)
         await page.Keyboard.PressAsync("Tab");
         await Expect(Link(page, "Skip to content")).ToBeInViewportAsync();
         await page.Keyboard.PressAsync("Enter");
-        await Expect(page).ToHaveURLAsync($"{apps.RecipesUrl}/#content");
+        await Expect(page).ToHaveURLAsync($"{apps.RecipesUrl}/recipes/ada#content");
     }
 
     [Fact]

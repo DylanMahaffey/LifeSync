@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useLoaderData, useNavigate } from "react-router";
 import { NotFoundPage } from "./NotFoundPage";
 import { Page } from "./Page";
-import { deleteRecipe, type Recipe } from "./recipes";
+import { deleteRecipe, recipeAddress, recipesAddress, type Recipe } from "./recipes";
 
 /** Returns what went wrong, or null when the recipe is gone. */
 async function remove(id: string) {
@@ -40,7 +40,7 @@ export function DeleteRecipePage() {
     setDeleting(true);
     const problem = await remove(recipe.id);
     if (problem === null) {
-      await navigate("/", { replace: true });
+      await navigate(recipesAddress(recipe.username), { replace: true });
     } else {
       setFailure(problem);
       setDeleting(false);
@@ -55,7 +55,7 @@ export function DeleteRecipePage() {
         <button type="button" className="button danger" disabled={deleting} onClick={() => { void confirm(); }}>
           {deleting ? "Deleting…" : "Delete recipe"}
         </button>
-        <Link to={`/recipes/${recipe.id}`} replace>Cancel</Link>
+        <Link to={recipeAddress(recipe)} replace>Cancel</Link>
       </div>
     </Page>
   );
