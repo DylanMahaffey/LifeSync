@@ -155,6 +155,10 @@ public class AccessibilityTests(Apps apps)
         await page.GetByRole(AriaRole.Link, new() { Name = "Back to your recipes" }).ClickAsync();
         await HasHeadingAsync(page, "Your recipes"); // With a recipe in the list.
         await page.IsAccessibleAsync();
+        await page.GetByLabel("Ingredient").FillAsync("shrimp");
+        await PressAsync(page, "Search");
+        await Expect(page.GetByText("No recipes match your search.")).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
 
         await page.GotoAsync($"{apps.RecipesUrl}/no-such-page");
         await HasHeadingAsync(page, "Page not found");

@@ -3,8 +3,8 @@
 What LifeSync is meant to become, and what is being built now. Work goes one piece at a time: when an app's first
 version is done, we choose between its next version and another app.
 
-**Now:** the first version of the recipe app. The landing page, signing in, and adding, viewing, editing and
-deleting recipes are built. Searching them comes next.
+**Now:** the first version of the recipe app. The landing page, signing in, and adding, viewing, editing,
+deleting and searching recipes are built. Scaling them comes next.
 
 | App | Status |
 |---|---|
@@ -21,7 +21,7 @@ deleting recipes are built. Searching them comes next.
 - A dashboard for people who are signed in
 - Add, edit and delete recipes. Each one says whether it is sweet or savory, whether it is cooked or baked, and
   optionally its cuisine.
-- Search your own recipes by title, sweet or savory, cooking or baking, and cuisine
+- Search your own recipes by title, one ingredient, sweet or savory, cooking or baking, and cuisine
 - Scale a recipe to a number of people, or to the amount you have of one ingredient. The number of servings is
   optional, and a recipe without it can't be scaled.
 - Put a recipe on a date, so that the calendar has something to show

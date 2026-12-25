@@ -1,11 +1,14 @@
-import { Link, useLoaderData } from "react-router";
+import { Link, useLoaderData, useSearchParams } from "react-router";
 import { NotFoundPage } from "./NotFoundPage";
 import { Page } from "./Page";
 import { RecipeFacts } from "./RecipeFacts";
-import { recipeAddress, type RecipeSummary } from "./recipes";
+import { recipeAddress, type ListedRecipe } from "./recipes";
+import { findRecipes, readSearch, writeSearch } from "./recipeSearch";
+import { SearchForm } from "./SearchForm";
 
 export function DashboardPage() {
-  const recipes = useLoaderData<RecipeSummary[] | null>();
+  const recipes = useLoaderData<ListedRecipe[] | null>();
+  const [address] = useSearchParams();
   if (!recipes) {
     return <NotFoundPage />;
   }
@@ -14,8 +17,28 @@ export function DashboardPage() {
     <Page heading="Your recipes">
       <p><Link className="button" to="/recipes/new">Add a recipe</Link></p>
       {recipes.length === 0 ? <p>You don't have any recipes yet.</p> : (
+        <>
+          <SearchForm />
+          <Results recipes={recipes} address={address} />
+        </>
+      )}
+    </Page>
+  );
+}
+
+function Results({ recipes, address }: { recipes: ListedRecipe[]; address: URLSearchParams }) {
+  const search = readSearch(address);
+  const found = findRecipes(recipes, search);
+  const all = recipes.length === 1 ? "1 recipe" : `${String(recipes.length)} recipes`;
+  const summary = writeSearch(search) === "" ? all
+    : found.length === 0 ? "No recipes match your search."
+    : `Showing ${String(found.length)} of ${all}`;
+  return (
+    <>
+      <p role="status">{summary}</p>
+      {found.length > 0 && (
         <ul className="recipes">
-          {recipes.map((recipe) => (
+          {found.map((recipe) => (
             <li key={recipe.id}>
               <h2><Link to={recipeAddress(recipe)}>{recipe.title}</Link></h2>
               <RecipeFacts recipe={recipe} />
@@ -23,6 +46,6 @@ export function DashboardPage() {
           ))}
         </ul>
       )}
-    </Page>
+    </>
   );
 }

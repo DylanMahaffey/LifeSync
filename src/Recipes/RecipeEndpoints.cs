@@ -37,7 +37,8 @@ public static class RecipeEndpoints
         return TypedResults.Ok(await Own(db.Recipes, user)
             .OrderByDescending(recipe => recipe.CreatedAtUtc)
             .Select(recipe => new RecipeSummary(
-                recipe.Id, person.Username, recipe.Slug, recipe.Title, recipe.Taste, recipe.Method, recipe.Cuisine))
+                recipe.Id, person.Username, recipe.Slug, recipe.Title, recipe.Taste, recipe.Method, recipe.Cuisine,
+                recipe.Ingredients.Select(ingredient => ingredient.Name).ToList()))
             .ToListAsync(cancellationToken));
     }
 
@@ -132,8 +133,16 @@ public static class RecipeEndpoints
     private static string Username(ClaimsPrincipal user) => user.FindFirstValue("preferred_username")!;
 }
 
+/// <summary>What the list shows, and the ingredients' names so that it can be searched by them.</summary>
 public sealed record RecipeSummary(
-    Guid Id, string Username, string Slug, string Title, Taste Taste, Method Method, Cuisine? Cuisine);
+    Guid Id,
+    string Username,
+    string Slug,
+    string Title,
+    Taste Taste,
+    Method Method,
+    Cuisine? Cuisine,
+    IReadOnlyList<string> IngredientNames);
 
 public sealed record RecipeDetails(
     Guid Id,

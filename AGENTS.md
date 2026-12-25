@@ -17,6 +17,7 @@ start of the recipe app, and a small sample app. This page says where things are
 | Change server settings, rate limits or security headers | [src/LoginServer/Hosting](src/LoginServer/Hosting), put together in [Program.cs](src/LoginServer/Program.cs) |
 | Change what the recipe app shows | [src/Recipes/web/src](src/Recipes/web/src), written in React and TypeScript. [routes.tsx](src/Recipes/web/src/routes.tsx) says which address shows which page |
 | Change what the recipe form asks for, or how it is checked | [RecipeForm.tsx](src/Recipes/web/src/RecipeForm.tsx) and [recipeDraft.ts](src/Recipes/web/src/recipeDraft.ts) |
+| Change what recipes can be searched by, or what matches | [recipeSearch.ts](src/Recipes/web/src/recipeSearch.ts) and [SearchForm.tsx](src/Recipes/web/src/SearchForm.tsx) |
 | Add a cuisine or a unit | [recipes.ts](src/Recipes/web/src/recipes.ts) and [Recipe.cs](src/Recipes/Data/Recipe.cs), both together |
 | Change the recipe app's server, including how it signs people in | [src/Recipes/Program.cs](src/Recipes/Program.cs) |
 | Change how recipes are saved or read, and who may do it | [RecipeEndpoints.cs](src/Recipes/RecipeEndpoints.cs), with the rules for what is allowed in [RecipeInput.cs](src/Recipes/RecipeInput.cs) |
