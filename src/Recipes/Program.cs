@@ -124,8 +124,9 @@ app.MapGet("/recipes/{username}/{slug}", SendReactAppAsync);
 app.MapGet("/recipes/{username}/{slug}/edit", SendReactAppAsync);
 app.MapGet("/recipes/{username}/{slug}/delete", SendReactAppAsync);
 
-// For any other address, the React app shows its "page not found" page.
-app.MapFallback(context =>
+// For any other address, the React app shows its "page not found" page. Without a pattern, this would leave out
+// addresses with a dot, such as "/soup.html", and people would see an empty page.
+app.MapFallback("/{*path}", context =>
 {
     context.Response.StatusCode = StatusCodes.Status404NotFound;
     return SendReactAppAsync(context);

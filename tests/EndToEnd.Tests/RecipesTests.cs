@@ -336,6 +336,7 @@ public class RecipesTests(Apps apps)
     [Theory]
     [InlineData("/no-such-page")]
     [InlineData("/recipes/no/such/page")]
+    [InlineData("/no-such-page.html")]
     public async Task Unknown_addresses_show_a_page_with_a_not_found_status(string path)
     {
         var page = await apps.NewPageAsync();
