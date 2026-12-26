@@ -3,8 +3,12 @@
 What LifeSync is meant to become, and what is being built now. Work goes one piece at a time: when an app's first
 version is done, we choose between its next version and another app.
 
+What the three apps do comes first, and how they look comes after that. Until then, the automatic accessibility tests
+and the WCAG guidelines are enough. See [Styling](#styling).
+
 **Now:** the first version of the recipe app. The landing page, signing in, and adding, viewing, editing,
-deleting, searching and scaling recipes are built. Putting them on a date comes next.
+deleting, searching and scaling recipes are built, and so is typing in their macros. Calculating macros from the
+ingredients comes next. Putting recipes on a date is what is left of the first version.
 
 | App | Status |
 |---|---|
@@ -24,6 +28,7 @@ deleting, searching and scaling recipes are built. Putting them on a date comes 
 - Search your own recipes by title, one ingredient and tags
 - Scale a recipe to a number of people, or to the amount you have of one ingredient. The number of servings is
   optional, and a recipe without it, or without any exact amounts, can't be scaled.
+- Type in the calories, protein, carbs and fat of one serving, for those who want to
 - Put a recipe on a date, so that the calendar has something to show
 
 **Target**
@@ -34,7 +39,7 @@ deleting, searching and scaling recipes are built. Putting them on a date comes 
 - Ingredients that link to another recipe, such as a sauce
 - Meal plans for the week
 - Shopping lists that leave out what is already in the pantry
-- Calories, protein and other macronutrients for each recipe
+- Macros calculated from the ingredients with imported food data. This needs an exact amount for every ingredient.
 - Suggestions on whether the planned meals fit the goal set in the workout app
 - Days of eating out and what was eaten, to track the week's calories. This might fit the workout app better.
 
@@ -63,6 +68,13 @@ deleting, searching and scaling recipes are built. Putting them on a date comes 
 
 - Events, upcoming activities, bills that are due, and custom entries
 - Calendars shared with other people
+
+## Styling
+
+Starts when all three apps do what their first versions should. This is also when accessibility gets a closer look:
+
+- Every page with text enlarged to 200%
+- Every page with a real screen reader
 
 ## Needed along the way
 
