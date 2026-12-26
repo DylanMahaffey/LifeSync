@@ -37,9 +37,6 @@ public class RecipesDbContext(DbContextOptions<RecipesDbContext> options) : DbCo
             recipe.Property(r => r.Title).HasMaxLength(RecipeInput.TitleLength);
             recipe.Property(r => r.Slug).HasMaxLength(Slugs.LongestWithNumber);
             recipe.Property(r => r.Description).HasMaxLength(RecipeInput.DescriptionLength);
-            recipe.Property(r => r.Taste).HasConversion<string>().HasMaxLength(20);
-            recipe.Property(r => r.Method).HasConversion<string>().HasMaxLength(20);
-            recipe.Property(r => r.Cuisine).HasConversion<string>().HasMaxLength(20);
 
             // Refuses an edit of a version that someone has changed since.
             recipe.Property(r => r.UpdatedAtUtc).IsConcurrencyToken();

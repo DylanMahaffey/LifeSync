@@ -112,8 +112,6 @@ public sealed class Apps : IAsyncLifetime
         // The dashboard's search also has a title, so wait for the form.
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Add a recipe" })).ToBeVisibleAsync();
         await page.GetByLabel("Title").FillAsync(title);
-        await page.GetByLabel("Sweet or savory").SelectOptionAsync("savory");
-        await page.GetByLabel("Cooking or baking").SelectOptionAsync("cooking");
         await page.GetByRole(AriaRole.Group, new() { Name = "Ingredient 1" }).GetByLabel("Name").FillAsync(ingredient);
         await page.GetByLabel("Amount", new() { Exact = true }).FillAsync(amount);
         await page.GetByLabel("Servings").FillAsync(servings);

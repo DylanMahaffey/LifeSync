@@ -1,16 +1,20 @@
+import { useState } from "react";
 import { useAddressForm } from "./addressForm";
-import { Choice, Field } from "./Field";
-import { cuisines } from "./recipes";
-import { emptySearch, readSearch, searchMethods, searchTastes, writeSearch, type RecipeSearch } from "./recipeSearch";
+import { Field } from "./Field";
+import { emptySearch, readSearch, writeSearch, type RecipeSearch } from "./recipeSearch";
+import { TagField } from "./TagField";
+import { addTag } from "./tags";
 
-/** Asks what to look for in the list. */
-export function SearchForm() {
+/** Asks what to look for in the list. Suggests the known tags. */
+export function SearchForm({ known }: { known: string[] }) {
   const { draft, setDraft, show: showAddress } = useAddressForm(readSearch);
+  const [typedTag, setTypedTag] = useState("");
 
   const change = (changes: Partial<RecipeSearch>) => { setDraft({ ...draft, ...changes }); };
 
   const show = (search: RecipeSearch) => {
     setDraft(search);
+    setTypedTag("");
     showAddress(writeSearch(search));
   };
 
@@ -21,16 +25,12 @@ export function SearchForm() {
   );
 
   return (
-    <form className="search" role="search" aria-label="Your recipes" onSubmit={(event) => { event.preventDefault(); show(draft); }}>
+    <form className="search" role="search" aria-label="Your recipes" onSubmit={(event) => { event.preventDefault(); show({ ...draft, tags: addTag(draft.tags, typedTag, known) }); }}>
       <div className="row">
         {textField("title", "Title")}
         {textField("ingredient", "Ingredient")}
       </div>
-      <div className="row">
-        <Choice name="taste" label="Sweet or savory" error={undefined} choices={{ "": "Any", ...searchTastes }} value={draft.taste} onChange={(taste) => { change({ taste }); }} />
-        <Choice name="method" label="Cooking or baking" error={undefined} choices={{ "": "Any", ...searchMethods }} value={draft.method} onChange={(method) => { change({ method }); }} />
-        <Choice name="cuisine" label="Cuisine" error={undefined} choices={{ "": "Any", ...cuisines }} value={draft.cuisine} onChange={(cuisine) => { change({ cuisine }); }} />
-      </div>
+      <TagField name="tags" label="Tags" tags={draft.tags} typed={typedTag} known={known} onChange={(tags, typed) => { change({ tags }); setTypedTag(typed); }} />
       <div className="actions">
         <button className="button">Search</button>
         <button type="button" className="button secondary" onClick={() => { show(emptySearch); }}>Clear</button>

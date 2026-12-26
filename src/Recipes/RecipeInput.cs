@@ -7,24 +7,29 @@ namespace Recipes;
 public sealed record RecipeInput(
     [Required, StringLength(RecipeInput.TitleLength)] string? Title,
     [StringLength(RecipeInput.DescriptionLength)] string? Description,
-    [Required] Taste? Taste,
-    [Required] Method? Method,
-    Cuisine? Cuisine,
+    [Required, MaxLength(RecipeInput.MostTags)] IReadOnlyList<string>? Tags,
     [Range(1, 1000)] int? Servings,
     [Required, MaxLength(RecipeInput.ListLength)] IReadOnlyList<IngredientInput>? Ingredients,
     [Required, MaxLength(RecipeInput.ListLength)] IReadOnlyList<string>? Steps) : IValidatableObject
 {
     public const int TitleLength = 200;
     public const int DescriptionLength = 2000;
+    public const int MostTags = 20;
+    public const int TagLength = 30;
     public const int StepLength = 2000;
     public const int ListLength = 100;
 
-    /// <summary>Checks inside the lists, where attributes don't reach: missing items, and the length of each step.</summary>
+    /// <summary>Checks inside the lists, where attributes don't reach: missing items, and the length of each tag and step.</summary>
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (Ingredients!.Any(ingredient => ingredient is null))
         {
             yield return new("An ingredient is missing.", [nameof(Ingredients)]);
+        }
+
+        if (Tags!.Any(tag => string.IsNullOrWhiteSpace(tag) || tag.Length > TagLength))
+        {
+            yield return new($"Each tag needs 1 to {TagLength} characters.", [nameof(Tags)]);
         }
 
         if (Steps!.Any(step => string.IsNullOrWhiteSpace(step) || step.Length > StepLength))
@@ -35,7 +40,7 @@ public sealed record RecipeInput(
 
     public Recipe ToRecipe(Guid ownerId)
     {
-        var recipe = new Recipe { OwnerId = ownerId, Title = Title!, Taste = Taste!.Value, Method = Method!.Value };
+        var recipe = new Recipe { OwnerId = ownerId, Title = Title! };
         CopyTo(recipe);
         return recipe;
     }
@@ -45,9 +50,7 @@ public sealed record RecipeInput(
     {
         recipe.Title = Title!.Trim();
         recipe.Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim();
-        recipe.Taste = Taste!.Value;
-        recipe.Method = Method!.Value;
-        recipe.Cuisine = Cuisine;
+        recipe.Tags = [.. Tags!.Select(tag => tag.Trim()).Distinct(StringComparer.OrdinalIgnoreCase)];
         recipe.Servings = Servings;
         recipe.Ingredients = [.. Ingredients!.Select(ingredient => ingredient.ToIngredient())];
         recipe.Steps = [.. Steps!.Select(step => step.Trim())];

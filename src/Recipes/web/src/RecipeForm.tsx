@@ -4,7 +4,8 @@ import { Link, useNavigate } from "react-router";
 import { Choice, Field } from "./Field";
 import { Page } from "./Page";
 import { amountTypes, checkDraft, draftOf, newDraft, newIngredient, newStep, type Draft, type Errors } from "./recipeDraft";
-import { cuisines, methods, recipeAddress, saveRecipe, tastes, units, type Recipe, type RecipeAddress, type RecipeContent } from "./recipes";
+import { recipeAddress, saveRecipe, units, useKnownTags, type Recipe, type RecipeAddress, type RecipeContent } from "./recipes";
+import { TagField } from "./TagField";
 
 const mostRows = 100;
 const unitNames = Object.fromEntries(Object.entries(units).map(([unit, [name]]) => [unit, name])) as Record<keyof typeof units, string>;
@@ -47,6 +48,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
   const [saving, setSaving] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const navigate = useNavigate();
+  const knownTags = useKnownTags();
 
   const change = (changes: Partial<Draft>) => { setDraft({ ...draft, ...changes }); };
 
@@ -58,7 +60,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    const checked = checkDraft(draft);
+    const checked = checkDraft(draft, knownTags);
     if ("errors" in checked) {
       changeAndFocus(() => { setFailure(""); setErrors(checked.errors); }, "[aria-invalid]");
       return;
@@ -95,11 +97,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
             <textarea {...attributes} rows={3} maxLength={2000} value={draft.description} onChange={(event) => { change({ description: event.target.value }); }} />
           )}
         </Field>
-        <div className="row">
-          <Choice name="taste" label="Sweet or savory" error={errors["taste"]} choices={{ "": "Choose", ...tastes }} required value={draft.taste} onChange={(taste) => { change({ taste }); }} />
-          <Choice name="method" label="Cooking or baking" error={errors["method"]} choices={{ "": "Choose", ...methods }} required value={draft.method} onChange={(method) => { change({ method }); }} />
-          <Choice name="cuisine" label="Cuisine (optional)" error={undefined} choices={{ "": "Not set", ...cuisines }} value={draft.cuisine} onChange={(cuisine) => { change({ cuisine }); }} />
-        </div>
+        <TagField name="tags" label="Tags (optional)" hint="Pick a suggestion or type your own, then press Enter." error={errors["tags"]} tags={draft.tags} typed={draft.typedTag} known={knownTags} onChange={(tags, typedTag) => { change({ tags, typedTag }); }} />
         <Field name="servings" label="Servings (optional)" error={errors["servings"]}>
           {(attributes) => (
             <input {...attributes} className="short" inputMode="numeric" value={draft.servings} onChange={(event) => { change({ servings: event.target.value }); }} />

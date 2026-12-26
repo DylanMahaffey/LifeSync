@@ -16,9 +16,7 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
     {
         ["title"] = "Pancakes",
         ["description"] = "For a slow morning",
-        ["taste"] = "both",
-        ["method"] = "cooking",
-        ["cuisine"] = "american",
+        ["tags"] = new JsonArray("Sweet", "American", "Slow morning"),
         ["servings"] = 4,
         ["ingredients"] = new JsonArray(
             Ingredient("Flour", amount: 1.5, unit: "cup"),
@@ -93,9 +91,7 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
     {
         ["title"] = "Waffles",
         ["description"] = null,
-        ["taste"] = "sweet",
-        ["method"] = "baking",
-        ["cuisine"] = null,
+        ["tags"] = new JsonArray(),
         ["servings"] = null,
         ["ingredients"] = new JsonArray(Ingredient("Butter", amountText: "plenty"), Ingredient("Flour", amount: 2)),
         ["steps"] = new JsonArray("Bake."),
@@ -115,15 +111,14 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
     }
 
     [Fact]
-    public async Task Only_a_title_taste_and_method_are_needed()
+    public async Task Only_a_title_is_needed()
     {
         var http = app.SignedIn();
         var address = await AddAsync(http, new()
         {
             ["title"] = "  Toast ",
             ["description"] = " ",
-            ["taste"] = "savory",
-            ["method"] = "baking",
+            ["tags"] = new JsonArray(),
             ["ingredients"] = new JsonArray(),
             ["steps"] = new JsonArray(),
         });
@@ -133,14 +128,22 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
             {
                 ["title"] = "Toast",
                 ["description"] = null,
-                ["taste"] = "savory",
-                ["method"] = "baking",
-                ["cuisine"] = null,
+                ["tags"] = new JsonArray(),
                 ["servings"] = null,
                 ["ingredients"] = new JsonArray(),
                 ["steps"] = new JsonArray(),
             },
             (await OpenAsync(http, address)).Recipe);
+    }
+
+    [Fact]
+    public async Task Repeated_tags_are_saved_once()
+    {
+        var http = app.SignedIn();
+        var recipe = Pancakes();
+        recipe["tags"] = new JsonArray(" Italian ", "Baking", "italian");
+
+        AssertSame(new JsonArray("Italian", "Baking"), (await OpenAsync(http, await AddAsync(http, recipe))).Recipe["tags"]);
     }
 
     [Fact]
@@ -183,9 +186,7 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
             ["username"] = username,
             ["slug"] = opened.Slug,
             ["title"] = opened.Recipe["title"]!.DeepClone(),
-            ["taste"] = opened.Recipe["taste"]!.DeepClone(),
-            ["method"] = opened.Recipe["method"]!.DeepClone(),
-            ["cuisine"] = opened.Recipe["cuisine"]?.DeepClone(),
+            ["tags"] = opened.Recipe["tags"]!.DeepClone(),
             ["ingredientNames"] = new JsonArray(
                 [.. opened.Recipe["ingredients"]!.AsArray().Select(ingredient => ingredient!["name"]!.DeepClone())]),
         };
@@ -359,11 +360,11 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         { "title", "\"  \"" },
         { "title", Text(201) },
         { "description", Text(2001) },
-        { "taste", null },
-        { "taste", "\"sour\"" },
-        { "taste", "1" },
-        { "method", null },
-        { "cuisine", "\"space\"" },
+        { "tags", null },
+        { "tags", "[null]" },
+        { "tags", """[" "]""" },
+        { "tags", $"[{Text(31)}]" },
+        { "tags", $"[{string.Join(',', Enumerable.Range(1, 21).Select(number => $"\"{number}\""))}]" },
         { "servings", "0" },
         { "servings", "1001" },
         { "ingredients", null },

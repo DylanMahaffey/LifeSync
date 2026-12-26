@@ -5,14 +5,15 @@ import { RecipeForm } from "./RecipeForm";
 
 const server = vi.fn<(address: string, request: RequestInit) => Promise<Response>>();
 
-beforeEach(() => {
+beforeEach(async () => {
   server.mockResolvedValue(Response.json({ username: "ada", slug: "soup" }, { status: 201 }));
   vi.stubGlobal("fetch", server);
   const routes = [
-    { path: "/recipes/new", element: <RecipeForm heading="Add a recipe" /> },
+    { id: "tags", loader: () => ["Baking", "French", "Savory"], children: [{ path: "/recipes/new", element: <RecipeForm heading="Add a recipe" /> }] },
     { path: "/recipes/ada/soup", element: <p>Saved</p> },
   ];
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/recipes/new"] })} />);
+  await screen.findByLabelText("Title");
 });
 
 afterEach(() => {
@@ -25,26 +26,24 @@ const press = (name: string) => { fireEvent.click(screen.getByRole("button", { n
 const ingredient = (number: number) => within(screen.getByRole("group", { name: `Ingredient ${String(number)}` }));
 const sent = () => JSON.parse(server.mock.calls[0]?.[1].body as string) as unknown;
 
-function fillInWhatIsNeeded() {
-  type("Title", "Soup");
-  type("Sweet or savory", "savory");
-  type("Cooking or baking", "cooking");
-}
+const fillInWhatIsNeeded = () => { type("Title", "Soup"); };
 
-test("saves without servings, a cuisine, ingredients or steps", async () => {
+test("saves without tags, servings, ingredients or steps", async () => {
   fillInWhatIsNeeded();
   press("Save recipe");
 
   await screen.findByText("Saved");
   expect(sent()).toEqual({
-    title: "Soup", description: null, taste: "savory", method: "cooking", cuisine: null, servings: null, ingredients: [], steps: [],
+    title: "Soup", description: null, tags: [], servings: null, ingredients: [], steps: [],
   });
 });
 
 test("sends everything that is filled in, and leaves out empty rows", async () => {
   fillInWhatIsNeeded();
   type("Description (optional)", "Warm");
-  type("Cuisine (optional)", "french");
+  type("Tags (optional)", "Weeknight");
+  fireEvent.keyDown(screen.getByLabelText("Tags (optional)"), { key: "Enter" });
+  type("Tags (optional)", " french"); // Not added yet, but saved all the same.
   type("Servings (optional)", "4");
   fireEvent.change(ingredient(1).getByLabelText("Amount"), { target: { value: "1 1/2" } });
   fireEvent.change(ingredient(1).getByLabelText("Unit"), { target: { value: "liter" } });
@@ -56,7 +55,7 @@ test("sends everything that is filled in, and leaves out empty rows", async () =
 
   await screen.findByText("Saved");
   expect(sent()).toEqual({
-    title: "Soup", description: "Warm", taste: "savory", method: "cooking", cuisine: "french", servings: 4,
+    title: "Soup", description: "Warm", tags: ["Weeknight", "French"], servings: 4,
     ingredients: [{ amount: 1.5, unit: "liter", amountText: null, toTaste: false, optional: false, name: "stock" }], steps: ["Heat."],
   });
 });
@@ -104,13 +103,24 @@ test("says what is wrong, and moves to the first problem", () => {
 
   expect(document.activeElement).toBe(screen.getByLabelText("Title"));
   expect(document.title).toBe("Error: Add a recipe - LifeSync Recipes");
-  for (const message of ["Enter a title.", "Choose sweet, savory or both.", "Choose cooking, baking or both."]) {
-    expect(screen.getByText(message)).toBeTruthy();
-  }
-
+  expect(screen.getByText("Enter a title.")).toBeTruthy();
   expect(screen.getByText(/whole number from 1 to 1000/)).toBeTruthy();
   expect(screen.getByText(/Enter an amount like/)).toBeTruthy();
   expect(screen.getByText(/Enter what the ingredient is/)).toBeTruthy();
+  expect(server).not.toHaveBeenCalled();
+});
+
+test("refuses more than 20 tags", () => {
+  fillInWhatIsNeeded();
+  const field = screen.getByLabelText("Tags (optional)");
+  for (let number = 1; number <= 21; number++) {
+    type("Tags (optional)", `tag ${String(number)}`);
+    fireEvent.keyDown(field, { key: "Enter" });
+  }
+
+  press("Save recipe");
+  expect(screen.getByText("Use 20 tags at most.")).toBeTruthy();
+  expect(document.activeElement).toBe(field);
   expect(server).not.toHaveBeenCalled();
 });
 

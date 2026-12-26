@@ -190,14 +190,19 @@ public class AccessibilityTests(Apps apps)
         await HasHeadingAsync(page, "Add a recipe");
         await page.IsAccessibleAsync();
 
+        await page.GetByLabel("Tags").FillAsync("Weeknight");
+        await page.Keyboard.PressAsync("Enter");
+        await page.GetByLabel("Tags").FillAsync("an");
+        await page.Keyboard.PressAsync("ArrowDown");
+        await Expect(page.GetByRole(AriaRole.Option, new() { Name = "African", Selected = true })).ToBeVisibleAsync();
+        await page.IsAccessibleAsync(); // With a chosen tag and suggestions.
+
         await page.GetByLabel("Amount", new() { Exact = true }).FillAsync("some");
         await PressAsync(page, "Save recipe");
-        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(5);
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(3);
         await page.IsAccessibleAsync();
 
         await page.GetByLabel("Title").FillAsync("Soup");
-        await page.GetByLabel("Sweet or savory").SelectOptionAsync("savory");
-        await page.GetByLabel("Cooking or baking").SelectOptionAsync("cooking");
         await page.GetByLabel("Amount type").SelectOptionAsync("described");
         await PressAsync(page, "Save recipe");
         await Expect(page.GetByLabel("Amount in words")).ToBeFocusedAsync();

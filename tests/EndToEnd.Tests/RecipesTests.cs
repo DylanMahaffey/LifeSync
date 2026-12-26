@@ -172,9 +172,14 @@ public class RecipesTests(Apps apps)
 
         await TabAndTypeAsync("Pancakes");
         await TabAndTypeAsync("For a slow morning");
-        await TabAndTypeAsync("Sweet and"); // Typing picks the matching choice in a list.
-        await TabAndTypeAsync("Cooking");
-        await TabAndTypeAsync("American");
+        await TabAndTypeAsync("americ"); // Tags
+        await page.Keyboard.PressAsync("ArrowDown");
+        await page.Keyboard.PressAsync("ArrowDown");
+        await page.Keyboard.PressAsync("Enter"); // The second suggestion, after "American".
+        await page.Keyboard.TypeAsync("Slow morning");
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.PressAsync("Tab"); // Remove Latin American
+        await page.Keyboard.PressAsync("Tab"); // Remove Slow morning
         await TabAndTypeAsync("4");
         await page.Keyboard.PressAsync("Tab"); // Amount type
         await TabAndTypeAsync("1 1/2");
@@ -199,7 +204,7 @@ public class RecipesTests(Apps apps)
 
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Pancakes" })).ToBeFocusedAsync();
         await page.ReloadAsync();
-        await Expect(page.GetByText("Sweet and savory · Cooking · American")).ToBeVisibleAsync();
+        await Expect(page.GetByText("Latin American · Slow morning")).ToBeVisibleAsync();
         await Expect(page.GetByText("Serves 4")).ToBeVisibleAsync();
         await Expect(page.GetByRole(AriaRole.Listitem)).ToHaveTextAsync(["1 1/2 cups flour", "berries, a handful (optional)", "Mix, then fry."]);
 

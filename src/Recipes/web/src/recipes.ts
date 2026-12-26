@@ -1,39 +1,9 @@
-import { replace, type LoaderFunctionArgs } from "react-router";
+import { replace, useRouteLoaderData, type LoaderFunctionArgs } from "react-router";
 import { getJson } from "./server";
+import { knownTags } from "./tags";
 import { findUsername } from "./user";
 
-// The choices are the same as in src/Recipes/Data/Recipe.cs. Change both together.
-
-export const tastes = { sweet: "Sweet", savory: "Savory", both: "Sweet and savory" };
-
-export const methods = { cooking: "Cooking", baking: "Baking", both: "Cooking and baking" };
-
-export const cuisines = {
-  african: "African",
-  american: "American",
-  british: "British",
-  caribbean: "Caribbean",
-  chinese: "Chinese",
-  easternEuropean: "Eastern European",
-  french: "French",
-  german: "German",
-  greek: "Greek",
-  indian: "Indian",
-  italian: "Italian",
-  japanese: "Japanese",
-  korean: "Korean",
-  latinAmerican: "Latin American",
-  mediterranean: "Mediterranean",
-  mexican: "Mexican",
-  middleEastern: "Middle Eastern",
-  nordic: "Nordic",
-  spanish: "Spanish",
-  thai: "Thai",
-  vietnamese: "Vietnamese",
-  other: "Other",
-};
-
-/** Each unit's name for one, and for more than one. */
+/** Each unit's name for one, and for more than one. The units are the same as in src/Recipes/Data/Recipe.cs. Change both together. */
 export const units = {
   teaspoon: ["teaspoon", "teaspoons"],
   tablespoon: ["tablespoon", "tablespoons"],
@@ -63,9 +33,7 @@ export interface RecipeAddress {
 export interface RecipeSummary extends RecipeAddress {
   id: string;
   title: string;
-  taste: keyof typeof tastes;
-  method: keyof typeof methods;
-  cuisine: keyof typeof cuisines | null;
+  tags: string[];
 }
 
 /** A recipe in someone's list. The ingredients are only there to search by. */
@@ -114,6 +82,15 @@ async function load({ context, params }: LoaderFunctionArgs) {
 }
 
 export const loadRecipes = async (args: LoaderFunctionArgs) => (await load(args)) as ListedRecipe[] | null;
+
+/** The tags to suggest in the recipe form. */
+export async function loadTags({ context }: LoaderFunctionArgs) {
+  const username = findUsername(context);
+  const recipes = username === null ? [] : await getJson(`/api${recipesAddress(username)}`);
+  return knownTags(recipes as ListedRecipe[]);
+}
+
+export const useKnownTags = () => useRouteLoaderData("tags") as string[];
 
 export const loadRecipe = async (args: LoaderFunctionArgs) => (await load(args)) as Recipe | null;
 

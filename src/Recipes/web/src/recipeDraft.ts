@@ -1,5 +1,6 @@
 import { formatAmount, parseAmount, parseServings } from "./amounts";
 import type { Ingredient, Recipe, RecipeContent } from "./recipes";
+import { addTag, mostTags } from "./tags";
 
 /** One row of a list. The key stays the same when other rows are removed. */
 type Row<T> = T & { key: string };
@@ -20,9 +21,9 @@ interface IngredientDraft {
 export interface Draft {
   title: string;
   description: string;
-  taste: Recipe["taste"] | "";
-  method: Recipe["method"] | "";
-  cuisine: NonNullable<Recipe["cuisine"]> | "";
+  tags: string[];
+  /** A tag that is typed but not added yet. */
+  typedTag: string;
   servings: string;
   ingredients: Row<IngredientDraft>[];
   steps: Row<{ text: string }>[];
@@ -39,9 +40,8 @@ export const newStep = (): Draft["steps"][number] => ({ key: crypto.randomUUID()
 export const newDraft = (): Draft => ({
   title: "",
   description: "",
-  taste: "",
-  method: "",
-  cuisine: "",
+  tags: [],
+  typedTag: "",
   servings: "",
   ingredients: [newIngredient()],
   steps: [newStep()],
@@ -51,9 +51,8 @@ export const newDraft = (): Draft => ({
 export const draftOf = (recipe: Recipe): Draft => ({
   title: recipe.title,
   description: recipe.description ?? "",
-  taste: recipe.taste,
-  method: recipe.method,
-  cuisine: recipe.cuisine ?? "",
+  tags: recipe.tags,
+  typedTag: "",
   servings: recipe.servings === null ? "" : String(recipe.servings),
   ingredients: recipe.ingredients.map(({ amount, unit, amountText, toTaste, optional, name }) => ({
     ...newIngredient(),
@@ -92,12 +91,16 @@ function checkIngredient({ key, amountType, optional, name, ...typed }: Draft["i
   return { amount: parsed, unit: unit || null, amountText: amountText || null, toTaste: amountType === "toTaste", optional, name };
 }
 
-/** Returns the recipe to save, or what is wrong with it. Empty rows are left out. */
-export function checkDraft(draft: Draft): { recipe: RecipeContent } | { errors: Errors } {
-  const { taste, method } = draft;
+/** Returns the recipe to save, or what is wrong with it. Empty rows are left out. A tag is spelled like the known ones. */
+export function checkDraft(draft: Draft, knownTags: string[]): { recipe: RecipeContent } | { errors: Errors } {
   const errors: Errors = {};
   if (!draft.title.trim()) {
     errors["title"] = "Enter a title.";
+  }
+
+  const tags = addTag(draft.tags, draft.typedTag, knownTags);
+  if (tags.length > mostTags) {
+    errors["tags"] = `Use ${String(mostTags)} tags at most.`;
   }
 
   const servings = parseServings(draft.servings);
@@ -107,15 +110,7 @@ export function checkDraft(draft: Draft): { recipe: RecipeContent } | { errors: 
 
   const ingredients = draft.ingredients.map((row) => checkIngredient(row, errors)).filter((row) => row !== null);
 
-  if (!taste) {
-    errors["taste"] = "Choose sweet, savory or both.";
-  }
-
-  if (!method) {
-    errors["method"] = "Choose cooking, baking or both.";
-  }
-
-  if (!taste || !method || Object.keys(errors).length > 0) {
+  if (Object.keys(errors).length > 0) {
     return { errors };
   }
 
@@ -123,9 +118,7 @@ export function checkDraft(draft: Draft): { recipe: RecipeContent } | { errors: 
     recipe: {
       title: draft.title,
       description: draft.description || null,
-      taste,
-      method,
-      cuisine: draft.cuisine || null,
+      tags,
       servings,
       ingredients,
       steps: draft.steps.map(({ text }) => text).filter((text) => text.trim()),
