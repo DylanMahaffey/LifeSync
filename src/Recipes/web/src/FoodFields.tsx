@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Field } from "./Field";
 import { describeMeasures, findFoods, hasMacros, weigh, type Food } from "./foods";
-import { exactPart, type Draft, type Errors } from "./recipeDraft";
+import { MacroFields } from "./MacroFields";
+import { exactPart, newLabel, type Draft, type Errors } from "./recipeDraft";
 import { SuggestingInput } from "./SuggestingInput";
 
 const typingPause = 250; // Milliseconds. Long enough to not search for each letter.
@@ -30,47 +31,89 @@ function useFoods(search: string) {
   return answer?.search === search ? answer.foods : undefined;
 }
 
+type FoodDraft = Draft["ingredients"][number]["food"];
+
 interface FoodFieldsProps {
   ingredient: Draft["ingredients"][number];
+  /** Its place in the recipe, starting at 1. */
+  number: number;
   errors: Errors;
-  onChange: (food: Draft["ingredients"][number]["food"]) => void;
+  onChange: (changes: Partial<FoodDraft>) => void;
+  /** For a change that moves focus, to what the selector finds. */
+  onChangeAndFocus: (changes: Partial<FoodDraft>, selector: string) => void;
 }
 
-/** Asks which food an ingredient is, and then what it weighs, to calculate macros with. */
-export function FoodFields({ ingredient, errors, onChange }: FoodFieldsProps) {
-  const [hasFocus, setHasFocus] = useState(false);
-  const { key, name, optional, food } = ingredient;
-  const { chosen } = food;
-  const foods = useFoods(hasFocus && !chosen ? food.search.trim() || name.trim() : "");
+/** Asks which food an ingredient is, or what its label says, and then what it weighs, to calculate macros with. */
+export function FoodFields({ ingredient, number, errors, onChange, onChangeAndFocus }: FoodFieldsProps) {
+  const { key, food: { chosen, label, grams } } = ingredient;
   const { amount, unit } = exactPart(ingredient);
   const measures = chosen && weigh(chosen, amount, unit) === null ? describeMeasures(chosen, unit) : "";
+  const start = `label-${key}-`;
   return (
-    <div className="row food">
-      <Field name={`food-${key}`} label={optional ? "Food (optional)" : "Food"} hint={chosen ? undefined : "Type to search, or press the down arrow for foods like the name."} error={errors[`food-${key}`]}>
-        {(attributes) => (
-          <div onFocus={() => { setHasFocus(true); }} onBlur={() => { setHasFocus(false); }}>
-            <SuggestingInput
-              attributes={attributes}
-              maxLength={200}
-              value={food.search}
-              suggest={() => foods?.map((match) => match.name) ?? []}
-              browsable
-              onType={(search) => { onChange({ ...food, search, chosen: null }); }}
-              onPick={(picked) => { onChange({ ...food, search: picked, chosen: foods?.find((match) => match.name === picked) ?? null }); }}
-            />
-            <span className="facts" aria-live="polite">
-              {foods === null && "The foods can't be loaded. Try again in a moment."}
-              {foods?.length === 0 && "No foods found. Try other words."}
-              {foods && foods.length > 0 && "Pick the closest match."}
-            </span>
+    <>
+      {label && (
+        <fieldset className="label">
+          <legend>One serving, from the food's label</legend>
+          <div className="row">
+            <Field name={`${start}grams`} label="Serving size (g)" error={errors[`${start}grams`]}>
+              {(attributes) => <input {...attributes} required inputMode="decimal" maxLength={10} value={label.grams} onChange={(event) => { onChange({ label: { ...label, grams: event.target.value } }); }} />}
+            </Field>
+            <MacroFields start={start} values={label} errors={errors} onChange={(changes) => { onChange({ label: { ...label, ...changes } }); }} />
           </div>
-        )}
-      </Field>
-      {chosen && hasMacros(chosen) && (
-        <Field name={`grams-${key}`} label="Total weight (g)" hint={measures && `One weighs, for example: ${measures}`} error={errors[`grams-${key}`]}>
-          {(attributes) => <input {...attributes} required inputMode="decimal" maxLength={10} value={food.grams} onChange={(event) => { onChange({ ...food, grams: event.target.value }); }} />}
-        </Field>
+        </fieldset>
       )}
-    </div>
+      <div className="row food">
+        {!label && <FoodField ingredient={ingredient} error={errors[`food-${key}`]} onChange={onChange} />}
+        {(label ?? (chosen && hasMacros(chosen))) && (
+          <Field name={`grams-${key}`} label="Total weight (g)" hint={label ? "Of what goes into the recipe." : measures && `One weighs, for example: ${measures}`} error={errors[`grams-${key}`]}>
+            {(attributes) => <input {...attributes} required inputMode="decimal" maxLength={10} value={grams} onChange={(event) => { onChange({ grams: event.target.value }); }} />}
+          </Field>
+        )}
+      </div>
+      {label && (
+        <button type="button" className="button secondary" aria-label={`Search for a food for ingredient ${String(number)}`} onClick={() => {
+          onChangeAndFocus({ label: null }, `[name="food-${key}"]`);
+        }}>Search for a food</button>
+      )}
+      {!label && !chosen && (
+        <button type="button" className="button secondary" aria-label={`Copy from its label for ingredient ${String(number)}`} onClick={() => {
+          onChangeAndFocus({ search: "", label: newLabel() }, `[name="${start}grams"]`);
+        }}>Copy from its label</button>
+      )}
+    </>
+  );
+}
+
+interface FoodFieldProps {
+  ingredient: Draft["ingredients"][number];
+  error: string | undefined;
+  onChange: (changes: Partial<FoodDraft>) => void;
+}
+
+/** Searches the foods, and picks one. */
+function FoodField({ ingredient: { key, name, optional, food: { search, chosen } }, error, onChange }: FoodFieldProps) {
+  const [hasFocus, setHasFocus] = useState(false);
+  const foods = useFoods(hasFocus && !chosen ? search.trim() || name.trim() : "");
+  return (
+    <Field name={`food-${key}`} label={optional ? "Food (optional)" : "Food"} hint={chosen ? undefined : "Type to search, or press the down arrow for foods like the name."} error={error}>
+      {(attributes) => (
+        <div onFocus={() => { setHasFocus(true); }} onBlur={() => { setHasFocus(false); }}>
+          <SuggestingInput
+            attributes={attributes}
+            maxLength={200}
+            value={search}
+            suggest={() => foods?.map((match) => match.name) ?? []}
+            browsable
+            onType={(typed) => { onChange({ search: typed, chosen: null }); }}
+            onPick={(picked) => { onChange({ search: picked, chosen: foods?.find((match) => match.name === picked) ?? null }); }}
+          />
+          <span className="facts" aria-live="polite">
+            {foods === null && "The foods can't be loaded. Try again in a moment."}
+            {foods?.length === 0 && "No foods found. Try other words, or copy from its label."}
+            {foods && foods.length > 0 && "Pick the closest match."}
+          </span>
+        </div>
+      )}
+    </Field>
   );
 }

@@ -239,6 +239,10 @@ public class AccessibilityTests(Apps apps)
         await PressAsync(page, "Save recipe");
         await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(2); // The servings and the food.
         await page.IsAccessibleAsync();
+        await PressAsync(page, "Copy from its label for ingredient 1");
+        await PressAsync(page, "Save recipe");
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(7); // The servings, the label and the weight.
+        await page.IsAccessibleAsync();
         await page.GetByLabel("Where they come from").SelectOptionAsync("typed");
         await PressAsync(page, "Save recipe");
         await Expect(page.GetByLabel("Servings")).ToBeFocusedAsync();

@@ -17,7 +17,15 @@ public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFa
     private static JsonObject Ingredient(string name, JsonNode? food, bool optional = false) =>
         new() { ["name"] = name, ["optional"] = optional, ["food"] = food };
 
-    private static JsonObject Food(int id, double? grams) => new() { ["id"] = id, ["grams"] = grams };
+    private static JsonObject Food(int id, double? grams) => new() { ["id"] = id, ["label"] = null, ["grams"] = grams };
+
+    /// <summary>What a tub of mascarpone says about 30 grams.</summary>
+    private static JsonObject Label(double? grams) => new()
+    {
+        ["id"] = null,
+        ["label"] = new JsonObject { ["grams"] = 30, ["calories"] = 120, ["protein"] = 1.5, ["carbs"] = 1, ["fat"] = 12.5 },
+        ["grams"] = grams,
+    };
 
     private static JsonObject Recipe(params JsonObject[] ingredients) => new()
     {
@@ -46,11 +54,22 @@ public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFa
 
         // (149 * 0.3 + 884 * 0.135) / 2 is 82.02 calories.
         AssertSame("""{ "calories": 82, "protein": 1.0, "carbs": 5.0, "fat": 6.8 }""", recipe["macros"]);
-        AssertSame($$"""{ "id": {{OliveOil}}, "grams": 13.5 }""", recipe["ingredients"]![1]!["food"]);
+        AssertSame($$"""{ "id": {{OliveOil}}, "label": null, "grams": 13.5 }""", recipe["ingredients"]![1]!["food"]);
         Assert.Equal(
             ["Garlic, raw", "Oil, olive, salad or cooking", "Salt, table"],
             recipe["foods"]!.AsArray().Select(food => food!["name"]!.GetValue<string>()));
         Assert.Empty(recipe["macrosWithOptional"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task A_food_that_is_not_in_the_data_is_calculated_from_its_label()
+    {
+        var recipe = await SaveAndOpenAsync(app.SignedIn(), Recipe(Ingredient("Mascarpone", Label(250)), Ingredient("Garlic", Food(Garlic, 30))));
+
+        // (120 * 250 / 30 + 149 * 0.3) / 2 is 522.35 calories.
+        AssertSame("""{ "calories": 522, "protein": 7.2, "carbs": 9.1, "fat": 52.2 }""", recipe["macros"]);
+        AssertSame(Label(250).ToJsonString(), recipe["ingredients"]![0]!["food"]);
+        Assert.Single(recipe["foods"]!.AsArray());
     }
 
     [Fact]
@@ -108,13 +127,28 @@ public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFa
         { "a weight of 0", Foods(Food(Garlic, 0)), null },
         { "a weight above the limit", Foods(Food(Garlic, 100_001)), null },
         { "an unknown food", Foods(Food(1, 100)), null },
-        { "no ID", """[{ "name": "Garlic", "food": { "grams": 5 } }]""", null },
+        { "no food or label", """[{ "name": "Garlic", "food": { "grams": 5 } }]""", null },
+        { "a food and a label", Foods(With(Label(5), "id", Garlic)), null },
+        { "a label without a weight", Foods(Label(null)), null },
+        { "a label for 0 grams", Foods(With(Label(5), "label", Changed("grams", 0))), null },
+        { "a label without grams", Foods(With(Label(5), "label", Changed("grams", null))), null },
+        { "a label without calories", Foods(With(Label(5), "label", Changed("calories", null))), null },
+        { "a label with too much fat", Foods(With(Label(5), "label", Changed("fat", 1000.1))), null },
         { "an ingredient without a food", Foods(Food(Garlic, 100), null), null },
         { "only optional ingredients", $$"""[{ "name": "Garlic", "optional": true, "food": { "id": {{Garlic}}, "grams": 5 } }]""", null },
         { "a missing ingredient", $$"""[{ "name": "Garlic", "food": { "id": {{Garlic}}, "grams": 5 } }, null]""", null },
         { "more than fits", Foods(Food(OliveOil, 100_000)), null },
         { "macros that are also typed in", Foods(Food(Garlic, 100)), """{ "calories": 1, "protein": 1, "carbs": 1, "fat": 1 }""" },
     };
+
+    private static JsonObject With(JsonObject json, string name, JsonNode? value)
+    {
+        json[name] = value;
+        return json;
+    }
+
+    private static JsonObject Changed(string name, JsonNode? value) =>
+        With(Label(null)["label"]!.DeepClone().AsObject(), name, value);
 
     private static string Foods(params JsonObject?[] foods) =>
         new JsonArray([.. foods.Select(food => Ingredient("Garlic", food))]).ToJsonString();

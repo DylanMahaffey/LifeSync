@@ -1,5 +1,5 @@
 import { replace, useRouteLoaderData, type LoaderFunctionArgs } from "react-router";
-import type { Food } from "./foods";
+import type { Food, FoodLabel } from "./foods";
 import type { Macros } from "./macros";
 import { getJson } from "./server";
 import { knownTags } from "./tags";
@@ -56,9 +56,10 @@ export interface Ingredient {
   food: IngredientFood | null;
 }
 
-/** Which food an ingredient is, and how much of it goes in. */
+/** Which food an ingredient is, and how much of it goes in. It has either an ID or a label. */
 interface IngredientFood {
-  id: number;
+  id: number | null;
+  label: FoodLabel | null;
   /** Only null for a food without any macros, like salt. */
   grams: number | null;
 }

@@ -58,7 +58,15 @@ export function IngredientFields({ ingredient, number, errors, known, needsFood,
           )}
         </Field>
       </div>
-      {needsFood && <FoodFields ingredient={ingredient} errors={errors} onChange={(food) => { onChange({ food }); }} />}
+      {needsFood && (
+        <FoodFields
+          ingredient={ingredient}
+          number={number}
+          errors={errors}
+          onChange={(changes) => { onChange({ food: { ...ingredient.food, ...changes } }); }}
+          onChangeAndFocus={(changes, selector) => { onChangeAndFocus({ food: { ...ingredient.food, ...changes } }, selector); }}
+        />
+      )}
       <div className="row">
         {allOptions ? (
           <label className="check">

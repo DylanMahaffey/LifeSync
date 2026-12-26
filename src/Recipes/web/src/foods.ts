@@ -11,6 +11,16 @@ export interface Food extends Macros {
   weights: Record<string, number>;
 }
 
+/** What the label of a food says about one serving, for a food that the data doesn't have. */
+export interface FoodLabel extends Macros {
+  /** What that serving weighs. */
+  grams: number;
+}
+
+/** A label doesn't say what a cup or a clove weighs. */
+export const noMeasures: Measured = { weights: {} };
+
+type Measured = Pick<Food, "weights">;
 type Unit = NonNullable<Ingredient["unit"]>;
 
 const gramsPerUnit: Partial<Record<Unit, number>> = { gram: 1, kilogram: 1000, ounce: 28.3495, pound: 453.592 };
@@ -35,11 +45,11 @@ export const findFoods = async (search: string) =>
 export const hasMacros = (food: Food) => macroKeys.some((macro) => food[macro] > 0);
 
 /** What one of this unit weighs, if the food has exactly this measure. */
-const weighExactly = ({ weights }: Food, unit: Unit) =>
+const weighExactly = ({ weights }: Measured, unit: Unit) =>
   measureNames[unit]?.map((name) => weights[name]).find((grams) => grams !== undefined);
 
 /** What a volume weighs, going by the food's measure that is closest in size. */
-function weighVolume(food: Food, unit: Unit) {
+function weighVolume(food: Measured, unit: Unit) {
   const size = millilitersPerUnit[unit];
   if (size === undefined) {
     return undefined;
@@ -59,13 +69,13 @@ function weighVolume(food: Food, unit: Unit) {
 export const roundGrams = (grams: number) => Number(grams.toFixed(grams < 1 ? 2 : 1));
 
 /** What an amount weighs in grams. Null when that isn't clear, because a guess could be far off. */
-export function weigh(food: Food, amount: number | null, unit: Unit | null) {
+export function weigh(food: Measured, amount: number | null, unit: Unit | null) {
   const one = unit && (gramsPerUnit[unit] ?? weighExactly(food, unit) ?? weighVolume(food, unit));
   return amount === null || !one ? null : roundGrams(exactAmount(amount) * one);
 }
 
 /** The food's measures that could be meant, for example "medium: 110 g". A cup can be chopped or sliced, and an onion small or large. */
-export function describeMeasures({ weights }: Food, unit: Unit | null) {
+export function describeMeasures({ weights }: Measured, unit: Unit | null) {
   const measures = Object.entries(weights).filter(([name]) => !name.includes("NLEA")); // Portions for food labels.
   const isVolume = ([name]: [string, number]) => /^(cup|tbsp|tablespoon|tsp|teaspoon|fl oz|pint|quart)\b/.test(name);
   const names = unit === null ? undefined : measureNames[unit];
@@ -75,7 +85,7 @@ export function describeMeasures({ weights }: Food, unit: Unit | null) {
 }
 
 /** Reads "150" or "12.5". Null when it can't be saved: the server has the same limits, in src/Recipes/RecipeInput.cs. */
-export function parseGrams(text: string) {
+export function parseGrams(text: string, least = 0.01, most = 100_000) {
   const grams = /^(\d+\.?\d*|\.\d+)$/.test(text.trim()) ? Number(text) : NaN;
-  return grams >= 0.01 && grams <= 100_000 ? grams : null;
+  return grams >= least && grams <= most ? grams : null;
 }

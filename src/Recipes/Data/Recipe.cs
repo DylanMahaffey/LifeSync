@@ -32,7 +32,7 @@ public class Recipe
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
-/// <summary>What one serving contains. Everything but the calories is in grams.</summary>
+/// <summary>What a serving contains. Everything but the calories is in grams.</summary>
 public class Macros
 {
     public required int Calories { get; set; }
@@ -63,14 +63,24 @@ public class Ingredient
     public IngredientFood? Food { get; set; }
 }
 
-/// <summary>Which food an ingredient is, and how much of it goes in.</summary>
+/// <summary>Which food an ingredient is, and how much of it goes in. It has either an ID or a label.</summary>
 public class IngredientFood
 {
     /// <summary>The USDA's number. See <see cref="Foods.Food"/>.</summary>
-    public required int Id { get; set; }
+    public int? Id { get; set; }
+
+    /// <summary>For a food that the USDA's data doesn't have.</summary>
+    public FoodLabel? Label { get; set; }
 
     /// <summary>Only empty for a food without any macros, like salt, because its weight makes no difference.</summary>
     public decimal? Grams { get; set; }
+}
+
+/// <summary>What the label of a food says about one serving of that food.</summary>
+public class FoodLabel : Macros
+{
+    /// <summary>What that serving weighs.</summary>
+    public required decimal Grams { get; set; }
 }
 
 // The database and the pages use these names, so renaming one needs a migration. Adding one doesn't.

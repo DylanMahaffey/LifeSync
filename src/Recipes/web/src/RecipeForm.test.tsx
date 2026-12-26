@@ -227,14 +227,48 @@ test("needs no weight for salt, and nothing for an optional ingredient", async (
   expect(sent()).toMatchObject({ ingredients: [{ name: "salt", food: { id: 4, grams: null } }, { name: "basil", food: null }] });
 });
 
+test("takes the macros of a food that isn't in the data from its label", async () => {
+  startCalculating("8", "ounce", "mascarpone");
+  press("Copy from its label for ingredient 1");
+  expect(document.activeElement).toBe(ingredient(1).getByLabelText("Serving size (g)"));
+  expect(ingredient(1).queryByLabelText("Food")).toBeNull();
+  expect(weight(1)).toBe("226.8");
+  press("Save recipe");
+  expect(screen.getByText("Enter what a serving weighs in grams, like 30.")).toBeTruthy();
+  expect(screen.getAllByText("Enter a number from 0 to 1000, like 12 or 12.5.")).toHaveLength(3);
+  expect(saves()).toHaveLength(0);
+
+  for (const [label, value] of [["Serving size (g)", "30"], ["Calories", "120"], ["Protein (g)", "1.5"], ["Carbs (g)", "1"], ["Fat (g)", "12"]] as const) {
+    fill(1, label, value);
+  }
+
+  press("Save recipe");
+  await screen.findByText("Saved");
+  expect(sent()).toMatchObject({
+    macros: null,
+    ingredients: [{ food: { id: null, label: { grams: 30, calories: 120, protein: 1.5, carbs: 1, fat: 12 }, grams: 226.8 } }],
+  });
+});
+
+test("can search for a food again instead of using a label", async () => {
+  startCalculating("1", "cup", "flour");
+  press("Copy from its label for ingredient 1");
+  expect(weight(1)).toBe(""); // A label doesn't say what a cup weighs.
+  press("Search for a food for ingredient 1");
+  expect(document.activeElement).toBe(ingredient(1).getByLabelText("Food"));
+  await pickFood(1);
+  expect(weight(1)).toBe("125");
+  expect(screen.queryByRole("button", { name: /^Copy from its label/ })).toBeNull();
+});
+
 test("only accepts a food that was picked", async () => {
   startCalculating("1", "cup", "flour");
   const field = ingredient(1).getByLabelText("Food");
   fireEvent.focus(field);
   fill(1, "Food", "unicorn");
-  await screen.findByText("No foods found. Try other words.");
+  await screen.findByText("No foods found. Try other words, or copy from its label.");
   press("Save recipe");
-  expect(screen.getByText("Pick a food from the suggestions.")).toBeTruthy();
+  expect(screen.getByText("Pick a food from the suggestions, or copy from its label.")).toBeTruthy();
   expect(document.activeElement).toBe(field);
 
   fill(1, "Food", ""); // Shows the foods for the name again.

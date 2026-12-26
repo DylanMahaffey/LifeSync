@@ -1,5 +1,5 @@
 import { formatAmount, parseAmount, parseServings } from "./amounts";
-import { hasMacros, parseGrams, weigh, type Food } from "./foods";
+import { hasMacros, noMeasures, parseGrams, weigh, type Food } from "./foods";
 import { isGrams, macroKeys, parseMacro, type Macros } from "./macros";
 import { isCalculated, type Ingredient, type Recipe, type RecipeContent } from "./recipes";
 import { addTag, mostTags } from "./tags";
@@ -16,6 +16,8 @@ interface FoodDraft {
   search: string;
   /** Null until one of the foods that were found is picked. */
   chosen: Food | null;
+  /** What its label says, when that is typed in instead. */
+  label: Record<"grams" | keyof Macros, string> | null;
   grams: string;
 }
 
@@ -53,7 +55,7 @@ export interface Draft {
 export type Errors = Partial<Record<string, string>>;
 
 export const newIngredient = (): Draft["ingredients"][number] =>
-  ({ key: crypto.randomUUID(), allOptions: false, amountType: "exact", amount: "", unit: "", amountText: "", optional: false, name: "", food: { search: "", chosen: null, grams: "" } });
+  ({ key: crypto.randomUUID(), allOptions: false, amountType: "exact", amount: "", unit: "", amountText: "", optional: false, name: "", food: { search: "", chosen: null, label: null, grams: "" } });
 
 export const newStep = (): Draft["steps"][number] => ({ key: crypto.randomUUID(), text: "" });
 
@@ -62,6 +64,8 @@ const eachMacro = <T>(make: (macro: keyof Macros) => T) =>
   Object.fromEntries(macroKeys.map((macro) => [macro, make(macro)])) as Record<keyof Macros, T>;
 
 const newMacros = () => eachMacro(() => "");
+
+export const newLabel = () => ({ grams: "", ...newMacros() });
 
 export const newDraft = (): Draft => ({
   title: "",
@@ -76,8 +80,16 @@ export const newDraft = (): Draft => ({
   steps: [newStep()],
 });
 
-const draftFood = (chosen: Food | undefined, grams: number | null | undefined): FoodDraft =>
-  ({ search: chosen?.name ?? "", chosen: chosen ?? null, grams: grams ? String(grams) : "" });
+function draftFood(saved: Ingredient["food"], foods: Food[]): FoodDraft {
+  const chosen = foods.find(({ id }) => id === saved?.id) ?? null;
+  const label = saved?.label;
+  return {
+    search: chosen?.name ?? "",
+    chosen,
+    label: label ? { grams: String(label.grams), ...eachMacro((macro) => String(label[macro])) } : null,
+    grams: String(saved?.grams ?? ""),
+  };
+}
 
 /** The exact amount of an ingredient. Both are null for any other type of amount, and for what can't be read. */
 export const exactPart = ({ amountType, amount, unit }: IngredientDraft) =>
@@ -89,13 +101,15 @@ export const exactPart = ({ amountType, amount, unit }: IngredientDraft) =>
  */
 export function changeIngredient(row: Draft["ingredients"][number], changes: Partial<IngredientDraft>): Draft["ingredients"][number] {
   const changed = { ...row, ...changes };
-  const { chosen } = changed.food;
-  if (chosen === row.food.chosen && (["amountType", "amount", "unit"] as const).every((part) => changed[part] === row[part])) {
+  const { chosen, label } = changed.food;
+  const isSameFood = chosen === row.food.chosen && (label === null) === (row.food.label === null);
+  if (isSameFood && (["amountType", "amount", "unit"] as const).every((part) => changed[part] === row[part])) {
     return changed;
   }
 
   const { amount, unit } = exactPart(changed);
-  return { ...changed, food: { ...changed.food, grams: String((chosen && weigh(chosen, amount, unit)) ?? "") } };
+  const measured = label ? noMeasures : chosen;
+  return { ...changed, food: { ...changed.food, grams: String((measured && weigh(measured, amount, unit)) ?? "") } };
 }
 
 /** A saved recipe, ready to be changed. Everything that is filled in is shown. */
@@ -117,17 +131,17 @@ export const draftOf = (recipe: Recipe): Draft => ({
     amountText: amountText ?? "",
     optional,
     name,
-    food: draftFood(recipe.foods.find(({ id }) => id === food?.id), food?.grams),
+    food: draftFood(food, recipe.foods),
   })),
   steps: recipe.steps.map((text) => ({ ...newStep(), text })),
 });
 
-/** Returns the macros to save, or null when they aren't typed in. Adds what is wrong with them to the errors. */
-function checkMacros({ macroSource, macros: typed }: Draft, errors: Errors) {
-  return macroSource !== "typed" ? null : eachMacro((macro) => {
+/** Returns the macros to save. Adds what is wrong with them to the errors. The fields' names can start with something. */
+function checkMacros(typed: Record<keyof Macros, string>, errors: Errors, start = "") {
+  return eachMacro((macro) => {
     const amount = parseMacro(macro, typed[macro]);
     if (amount === null) {
-      errors[macro] = isGrams(macro) ? "Enter a number from 0 to 1000, like 12 or 12.5." : "Enter a whole number from 0 to 10000.";
+      errors[start + macro] = isGrams(macro) ? "Enter a number from 0 to 1000, like 12 or 12.5." : "Enter a whole number from 0 to 10000.";
     }
 
     return amount ?? 0;
@@ -135,21 +149,34 @@ function checkMacros({ macroSource, macros: typed }: Draft, errors: Errors) {
 }
 
 /** Returns the food to save, or null for an optional ingredient without one. Adds what is wrong with it to the errors. */
-function checkFood({ key, optional, food: { search, chosen, grams } }: Draft["ingredients"][number], errors: Errors): Ingredient["food"] {
+function checkFood({ key, optional, food: { search, chosen, label, grams } }: Draft["ingredients"][number], errors: Errors): Ingredient["food"] {
+  const checkWeight = () => {
+    const weight = parseGrams(grams);
+    if (weight === null) {
+      errors[`grams-${key}`] = "Enter the weight in grams, like 150 or 12.5.";
+    }
+
+    return weight;
+  };
+
+  if (label) {
+    const serving = parseGrams(label.grams, 0.1, 10_000);
+    if (serving === null) {
+      errors[`label-${key}-grams`] = "Enter what a serving weighs in grams, like 30.";
+    }
+
+    return { id: null, label: { grams: serving ?? 0, ...checkMacros(label, errors, `label-${key}-`) }, grams: checkWeight() };
+  }
+
   if (!chosen) {
     if (!optional || search.trim()) {
-      errors[`food-${key}`] = "Pick a food from the suggestions.";
+      errors[`food-${key}`] = "Pick a food from the suggestions, or copy from its label.";
     }
 
     return null;
   }
 
-  const weight = hasMacros(chosen) ? parseGrams(grams) : null;
-  if (hasMacros(chosen) && weight === null) {
-    errors[`grams-${key}`] = "Enter the weight in grams, like 150 or 12.5.";
-  }
-
-  return { id: chosen.id, grams: weight };
+  return { id: chosen.id, label: null, grams: hasMacros(chosen) ? checkWeight() : null };
 }
 
 /** Returns the ingredient to save, or null for an empty row. Adds what is wrong with it to the errors. */
@@ -158,7 +185,7 @@ function checkIngredient(row: Draft["ingredients"][number], needsFood: boolean, 
   const amount = amountType === "exact" ? typed.amount.trim() : "";
   const unit = amountType === "exact" ? typed.unit : "";
   const amountText = amountType === "described" ? typed.amountText.trim() : "";
-  if (!name.trim() && !amount && !unit && !optional && amountType === "exact" && !(needsFood && typed.food.search.trim())) {
+  if (!name.trim() && !amount && !unit && !optional && amountType === "exact" && !(needsFood && (typed.food.search.trim() || typed.food.label))) {
     return null;
   }
 
@@ -195,7 +222,7 @@ export function checkDraft(draft: Draft, knownTags: string[]): { recipe: RecipeC
     errors["servings"] = `Enter a whole number from 1 to 1000, or ${draft.macroSource ? "remove the macros" : "leave this empty"}.`;
   }
 
-  const macros = checkMacros(draft, errors);
+  const macros = draft.macroSource === "typed" ? checkMacros(draft.macros, errors) : null;
 
   const isCalculating = draft.macroSource === "calculated";
   const ingredients = draft.ingredients.map((row) => checkIngredient(row, isCalculating, errors)).filter((row) => row !== null);

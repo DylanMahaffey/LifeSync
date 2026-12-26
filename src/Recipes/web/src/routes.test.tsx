@@ -240,8 +240,8 @@ const calculated = {
   ...stew,
   macrosWithOptional: [{ name: "butter", macros: { calories: 400, protein: 12.6, carbs: 40, fat: 9.1 } }],
   ingredients: [
-    { ...stew.ingredients[0], food: { id: 5, grams: 500 } },
-    { ...stew.ingredients[0], name: "butter", optional: true, food: { id: 5, grams: 45 } },
+    { ...stew.ingredients[0], food: { id: null, label: { grams: 30, calories: 120, protein: 1.5, carbs: 1, fat: 12 }, grams: 500 } },
+    { ...stew.ingredients[0], name: "butter", optional: true, food: { id: 5, label: null, grams: 45 } },
   ],
   foods: [butter],
 };
@@ -257,7 +257,8 @@ test("shows the foods and weights when editing calculated macros", async () => {
   open("/recipes/ada/soup/edit", signedIn, { "/api/recipes/ada/soup": () => Response.json(calculated) });
   await heading("Edit Stew");
   expect(fieldValue("Where they come from")).toBe("calculated");
-  expect([fieldValue("Food"), fieldValue("Food (optional)")]).toEqual(["Butter, salted", "Butter, salted"]);
+  expect(["Serving size (g)", "Calories", "Protein (g)", "Carbs (g)", "Fat (g)"].map(fieldValue)).toEqual(["30", "120", "1.5", "1", "12"]);
+  expect(fieldValue("Food (optional)")).toBe("Butter, salted");
   expect(screen.getAllByLabelText<HTMLInputElement>("Total weight (g)").map(({ value }) => value)).toEqual(["500", "45"]);
   type("Where they come from", "typed");
   expect(fieldValue("Calories")).toBe(""); // What was calculated isn't what someone typed.

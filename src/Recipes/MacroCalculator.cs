@@ -38,13 +38,10 @@ public static class MacroCalculator
     /// <summary>The weight is only empty for a food without any macros, like salt.</summary>
     private static Total Contents(IngredientFood? chosen)
     {
-        if (chosen?.Grams is not { } grams || FoodSearch.Get(chosen.Id) is not { } food)
-        {
-            return new(0, 0, 0, 0);
-        }
-
-        var portion = grams / 100;
-        return new(food.Calories * portion, food.Protein * portion, food.Carbs * portion, food.Fat * portion);
+        var grams = chosen?.Grams ?? 0;
+        return chosen?.Label is { } label ? new Total(label.Calories, label.Protein, label.Carbs, label.Fat) * (grams / label.Grams)
+            : chosen?.Id is { } id && FoodSearch.Get(id) is { } food ? new Total(food.Calories, food.Protein, food.Carbs, food.Fat) * (grams / 100)
+            : new(0, 0, 0, 0);
     }
 
     private static Macros? Round(Total total, int servings)
@@ -63,6 +60,9 @@ public static class MacroCalculator
     {
         public static Total operator +(Total a, Total b) =>
             new(a.Calories + b.Calories, a.Protein + b.Protein, a.Carbs + b.Carbs, a.Fat + b.Fat);
+
+        public static Total operator *(Total total, decimal times) =>
+            new(total.Calories * times, total.Protein * times, total.Carbs * times, total.Fat * times);
     }
 }
 

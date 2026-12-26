@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { Link, useNavigate } from "react-router";
 import { Choice, Field } from "./Field";
 import { IngredientFields } from "./IngredientFields";
-import { isGrams, macroKeys, macroNames } from "./macros";
+import { MacroFields } from "./MacroFields";
 import { Page } from "./Page";
 import { changeIngredient, checkDraft, draftOf, macroSources, newDraft, newIngredient, newStep, type Draft, type Errors } from "./recipeDraft";
 import { isCalculated, recipeAddress, saveRecipe, useSuggestions, type Recipe, type RecipeAddress, type RecipeContent } from "./recipes";
@@ -119,15 +119,11 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
           <fieldset className="macros">
             <legend>Macros per serving</legend>
             <Choice name="macroSource" label="Where they come from" hint={macroSource === "calculated" ? "Each ingredient below needs a food and a weight. Optional ones can go without." : undefined} error={errors["macroSource"]} choices={macroSources} value={macroSource} onChange={(value) => { change({ macroSource: value }); }} />
-            {macroSource === "typed" && <div className="row">
-              {macroKeys.map((macro) => (
-                <Field key={macro} name={macro} label={isGrams(macro) ? `${macroNames[macro]} (g)` : macroNames[macro]} error={errors[macro]}>
-                  {(attributes) => (
-                    <input {...attributes} required inputMode="decimal" maxLength={10} value={macros[macro]} onChange={(event) => { change({ macros: { ...macros, [macro]: event.target.value } }); }} />
-                  )}
-                </Field>
-              ))}
-            </div>}
+            {macroSource === "typed" && (
+              <div className="row">
+                <MacroFields values={macros} errors={errors} onChange={(changes) => { change({ macros: { ...macros, ...changes } }); }} />
+              </div>
+            )}
             <button type="button" className="button secondary" onClick={() => {
               changeAndFocus(() => { change({ macroSource: null, macros: newDraft().macros }); }, "#add-macros");
             }}>Remove macros</button>

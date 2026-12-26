@@ -92,7 +92,7 @@ public sealed record RecipeInput(
 /// <summary>An edited recipe, and when the version that was edited had been saved.</summary>
 public sealed record RecipeEdit([Required] DateTimeOffset? UpdatedAtUtc, [Required] RecipeInput? Recipe);
 
-public sealed record MacrosInput(
+public record MacrosInput(
     [Required, Range(0, MacrosInput.MostCalories)] int? Calories,
     [Required, Range(typeof(decimal), "0", MacrosInput.MostGramsText)] decimal? Protein,
     [Required, Range(typeof(decimal), "0", MacrosInput.MostGramsText)] decimal? Carbs,
@@ -143,22 +143,42 @@ public sealed record IngredientInput(
     };
 }
 
-/// <summary>Everything that the server needs to calculate with. It never takes the page's word for the macros of a food.</summary>
+/// <summary>What the label of a food says about one serving of that food, and what that serving weighs.</summary>
+public sealed record FoodLabelInput(
+    [Required, Range(typeof(decimal), "0.1", "10000", ParseLimitsInInvariantCulture = true)] decimal? Grams,
+    int? Calories,
+    decimal? Protein,
+    decimal? Carbs,
+    decimal? Fat) : MacrosInput(Calories, Protein, Carbs, Fat)
+{
+    public FoodLabel ToLabel() => new()
+    {
+        Grams = Grams!.Value,
+        Calories = Calories!.Value,
+        Protein = Protein!.Value,
+        Carbs = Carbs!.Value,
+        Fat = Fat!.Value,
+    };
+}
+
+/// <summary>A food from the USDA's data by its ID, or else what its label says.</summary>
 public sealed record IngredientFoodInput(
-    [Required] int? Id,
+    int? Id,
+    FoodLabelInput? Label,
     [Range(typeof(decimal), "0.01", "100000", ParseLimitsInInvariantCulture = true)] decimal? Grams) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (FoodSearch.Get(Id!.Value) is not { } food)
+        var food = Id is { } id ? FoodSearch.Get(id) : null;
+        if (Label is null ? food is null : Id is not null)
         {
-            yield return new("This food doesn't exist.", [nameof(Id)]);
+            yield return new("An ingredient needs either a food that exists or a label.", [nameof(Id)]);
         }
-        else if (Grams is null && food.HasMacros())
+        else if (Grams is null && food?.HasMacros() != false)
         {
             yield return new("A food with macros needs a weight.", [nameof(Grams)]);
         }
     }
 
-    public IngredientFood ToFood() => new() { Id = Id!.Value, Grams = Grams };
+    public IngredientFood ToFood() => new() { Id = Id, Label = Label?.ToLabel(), Grams = Grams };
 }
