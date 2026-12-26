@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Recipes.Data;
+using Recipes.Foods;
 
 namespace Recipes;
 
@@ -23,6 +24,8 @@ public static class RecipeEndpoints
 
         // Browsers don't let other sites send a DELETE.
         recipes.MapDelete("/{id:guid}", DeleteAsync);
+
+        app.MapGet("/api/ingredients", ListIngredientsAsync).RequireAuthorization();
     }
 
     // Someone else's recipes look the same as a person who doesn't exist.
@@ -58,9 +61,31 @@ public static class RecipeEndpoints
         return recipe is null
             ? TypedResults.NotFound()
             : TypedResults.Ok(new RecipeDetails(recipe.Id, person.Username, recipe.Slug, recipe.Title, recipe.Description,
-                recipe.Tags, recipe.Servings, recipe.Macros, recipe.Ingredients, recipe.Steps,
-                recipe.UpdatedAtUtc));
+                recipe.Tags, recipe.Servings, recipe.Macros, [.. MacroCalculator.CalculateOptional(recipe)],
+                recipe.Ingredients, FindFoods(recipe.Ingredients), recipe.Steps, recipe.UpdatedAtUtc));
     }
+
+    /// <summary>
+    /// What the person last calculated each of their ingredients with, so that they don't have to look it up again. The same
+    /// ingredient is there once for each unit, because that decides what one of it weighs.
+    /// </summary>
+    private static async Task<Ok<UsedIngredients>> ListIngredientsAsync(
+        ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
+    {
+        var recipes = await Own(db.Recipes, user).AsNoTracking()
+            .OrderByDescending(recipe => recipe.UpdatedAtUtc)
+            .Select(recipe => recipe.Ingredients)
+            .ToListAsync(cancellationToken);
+        var ingredients = recipes.SelectMany(ingredients => ingredients)
+            .Where(ingredient => ingredient.Food is not null)
+            .DistinctBy(ingredient => (Slugs.Simplify(ingredient.Name), ingredient.Unit, HasAmount: ingredient.Amount is not null))
+            .ToList();
+        return TypedResults.Ok(new UsedIngredients(ingredients, FindFoods(ingredients)));
+    }
+
+    /// <summary>The foods that these ingredients are, once each.</summary>
+    private static List<Food> FindFoods(IEnumerable<Ingredient> ingredients) =>
+        [.. ingredients.Select(ingredient => ingredient.Food?.Id).OfType<int>().Distinct().Select(FoodSearch.Get).OfType<Food>()];
 
     private static async Task<Created<SavedRecipe>> AddAsync(
         RecipeInput input, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
@@ -151,9 +176,13 @@ public sealed record RecipeDetails(
     IReadOnlyList<string> Tags,
     int? Servings,
     Macros? Macros,
+    IReadOnlyList<MacrosWith> MacrosWithOptional,
     IReadOnlyList<Ingredient> Ingredients,
+    IReadOnlyList<Food> Foods,
     IReadOnlyList<string> Steps,
     DateTime UpdatedAtUtc);
+
+public sealed record UsedIngredients(IReadOnlyList<Ingredient> Ingredients, IReadOnlyList<Food> Foods);
 
 /// <summary>Where a recipe is after it was saved.</summary>
 public sealed record SavedRecipe(string Username, string Slug);

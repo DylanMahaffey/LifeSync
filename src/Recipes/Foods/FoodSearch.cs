@@ -5,7 +5,11 @@ namespace Recipes.Foods;
 
 /// <summary>A food from the USDA's data. The macros are for 100 grams. Weights says what one "cup" or "clove" weighs, in grams.</summary>
 public sealed record Food(
-    int Id, string Name, decimal Calories, decimal Protein, decimal Carbs, decimal Fat, IReadOnlyDictionary<string, decimal> Weights);
+    int Id, string Name, decimal Calories, decimal Protein, decimal Carbs, decimal Fat, IReadOnlyDictionary<string, decimal> Weights)
+{
+    /// <summary>Whether its weight makes a difference. Salt and water have none.</summary>
+    public bool HasMacros() => Calories > 0 || Protein > 0 || Carbs > 0 || Fat > 0;
+}
 
 /// <summary>Finds the food that an ingredient is, to calculate macros with.</summary>
 public static class FoodSearch
@@ -15,6 +19,11 @@ public static class FoodSearch
     // Kept in memory, because the data never changes. See make-foods.mjs.
     private static readonly List<(Food Food, string[] Words)> Foods =
         [.. Load().Select(food => (food, SplitWords(food.Name)))];
+
+    private static readonly Dictionary<int, Food> ById = Foods.ToDictionary(food => food.Food.Id, food => food.Food);
+
+    /// <summary>Null when there is no food with this ID.</summary>
+    public static Food? Get(int id) => ById.GetValueOrDefault(id);
 
     public static void MapFoods(this IEndpointRouteBuilder app) =>
         app.MapGet("/api/foods", ([Required, StringLength(200)] string search) => Find(search)).RequireAuthorization();

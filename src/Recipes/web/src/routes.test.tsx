@@ -80,7 +80,9 @@ const soup = {
   tags: ["Savory", "Weeknight"],
   servings: null,
   macros: null,
-  ingredients: [{ amount: 0.5, unit: "liter", amountText: null, toTaste: false, optional: false, name: "stock" }],
+  macrosWithOptional: [],
+  foods: [],
+  ingredients: [{ amount: 0.5, unit: "liter", amountText: null, toTaste: false, optional: false, name: "stock", food: null }],
   steps: ["Heat."],
   updatedAtUtc: "2026-12-24T12:00:00.123456Z",
 };
@@ -215,8 +217,8 @@ const stew = {
   macros: { calories: 320, protein: 12.5, carbs: 40, fat: 0 },
   ingredients: [
     ...soup.ingredients,
-    { amount: null, unit: null, amountText: null, toTaste: true, optional: false, name: "salt" },
-    { amount: null, unit: null, amountText: "a handful", toTaste: false, optional: true, name: "parsley" },
+    { amount: null, unit: null, amountText: null, toTaste: true, optional: false, name: "salt", food: null },
+    { amount: null, unit: null, amountText: "a handful", toTaste: false, optional: true, name: "parsley", food: null },
   ],
 };
 
@@ -230,12 +232,50 @@ test("shows the macros of one serving, which stay the same when scaling", async 
   openStew("?by=people&amount=8");
   const list = (await screen.findByRole("heading", { name: "Macros per serving" })).nextElementSibling;
   expect([...(list?.children ?? [])].map(({ textContent }) => textContent)).toEqual(["Calories: 320", "Protein: 12.5 g", "Carbs: 40 g", "Fat: 0 g"]);
+  expect(screen.queryByText(/Calculated from/)).toBeNull();
+});
+
+const butter = { id: 5, name: "Butter, salted", calories: 717, protein: 0.85, carbs: 0.06, fat: 81.11, weights: { tbsp: 14.2 } };
+const calculated = {
+  ...stew,
+  macrosWithOptional: [{ name: "butter", macros: { calories: 400, protein: 12.6, carbs: 40, fat: 9.1 } }],
+  ingredients: [
+    { ...stew.ingredients[0], food: { id: null, label: { grams: 30, calories: 120, protein: 1.5, carbs: 1, fat: 12 }, grams: 500 } },
+    { ...stew.ingredients[0], name: "butter", optional: true, food: { id: 5, label: null, grams: 45 } },
+  ],
+  foods: [butter],
+};
+
+test("shows what a serving contains with an optional ingredient", async () => {
+  open("/recipes/ada/soup", signedIn, { "/api/recipes/ada/soup": () => Response.json(calculated) });
+  const list = (await screen.findByRole("heading", { name: "Macros per serving" })).nextElementSibling;
+  expect(list?.lastElementChild?.textContent).toBe("with butter: 400 calories, 12.6 g protein, 40 g carbs, 9.1 g fat");
+  expect(screen.getByText("Calculated from the ingredients, without the optional ones.")).toBeTruthy();
+});
+
+test("shows the foods and weights when editing calculated macros", async () => {
+  open("/recipes/ada/soup/edit", signedIn, { "/api/recipes/ada/soup": () => Response.json(calculated) });
+  await heading("Edit Stew");
+  expect(fieldValue("Where they come from")).toBe("calculated");
+  expect(["Serving size (g)", "Calories", "Protein (g)", "Carbs (g)", "Fat (g)"].map(fieldValue)).toEqual(["30", "120", "1.5", "1", "12"]);
+  expect(fieldValue("Food (optional)")).toBe("Butter, salted");
+  expect(screen.getAllByLabelText<HTMLInputElement>("Total weight (g)").map(({ value }) => value)).toEqual(["500", "45"]);
+  type("Where they come from", "typed");
+  expect(fieldValue("Calories")).toBe(""); // What was calculated isn't what someone typed.
 });
 
 test("shows the macros when editing a recipe", async () => {
   open("/recipes/ada/soup/edit", signedIn, { "/api/recipes/ada/soup": () => Response.json(stew) });
   await heading("Edit Stew");
   expect(["Servings", "Calories", "Protein (g)", "Carbs (g)", "Fat (g)"].map(fieldValue)).toEqual(["4", "320", "12.5", "40", "0"]);
+});
+
+test("remembers the foods of other recipes when adding one", async () => {
+  open("/recipes/new", signedIn, { "/api/ingredients": () => Response.json(calculated) });
+  await heading("Add a recipe");
+  type("Name", "Butter");
+  press("Add macros");
+  expect(fieldValue("Food")).toBe("Butter, salted");
 });
 
 test("scales a recipe by people and by an ingredient, and goes back", async () => {
@@ -363,8 +403,8 @@ test.each([soup, stew])("opens $title for editing with everything filled in", as
   fireEvent.click(screen.getByRole("button", { name: "Save recipe" }));
 
   await heading("Broth"); // At its new address.
-  const { id, username, slug } = recipe;
-  expect({ id, username, slug, updatedAtUtc: sent?.updatedAtUtc, ...sent?.recipe }).toEqual({ ...recipe, title: "Broth" });
+  const { id, username, slug, macrosWithOptional, foods } = recipe; // The server works these out.
+  expect({ id, username, slug, macrosWithOptional, foods, updatedAtUtc: sent?.updatedAtUtc, ...sent?.recipe }).toEqual({ ...recipe, title: "Broth" });
 });
 
 test.each([

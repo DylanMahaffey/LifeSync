@@ -13,6 +13,10 @@ export const macroKeys = Object.keys(macroNames) as (keyof Macros)[];
 
 export const isGrams = (macro: keyof Macros) => macro !== "calories";
 
+/** For example "320 calories, 12.5 g protein, 40 g carbs, 0 g fat". */
+export const describeMacros = (macros: Macros) =>
+  macroKeys.map((macro) => `${String(macros[macro])}${isGrams(macro) ? " g" : ""} ${macroNames[macro].toLowerCase()}`).join(", ");
+
 /** Reads "320" or "12.5". Null when it can't be saved: the server has the same limits, in src/Recipes/RecipeInput.cs. */
 export function parseMacro(macro: keyof Macros, text: string) {
   const amount = /^(\d+\.?\d*|\.\d+)$/.test(text.trim()) ? Number(text) : NaN;

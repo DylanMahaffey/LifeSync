@@ -7,8 +7,8 @@ What the three apps do comes first, and how they look comes after that. Until th
 and the WCAG guidelines are enough. See [Styling](#styling).
 
 **Now:** the first version of the recipe app. The landing page, signing in, and adding, viewing, editing,
-deleting, searching and scaling recipes are built, and so is typing in their macros. Calculating macros from the
-ingredients comes next. Putting recipes on a date is what is left of the first version.
+deleting, searching and scaling recipes are built, and so are their macros. Putting recipes on a date is what is left of
+the first version.
 
 | App | Status |
 |---|---|
@@ -28,7 +28,8 @@ ingredients comes next. Putting recipes on a date is what is left of the first v
 - Search your own recipes by title, one ingredient and tags
 - Scale a recipe to a number of people, or to the amount you have of one ingredient. The number of servings is
   optional, and a recipe without it, or without any exact amounts, can't be scaled.
-- Type in the calories, protein, carbs and fat of one serving, for those who want to
+- The calories, protein, carbs and fat of one serving, for those who want them. They are typed in, or calculated from the
+  ingredients with imported food data. That needs a weight for every ingredient that isn't optional.
 - Put a recipe on a date, so that the calendar has something to show
 
 **Target**
@@ -39,7 +40,6 @@ ingredients comes next. Putting recipes on a date is what is left of the first v
 - Ingredients that link to another recipe, such as a sauce
 - Meal plans for the week
 - Shopping lists that leave out what is already in the pantry
-- Macros calculated from the ingredients with imported food data. This needs an exact amount for every ingredient.
 - Suggestions on whether the planned meals fit the goal set in the workout app
 - Days of eating out and what was eaten, to track the week's calories. This might fit the workout app better.
 

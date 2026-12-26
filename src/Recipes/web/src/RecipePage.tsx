@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 import { describeIngredient } from "./amounts";
-import { isGrams, macroKeys, macroNames } from "./macros";
+import { describeMacros, isGrams, macroKeys, macroNames } from "./macros";
 import { NotFoundPage } from "./NotFoundPage";
 import { Page } from "./Page";
 import { RecipeFacts } from "./RecipeFacts";
-import { recipeAddress, recipesAddress, type Recipe } from "./recipes";
+import { isCalculated, recipeAddress, recipesAddress, type Recipe } from "./recipes";
 import { ScaleForm } from "./ScaleForm";
 import { canScale, readScale, scaleIngredients } from "./scaling";
 
@@ -46,7 +46,11 @@ function SavedRecipe({ recipe }: { recipe: Recipe }) {
       {macros && (
         <>
           <h2>Macros per serving</h2>
-          <ul>{macroKeys.map((macro) => <li key={macro}>{macroNames[macro]}: {macros[macro]}{isGrams(macro) && " g"}</li>)}</ul>
+          <ul>
+            {macroKeys.map((macro) => <li key={macro}>{macroNames[macro]}: {macros[macro]}{isGrams(macro) && " g"}</li>)}
+            {recipe.macrosWithOptional.map((extra, index) => <li key={index}>with {extra.name}: {describeMacros(extra.macros)}</li>)}
+          </ul>
+          {isCalculated(recipe) && <p className="facts">Calculated from the ingredients{recipe.ingredients.some(({ optional }) => optional) && ", without the optional ones"}.</p>}
         </>
       )}
       <p><Link to={recipesAddress(recipe.username)}>Back to your recipes</Link></p>

@@ -1,4 +1,5 @@
 import { replace, useRouteLoaderData, type LoaderFunctionArgs } from "react-router";
+import type { Food, FoodLabel } from "./foods";
 import type { Macros } from "./macros";
 import { getJson } from "./server";
 import { knownTags } from "./tags";
@@ -51,6 +52,16 @@ export interface Ingredient {
   toTaste: boolean;
   optional: boolean;
   name: string;
+  /** What to calculate macros with. Null unless the recipe's macros are calculated. */
+  food: IngredientFood | null;
+}
+
+/** Which food an ingredient is, and how much of it goes in. It has either an ID or a label. */
+interface IngredientFood {
+  id: number | null;
+  label: FoodLabel | null;
+  /** Only null for a food without any macros, like salt. */
+  grams: number | null;
 }
 
 export interface Recipe extends RecipeSummary {
@@ -58,14 +69,21 @@ export interface Recipe extends RecipeSummary {
   servings: number | null;
   /** Empty unless the person wants them. */
   macros: Macros | null;
+  /** What one serving contains with an optional ingredient, for each one that makes a difference. */
+  macrosWithOptional: { name: string; macros: Macros }[];
   ingredients: Ingredient[];
+  /** The foods that the ingredients are. */
+  foods: Food[];
   steps: string[];
   /** Says which version this is, so that an edit can't replace a newer one. */
   updatedAtUtc: string;
 }
 
 /** What someone can fill in. The server decides the rest. */
-export type RecipeContent = Omit<Recipe, "id" | "updatedAtUtc" | keyof RecipeAddress>;
+export type RecipeContent = Omit<Recipe, "id" | "updatedAtUtc" | "macrosWithOptional" | "foods" | keyof RecipeAddress>;
+
+/** Whether the macros come from the ingredients, and weren't typed in. */
+export const isCalculated = ({ ingredients }: RecipeContent) => ingredients.some(({ food }) => food !== null);
 
 export const recipesAddress = (username: string) => `/recipes/${username}`;
 
@@ -91,14 +109,26 @@ export const loadRecipes = async (args: LoaderFunctionArgs) => (await load(args)
 interface Suggestions {
   tags: string[];
   ingredients: string[];
+  used: UsedIngredients;
+}
+
+/** What the person last calculated each of their ingredients with, newest first. */
+export interface UsedIngredients {
+  ingredients: Ingredient[];
+  foods: Food[];
 }
 
 /** Only the common tags if the person's recipes can't be loaded, so that the form still opens. */
 export async function loadSuggestions({ context }: LoaderFunctionArgs): Promise<Suggestions> {
   const username = findUsername(context);
-  const answer = username === null ? null : await getJson(`/api${recipesAddress(username)}`).catch(() => null);
+  const load = (address: string) => (username === null ? null : getJson(address).catch(() => null));
+  const [answer, used] = await Promise.all([load(`/api${recipesAddress(username ?? "")}`), load("/api/ingredients")]);
   const recipes = (answer ?? []) as ListedRecipe[];
-  return { tags: knownTags(recipes), ingredients: distinct(recipes.flatMap(({ ingredientNames }) => ingredientNames)) };
+  return {
+    tags: knownTags(recipes),
+    ingredients: distinct(recipes.flatMap(({ ingredientNames }) => ingredientNames)),
+    used: (used ?? { ingredients: [], foods: [] }) as UsedIngredients,
+  };
 }
 
 export const useSuggestions = () => useRouteLoaderData("suggestions") as Suggestions;

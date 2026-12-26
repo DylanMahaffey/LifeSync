@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Recipes.Data;
+using Recipes.Foods;
 
 namespace Recipes;
 
@@ -21,12 +22,12 @@ public sealed record RecipeInput(
     public const int ListLength = 100;
 
     /// <summary>
-    /// Checks what attributes don't reach: missing items in the lists, the length of each tag and step, and macros without
-    /// a number of servings.
+    /// Checks what attributes don't reach: missing items in the lists, the length of each tag and step, macros without a
+    /// number of servings, and whether macros can be calculated.
     /// </summary>
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (Macros is not null && Servings is null)
+        if ((Macros is not null || IsCalculated) && Servings is null)
         {
             yield return new("Macros are for one serving, so they need the number of servings.", [nameof(Servings)]);
         }
@@ -34,6 +35,11 @@ public sealed record RecipeInput(
         if (Ingredients!.Any(ingredient => ingredient is null))
         {
             yield return new("An ingredient is missing.", [nameof(Ingredients)]);
+        }
+
+        else if (IsCalculated && FindCalculationProblem() is { } problem)
+        {
+            yield return new(problem, [nameof(Ingredients)]);
         }
 
         if (Tags!.Any(tag => string.IsNullOrWhiteSpace(tag) || tag.Length > TagLength))
@@ -46,6 +52,22 @@ public sealed record RecipeInput(
             yield return new($"Each step needs 1 to {StepLength} characters.", [nameof(Steps)]);
         }
     }
+
+    /// <summary>Whether the macros come from the ingredients, and not from what was typed in.</summary>
+    private bool IsCalculated => Ingredients!.Any(ingredient => ingredient?.Food is not null);
+
+    private string? FindCalculationProblem()
+    {
+        var counted = Ingredients!.Where(ingredient => !ingredient.Optional).ToList();
+        return Macros is not null ? "Macros are either typed in or calculated, not both."
+            : counted.Count == 0 || counted.Any(ingredient => ingredient.Food is null)
+                ? "To calculate macros, every ingredient that isn't optional needs a food."
+            : Servings is { } servings && CalculateMacros(servings) is null ? "The calculated macros are too high. Check the weights and the number of servings."
+            : null;
+    }
+
+    private Macros? CalculateMacros(int servings) =>
+        MacroCalculator.Calculate(Ingredients!.Select(ingredient => ingredient.ToIngredient()), servings);
 
     public Recipe ToRecipe(Guid ownerId)
     {
@@ -61,7 +83,7 @@ public sealed record RecipeInput(
         recipe.Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim();
         recipe.Tags = [.. Tags!.Select(tag => tag.Trim()).Distinct(StringComparer.OrdinalIgnoreCase)];
         recipe.Servings = Servings;
-        recipe.Macros = Macros?.ToMacros();
+        recipe.Macros = IsCalculated ? CalculateMacros(Servings!.Value) : Macros?.ToMacros();
         recipe.Ingredients = [.. Ingredients!.Select(ingredient => ingredient.ToIngredient())];
         recipe.Steps = [.. Steps!.Select(step => step.Trim())];
     }
@@ -70,13 +92,15 @@ public sealed record RecipeInput(
 /// <summary>An edited recipe, and when the version that was edited had been saved.</summary>
 public sealed record RecipeEdit([Required] DateTimeOffset? UpdatedAtUtc, [Required] RecipeInput? Recipe);
 
-public sealed record MacrosInput(
-    [Required, Range(0, 10_000)] int? Calories,
-    [Required, Range(typeof(decimal), "0", MacrosInput.MostGrams)] decimal? Protein,
-    [Required, Range(typeof(decimal), "0", MacrosInput.MostGrams)] decimal? Carbs,
-    [Required, Range(typeof(decimal), "0", MacrosInput.MostGrams)] decimal? Fat)
+public record MacrosInput(
+    [Required, Range(0, MacrosInput.MostCalories)] int? Calories,
+    [Required, Range(typeof(decimal), "0", MacrosInput.MostGramsText)] decimal? Protein,
+    [Required, Range(typeof(decimal), "0", MacrosInput.MostGramsText)] decimal? Carbs,
+    [Required, Range(typeof(decimal), "0", MacrosInput.MostGramsText)] decimal? Fat)
 {
-    public const string MostGrams = "1000"; // Text, because a range of numbers rounds before it checks.
+    public const int MostCalories = 10_000;
+    public const int MostGrams = 1000;
+    private const string MostGramsText = "1000"; // Text, because a range of numbers rounds before it checks.
 
     public Macros ToMacros() => new()
     {
@@ -93,7 +117,8 @@ public sealed record IngredientInput(
     [StringLength(100)] string? AmountText,
     bool ToTaste,
     bool Optional,
-    [Required, StringLength(200)] string? Name) : IValidatableObject
+    [Required, StringLength(200)] string? Name,
+    IngredientFoodInput? Food) : IValidatableObject
 {
     private bool HasAmountText => !string.IsNullOrWhiteSpace(AmountText);
 
@@ -114,5 +139,46 @@ public sealed record IngredientInput(
         ToTaste = ToTaste,
         Optional = Optional,
         Name = Name!.Trim(),
+        Food = Food?.ToFood(),
     };
+}
+
+/// <summary>What the label of a food says about one serving of that food, and what that serving weighs.</summary>
+public sealed record FoodLabelInput(
+    [Required, Range(typeof(decimal), "0.1", "10000", ParseLimitsInInvariantCulture = true)] decimal? Grams,
+    int? Calories,
+    decimal? Protein,
+    decimal? Carbs,
+    decimal? Fat) : MacrosInput(Calories, Protein, Carbs, Fat)
+{
+    public FoodLabel ToLabel() => new()
+    {
+        Grams = Grams!.Value,
+        Calories = Calories!.Value,
+        Protein = Protein!.Value,
+        Carbs = Carbs!.Value,
+        Fat = Fat!.Value,
+    };
+}
+
+/// <summary>A food from the USDA's data by its ID, or else what its label says.</summary>
+public sealed record IngredientFoodInput(
+    int? Id,
+    FoodLabelInput? Label,
+    [Range(typeof(decimal), "0.01", "100000", ParseLimitsInInvariantCulture = true)] decimal? Grams) : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        var food = Id is { } id ? FoodSearch.Get(id) : null;
+        if (Label is null ? food is null : Id is not null)
+        {
+            yield return new("An ingredient needs either a food that exists or a label.", [nameof(Id)]);
+        }
+        else if (Grams is null && food?.HasMacros() != false)
+        {
+            yield return new("A food with macros needs a weight.", [nameof(Grams)]);
+        }
+    }
+
+    public IngredientFood ToFood() => new() { Id = Id, Label = Label?.ToLabel(), Grams = Grams };
 }

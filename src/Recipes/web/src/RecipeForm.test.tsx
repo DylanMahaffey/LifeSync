@@ -5,11 +5,32 @@ import { RecipeForm } from "./RecipeForm";
 
 const server = vi.fn<(address: string, request: RequestInit) => Promise<Response>>();
 
+const macros = { calories: 100, protein: 1, carbs: 2, fat: 3 };
+const foods = [
+  { id: 1, name: "Wheat flour", ...macros, weights: { cup: 125 } },
+  { id: 2, name: "Garlic, raw", ...macros, weights: { clove: 3, cup: 136 } },
+  { id: 3, name: "Onions, raw", ...macros, weights: { small: 70, large: 150 } },
+  { id: 4, name: "Salt, table", calories: 0, protein: 0, carbs: 0, fat: 0, weights: { tsp: 6 } },
+];
+/** What was calculated with before: 2 eggs weighed 100 g. */
+const plain = { amountText: null, toTaste: false, optional: false };
+const label = { grams: 30, calories: 120, protein: 1.5, carbs: 1, fat: 12 };
+const used = {
+  ingredients: [
+    { ...plain, name: "Eggs", amount: 2, unit: null, food: { id: 5, label: null, grams: 100 } },
+    { ...plain, name: "Cream cheese", amount: 1, unit: "cup", food: { id: null, label, grams: 225 } },
+  ],
+  foods: [{ id: 5, name: "Egg, whole, raw", ...macros, weights: { large: 50, small: 38 } }],
+};
+const findFood = (search: string) => foods.filter(({ name }) => name.toLowerCase().includes(search.toLowerCase()));
+
 beforeEach(async () => {
-  server.mockResolvedValue(Response.json({ username: "ada", slug: "soup" }, { status: 201 }));
+  server.mockImplementation((address) => Promise.resolve(address.startsWith("/api/foods?search=")
+    ? Response.json(findFood(decodeURIComponent(address.split("=")[1] ?? "")))
+    : Response.json({ username: "ada", slug: "soup" }, { status: 201 })));
   vi.stubGlobal("fetch", server);
   const routes = [
-    { id: "suggestions", loader: () => ({ tags: ["Baking", "French", "Savory"], ingredients: ["Chicken stock", "Eggs", "Stock"] }), children: [{ path: "/recipes/new", element: <RecipeForm heading="Add a recipe" /> }] },
+    { id: "suggestions", loader: () => ({ tags: ["Baking", "French", "Savory"], ingredients: ["Chicken stock", "Eggs", "Stock"], used }), children: [{ path: "/recipes/new", element: <RecipeForm heading="Add a recipe" /> }] },
     { path: "/recipes/ada/soup", element: <p>Saved</p> },
   ];
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/recipes/new"] })} />);
@@ -24,7 +45,8 @@ afterEach(() => {
 const type = (label: string, value: string) => { fireEvent.change(screen.getByLabelText(label), { target: { value } }); };
 const press = (name: string) => { fireEvent.click(screen.getByRole("button", { name })); };
 const ingredient = (number: number) => within(screen.getByRole("group", { name: `Ingredient ${String(number)}` }));
-const sent = () => JSON.parse(server.mock.calls[0]?.[1].body as string) as unknown;
+const saves = () => server.mock.calls.filter(([address]) => address === "/api/recipes");
+const sent = () => JSON.parse(saves()[0]?.[1].body as string) as unknown;
 
 const fillInWhatIsNeeded = () => { type("Title", "Soup"); };
 
@@ -69,15 +91,12 @@ test("sends everything that is filled in, and leaves out empty rows", async () =
   await screen.findByText("Saved");
   expect(sent()).toEqual({
     title: "Soup", description: "Warm", tags: ["Weeknight", "French"], servings: 4, macros: null,
-    ingredients: [{ amount: 1.5, unit: "liter", amountText: null, toTaste: false, optional: false, name: "stock" }], steps: ["Heat."],
+    ingredients: [{ amount: 1.5, unit: "liter", amountText: null, toTaste: false, optional: false, name: "stock", food: null }], steps: ["Heat."],
   });
 });
 
 test("sends amounts in words, to taste, and optional ingredients", async () => {
   fillInWhatIsNeeded();
-  const fill = (number: number, label: string, value: string) => {
-    fireEvent.change(ingredient(number).getByLabelText(label), { target: { value } });
-  };
   fill(1, "Amount", "2"); // Typed before choosing "to taste", so it isn't sent.
   press("More options for ingredient 1");
   expect(document.activeElement).toBe(ingredient(1).getByLabelText("Amount type"));
@@ -106,7 +125,9 @@ test("asks for macros only when they are wanted, and then for all of them", asyn
   fillInWhatIsNeeded();
   expect(screen.queryByLabelText("Calories")).toBeNull();
   press("Add macros");
-  expect(document.activeElement).toBe(screen.getByLabelText("Calories"));
+  expect(document.activeElement).toBe(screen.getByLabelText("Where they come from"));
+  type("Where they come from", "typed");
+  expect(screen.queryByLabelText("Food")).toBeNull();
   type("Calories", "320");
   type("Protein (g)", "12.5");
   type("Carbs (g)", "a lot");
@@ -128,6 +149,7 @@ test("asks for macros only when they are wanted, and then for all of them", asyn
 test("can remove macros again", async () => {
   fillInWhatIsNeeded();
   press("Add macros");
+  type("Where they come from", "typed");
   type("Calories", "320");
   press("Remove macros");
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add macros" }));
@@ -135,6 +157,203 @@ test("can remove macros again", async () => {
 
   await screen.findByText("Saved");
   expect(sent()).toMatchObject({ servings: null, macros: null });
+});
+
+/** Fills in a field of an ingredient. */
+const fill = (number: number, label: string, value: string) => {
+  fireEvent.change(ingredient(number).getByLabelText(label), { target: { value } });
+};
+const weight = (number: number) => ingredient(number).queryByLabelText<HTMLInputElement>("Total weight (g)")?.value;
+
+/** Searches for a food from its field, and picks the only match. */
+async function pickFood(number: number, label = "Food") {
+  Element.prototype.scrollIntoView = vi.fn(); // The simulated browser doesn't have it.
+  const field = ingredient(number).getByLabelText(label);
+  fireEvent.focus(field);
+  fireEvent.keyDown(field, { key: "ArrowDown" });
+  await screen.findByRole("listbox", { name: "Suggestions" });
+  fireEvent.keyDown(field, { key: "ArrowDown" });
+  fireEvent.keyDown(field, { key: "Enter" });
+  fireEvent.blur(field);
+}
+
+/** A recipe for 2 with one ingredient, whose macros will be calculated. */
+function startCalculating(amount: string, unit: string, name: string) {
+  fillInWhatIsNeeded();
+  type("Servings (optional)", "2");
+  fill(1, "Amount", amount);
+  fill(1, "Unit", unit);
+  fill(1, "Name", name);
+  press("Add macros");
+}
+
+test("finds foods by the ingredient's name, and works out their weight", async () => {
+  startCalculating("2", "cup", "flour");
+  expect(weight(1)).toBeUndefined(); // It needs a food first.
+  await pickFood(1);
+  expect(ingredient(1).getByLabelText<HTMLInputElement>("Food").value).toBe("Wheat flour");
+  expect(weight(1)).toBe("250");
+
+  fill(1, "Amount", "1");
+  expect(weight(1)).toBe("125");
+  fill(1, "Total weight (g)", "130");
+  fill(1, "Name", "white flour");
+  expect(weight(1)).toBe("130"); // Only a new amount or food changes it.
+  press("Save recipe");
+
+  await screen.findByText("Saved");
+  expect(sent()).toMatchObject({ servings: 2, macros: null, ingredients: [{ name: "white flour", food: { id: 1, grams: 130 } }] });
+});
+
+test("asks for a weight that isn't clear, and never keeps an old one", async () => {
+  startCalculating("1", "", "onions");
+  await pickFood(1);
+  expect(weight(1)).toBe("");
+  expect(screen.getByText("One weighs, for example: small: 70 g; large: 150 g")).toBeTruthy();
+  press("Save recipe");
+  expect(screen.getByText("Enter the weight in grams, like 150 or 12.5.")).toBeTruthy();
+  expect(document.activeElement).toBe(ingredient(1).getByLabelText("Total weight (g)"));
+
+  fill(1, "Total weight (g)", "150");
+  fill(1, "Amount", "2");
+  expect(weight(1)).toBe("");
+  expect(saves()).toHaveLength(0);
+});
+
+test("needs no weight for salt, and nothing for an optional ingredient", async () => {
+  startCalculating("", "", "salt");
+  press("More options for ingredient 1");
+  fill(1, "Amount type", "toTaste");
+  await pickFood(1);
+  expect(weight(1)).toBeUndefined();
+  press("Add an ingredient");
+  press("More options for ingredient 2");
+  fireEvent.click(ingredient(2).getByLabelText("Optional"));
+  fill(2, "Name", "basil");
+  expect(ingredient(2).getByLabelText("Food (optional)")).toBeTruthy();
+  press("Save recipe");
+
+  await screen.findByText("Saved");
+  expect(sent()).toMatchObject({ ingredients: [{ name: "salt", food: { id: 4, grams: null } }, { name: "basil", food: null }] });
+});
+
+test("takes the macros of a food that isn't in the data from its label", async () => {
+  startCalculating("8", "ounce", "mascarpone");
+  press("Copy from its label for ingredient 1");
+  expect(document.activeElement).toBe(ingredient(1).getByLabelText("Serving size (g)"));
+  expect(ingredient(1).queryByLabelText("Food")).toBeNull();
+  expect(weight(1)).toBe("226.8");
+  press("Save recipe");
+  expect(screen.getByText("Enter what a serving weighs in grams, like 30.")).toBeTruthy();
+  expect(screen.getAllByText("Enter a number from 0 to 1000, like 12 or 12.5.")).toHaveLength(3);
+  expect(saves()).toHaveLength(0);
+
+  for (const [label, value] of [["Serving size (g)", "30"], ["Calories", "120"], ["Protein (g)", "1.5"], ["Carbs (g)", "1"], ["Fat (g)", "12"]] as const) {
+    fill(1, label, value);
+  }
+
+  press("Save recipe");
+  await screen.findByText("Saved");
+  expect(sent()).toMatchObject({
+    macros: null,
+    ingredients: [{ food: { id: null, label: { grams: 30, calories: 120, protein: 1.5, carbs: 1, fat: 12 }, grams: 226.8 } }],
+  });
+});
+
+test("can search for a food again instead of using a label", async () => {
+  startCalculating("1", "cup", "flour");
+  press("Copy from its label for ingredient 1");
+  expect(weight(1)).toBe(""); // A label doesn't say what a cup weighs.
+  press("Search for a food for ingredient 1");
+  expect(document.activeElement).toBe(ingredient(1).getByLabelText("Food"));
+  await pickFood(1);
+  expect(weight(1)).toBe("125");
+  expect(screen.queryByRole("button", { name: /^Copy from its label/ })).toBeNull();
+});
+
+test("remembers the food and the weight of an ingredient", async () => {
+  startCalculating("3", "", "eggs"); // Named before the macros were added.
+  const food = () => ingredient(1).getByLabelText<HTMLInputElement>("Food");
+  expect([food().value, weight(1)]).toEqual(["Egg, whole, raw", "150"]);
+  expect(screen.getByText("Filled in from your other recipes.")).toBeTruthy();
+  fill(1, "Unit", "pound");
+  expect(weight(1)).toBe("1360.8"); // A pound is a pound.
+  fill(1, "Unit", "cup");
+  expect(weight(1)).toBe("");
+
+  fill(1, "Name", "eggplant");
+  expect(food().value).toBe(""); // It isn't an egg after all.
+  fill(1, "Name", "cream cheese");
+  fill(1, "Amount", "2");
+  expect(screen.getByRole("group", { name: "One serving, from the label in your other recipes" })).toBeTruthy();
+  expect(ingredient(1).getByLabelText<HTMLInputElement>("Serving size (g)").value).toBe("30");
+  expect(weight(1)).toBe("450");
+  press("Save recipe");
+  await screen.findByText("Saved");
+  expect(sent()).toMatchObject({ ingredients: [{ name: "cream cheese", food: { id: null, label, grams: 450 } }] });
+});
+
+test("never replaces a food that someone picked", async () => {
+  startCalculating("1", "cup", "flour");
+  await pickFood(1);
+  fill(1, "Name", "eggs");
+  expect(ingredient(1).getByLabelText<HTMLInputElement>("Food").value).toBe("Wheat flour");
+});
+
+test("only accepts a food that was picked", async () => {
+  startCalculating("1", "cup", "flour");
+  const field = ingredient(1).getByLabelText("Food");
+  fireEvent.focus(field);
+  fill(1, "Food", "unicorn");
+  await screen.findByText("No foods found. Try other words, or copy from its label.");
+  press("Save recipe");
+  expect(screen.getByText("Pick a food from the suggestions, or copy from its label.")).toBeTruthy();
+  expect(document.activeElement).toBe(field);
+
+  fill(1, "Food", ""); // Shows the foods for the name again.
+  await pickFood(1);
+  expect(weight(1)).toBe("125");
+  fill(1, "Food", "Wheat flou");
+  expect(weight(1)).toBeUndefined();
+});
+
+test("says so when the foods can't be loaded", async () => {
+  startCalculating("1", "cup", "flour");
+  server.mockRejectedValue(new TypeError("Failed to fetch"));
+  fireEvent.focus(ingredient(1).getByLabelText("Food"));
+  expect(await screen.findByText("The foods can't be loaded. Try again in a moment.")).toBeTruthy();
+});
+
+test("can't calculate without an ingredient that counts", () => {
+  startCalculating("", "", "");
+  press("Save recipe");
+  expect(document.activeElement).toBe(screen.getByLabelText("Where they come from"));
+  expect(screen.getByText(/Add an ingredient that isn't optional/)).toBeTruthy();
+  expect(saves()).toHaveLength(0);
+});
+
+test.each([
+  ["the reasons", JSON.stringify({ errors: { "Recipe.Ingredients": ["This is too high."], Tags: ["This is too long."] } }), "The recipe wasn't saved. This is too high. This is too long."],
+  ["no reasons", "{}", "The recipe wasn't saved. Try again in a moment."],
+  ["something else", "<p>Bad request</p>", "The recipe wasn't saved. Try again in a moment."],
+])("shows why the server refuses a recipe when it answers with %s", async (_, answer, message) => {
+  server.mockResolvedValue(new Response(answer, { status: 400 }));
+  fillInWhatIsNeeded();
+  press("Save recipe");
+  expect((await screen.findByRole("alert")).textContent).toBe(message);
+});
+
+test("sends no foods when the macros are typed in after all", async () => {
+  startCalculating("1", "cup", "flour");
+  await pickFood(1);
+  type("Where they come from", "typed");
+  for (const label of ["Calories", "Protein (g)", "Carbs (g)", "Fat (g)"]) {
+    type(label, "10");
+  }
+
+  press("Save recipe");
+  await screen.findByText("Saved");
+  expect(sent()).toMatchObject({ macros: { calories: 10 }, ingredients: [{ food: null }] });
 });
 
 test("asks for the amount when it should be described", () => {
