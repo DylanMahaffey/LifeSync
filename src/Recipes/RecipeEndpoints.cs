@@ -37,12 +37,13 @@ public static class RecipeEndpoints
             return TypedResults.NotFound();
         }
 
+        var withMacros = db.Recipes.WithMacros();
         return TypedResults.Ok(await Own(db.Recipes, user)
             .OrderByDescending(recipe => recipe.CreatedAtUtc)
             .Select(recipe => new RecipeSummary(
                 recipe.Id, person.Username, recipe.Slug, recipe.Title, recipe.Tags,
                 recipe.Ingredients.Select(ingredient => ingredient.Name).ToList(), recipe.Servings,
-                recipe.Macros != null || recipe.Ingredients.Any(ingredient => ingredient.Food != null)))
+                withMacros.Any(other => other.Id == recipe.Id)))
             .ToListAsync(cancellationToken));
     }
 

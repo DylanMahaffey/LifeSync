@@ -92,7 +92,7 @@ public static class RecipeLinks
             return [];
         }
 
-        var links = await ToLinks(db.Recipes.Where(other => other.OwnerId == recipe.OwnerId && ids.Contains(other.Id)))
+        var links = await db.ToLinks(db.Recipes.Where(other => other.OwnerId == recipe.OwnerId && ids.Contains(other.Id)))
             .ToListAsync(cancellationToken);
         foreach (var ingredient in recipe.Ingredients.Where(ingredient => !links.Exists(link => link.Id == ingredient.LinkedRecipeId)))
         {
@@ -105,15 +105,22 @@ public static class RecipeLinks
     /// <summary>The person's recipes that have this one as an ingredient.</summary>
     public static Task<List<RecipeLink>> ListUsesAsync(
         this RecipesDbContext db, Recipe recipe, CancellationToken cancellationToken) =>
-        ToLinks(db.Recipes
+        db.ToLinks(db.Recipes
             .Where(other => other.OwnerId == recipe.OwnerId
                 && other.Ingredients.Any(ingredient => ingredient.LinkedRecipeId == recipe.Id))
             .OrderBy(other => other.Title))
             .ToListAsync(cancellationToken);
 
-    private static IQueryable<RecipeLink> ToLinks(IQueryable<Recipe> recipes) =>
-        recipes.Select(recipe => new RecipeLink(recipe.Id, recipe.Slug, recipe.Title, recipe.Servings,
-            recipe.Macros != null || recipe.Ingredients.Any(ingredient => ingredient.Food != null)));
+    /// <summary>The recipes with macros, typed in or calculated.</summary>
+    public static IQueryable<Recipe> WithMacros(this IQueryable<Recipe> recipes) =>
+        recipes.Where(recipe => recipe.Macros != null || recipe.Ingredients.Any(ingredient => ingredient.Food != null));
+
+    private static IQueryable<RecipeLink> ToLinks(this RecipesDbContext db, IQueryable<Recipe> recipes)
+    {
+        var withMacros = db.Recipes.WithMacros();
+        return recipes.Select(recipe => new RecipeLink(recipe.Id, recipe.Slug, recipe.Title, recipe.Servings,
+            withMacros.Any(other => other.Id == recipe.Id)));
+    }
 
     /// <summary>The macros of a recipe. Only reads the person's other recipes if it needs servings of one.</summary>
     public static async Task<CalculatedMacros> CalculateMacrosAsync(
