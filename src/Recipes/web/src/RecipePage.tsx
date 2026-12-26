@@ -1,19 +1,27 @@
-import { Link, useLoaderData } from "react-router";
+import { useState } from "react";
+import { Link, useLoaderData, useSearchParams } from "react-router";
 import { describeIngredient } from "./amounts";
 import { NotFoundPage } from "./NotFoundPage";
 import { Page } from "./Page";
 import { RecipeFacts } from "./RecipeFacts";
 import { recipeAddress, recipesAddress, type Recipe } from "./recipes";
+import { ScaleForm } from "./ScaleForm";
+import { canScale, readScale, scaleIngredients } from "./scaling";
 
+/** The key makes each recipe start fresh, without the answers or errors of the one before. */
 export function RecipePage() {
   const recipe = useLoaderData<Recipe | null>();
-  if (!recipe) {
-    return <NotFoundPage />;
-  }
+  return recipe ? <SavedRecipe key={recipe.id} recipe={recipe} /> : <NotFoundPage />;
+}
 
-  const { title, description, servings, ingredients, steps } = recipe;
+function SavedRecipe({ recipe }: { recipe: Recipe }) {
+  const [address] = useSearchParams();
+  const [hasErrors, setHasErrors] = useState(false);
+  const { title, description, servings, steps } = recipe;
+  const scale = canScale(recipe) ? readScale(recipe, address) : null;
+  const ingredients = scale ? scaleIngredients(recipe, scale) : recipe.ingredients;
   return (
-    <Page heading={title}>
+    <Page heading={title} hasErrors={hasErrors}>
       <RecipeFacts recipe={recipe} />
       <div className="actions">
         <Link className="button" to={`${recipeAddress(recipe)}/edit`}>Edit recipe</Link>
@@ -21,6 +29,7 @@ export function RecipePage() {
       </div>
       {servings !== null && <p>Serves {servings}</p>}
       {description !== null && <p className="written">{description}</p>}
+      {canScale(recipe) && <ScaleForm recipe={recipe} scale={scale} onErrorChange={setHasErrors} />}
       {ingredients.length > 0 && (
         <>
           <h2>Ingredients</h2>

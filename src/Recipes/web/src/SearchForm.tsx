@@ -1,28 +1,17 @@
-import { useState } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useAddressForm } from "./addressForm";
 import { Choice, Field } from "./Field";
 import { cuisines } from "./recipes";
 import { emptySearch, readSearch, searchMethods, searchTastes, writeSearch, type RecipeSearch } from "./recipeSearch";
 
-/** Puts a search in the page's address, so that it is still there after a reload or going back. */
+/** Asks what to look for in the list. */
 export function SearchForm() {
-  const { search: address } = useLocation();
-  const [shownAddress, setShownAddress] = useState(address);
-  const [draft, setDraft] = useState(() => readSearch(new URLSearchParams(address)));
-  const navigate = useNavigate();
-
-  // Going back changes the address, so the form has to follow it.
-  if (shownAddress !== address) {
-    setShownAddress(address);
-    setDraft(readSearch(new URLSearchParams(address)));
-  }
+  const { draft, setDraft, show: showAddress } = useAddressForm(readSearch);
 
   const change = (changes: Partial<RecipeSearch>) => { setDraft({ ...draft, ...changes }); };
 
   const show = (search: RecipeSearch) => {
     setDraft(search);
-    const next = writeSearch(search);
-    void navigate({ search: next }, { replace: next === address }); // Searching twice doesn't need two steps back.
+    showAddress(writeSearch(search));
   };
 
   const textField = (name: "title" | "ingredient", label: string) => (

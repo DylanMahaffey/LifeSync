@@ -30,7 +30,7 @@ main li { margin-bottom: .5rem; }
 .recipes h2 { margin: 0; }
 .facts { font-size: 1rem; }
 .search { margin-top: 2rem; }
-.search .actions { margin: 0 0 1.5rem; }
+.search .actions, .scale .actions { margin: 0 0 1.5rem; }
 .recipe { max-width: 44rem; }
 header + main .actions { justify-content: flex-start; }
 .field { flex: 1 1 11rem; min-width: 0; margin-bottom: 1rem; }

@@ -1,4 +1,4 @@
-import { formatAmount, parseAmount } from "./amounts";
+import { formatAmount, parseAmount, parseServings } from "./amounts";
 import type { Ingredient, Recipe, RecipeContent } from "./recipes";
 
 /** One row of a list. The key stays the same when other rows are removed. */
@@ -100,8 +100,8 @@ export function checkDraft(draft: Draft): { recipe: RecipeContent } | { errors: 
     errors["title"] = "Enter a title.";
   }
 
-  const servings = draft.servings.trim() === "" ? null : Number(draft.servings);
-  if (servings !== null && !(Number.isInteger(servings) && servings >= 1 && servings <= 1000)) {
+  const servings = parseServings(draft.servings);
+  if (servings === null && draft.servings.trim() !== "") {
     errors["servings"] = "Enter a whole number from 1 to 1000, or leave this empty.";
   }
 
