@@ -82,7 +82,9 @@ const soup = {
   macros: null,
   macrosWithOptional: [],
   foods: [],
-  ingredients: [{ amount: 0.5, unit: "liter", amountText: null, toTaste: false, optional: false, name: "stock", food: null }],
+  linkedRecipes: [],
+  usedIn: [],
+  ingredients: [{ amount: 0.5, unit: "liter", amountText: null, toTaste: false, optional: false, name: "stock", food: null, linkedRecipeId: null }],
   steps: ["Heat."],
   updatedAtUtc: "2026-12-24T12:00:00.123456Z",
 };
@@ -217,10 +219,47 @@ const stew = {
   macros: { calories: 320, protein: 12.5, carbs: 40, fat: 0 },
   ingredients: [
     ...soup.ingredients,
-    { amount: null, unit: null, amountText: null, toTaste: true, optional: false, name: "salt", food: null },
-    { amount: null, unit: null, amountText: "a handful", toTaste: false, optional: true, name: "parsley", food: null },
+    { amount: null, unit: null, amountText: null, toTaste: true, optional: false, name: "salt", food: null, linkedRecipeId: null },
+    { amount: null, unit: null, amountText: "a handful", toTaste: false, optional: true, name: "parsley", food: null, linkedRecipeId: null },
   ],
 };
+
+/** Uses two recipes, of which one was renamed since. */
+const pizza = {
+  ...soup,
+  title: "Pizza",
+  servings: 2,
+  linkedRecipes: [{ id: "7", slug: "sourdough", title: "Sourdough" }, { id: "8", slug: "麻婆豆腐", title: "麻婆豆腐" }],
+  ingredients: [
+    { ...soup.ingredients[0], name: "pizza dough", linkedRecipeId: "7" },
+    { amount: null, unit: null, amountText: "a little", toTaste: false, optional: true, name: "tofu", food: null, linkedRecipeId: "8" },
+    { ...soup.ingredients[0], name: "cheese" },
+  ],
+};
+
+test("leads from an ingredient to the recipe that it links to, also when scaled", async () => {
+  const router = open("/recipes/ada/soup?by=people&amount=6", signedIn, {
+    "/api/recipes/ada/soup": () => Response.json(pizza),
+    "/api/recipes/ada/sourdough": () => Response.json({ ...soup, id: "7", slug: "sourdough", title: "Sourdough" }),
+  });
+  await heading("Pizza");
+  expect(screen.getAllByRole("listitem").slice(0, 3).map(({ textContent }) => textContent)).toEqual(["1 1/2 liters pizza dough", "tofu, a little (optional)", "1 1/2 liters cheese"]);
+  expect(screen.queryByRole("link", { name: "cheese" })).toBeNull();
+  expect(screen.getByRole("link", { name: "tofu" }).getAttribute("href")).toBe(`/recipes/ada/${encodeURIComponent("麻婆豆腐")}`);
+
+  fireEvent.click(screen.getByRole("link", { name: "pizza dough" }));
+  await heading("Sourdough");
+  expect(router.state.location).toMatchObject({ pathname: "/recipes/ada/sourdough", search: "" });
+});
+
+test("shows a link when editing, and doesn't suggest the recipe itself", async () => {
+  const other = { ...listed, id: "9", slug: "soup-stock", title: "Soup stock" };
+  open("/recipes/ada/soup/edit", signedIn, { "/api/recipes/ada/soup": () => Response.json({ ...soup, usedIn: [other] }), "/api/recipes/ada": () => Response.json([listed, other]) });
+  await heading("Edit Soup");
+  expect(screen.queryByText(/^Links to/)).toBeNull();
+  type("Name", "soup");
+  expect(screen.getAllByRole("option", { name: /recipe/ }).map(({ textContent }) => textContent)).toEqual(["Soup stock (your recipe)"]);
+});
 
 /** Opens the stew, which serves 4. */
 const openStew = (search = "") => open(`/recipes/ada/soup${search}`, signedIn, { "/api/recipes/ada/soup": () => Response.json(stew) });
@@ -384,7 +423,7 @@ test("starts again when going straight from one recipe to another", async () => 
   expect(document.title).toBe("Tea - LifeSync Recipes");
 });
 
-test.each([soup, stew])("opens $title for editing with everything filled in", async (recipe) => {
+test.each([soup, stew, pizza])("opens $title for editing with everything filled in", async (recipe) => {
   let sent: { updatedAtUtc: string; recipe: object } | undefined;
   open("/recipes/ada/soup", signedIn, {
     "/api/recipes/ada/soup": () => Response.json(recipe),
@@ -403,8 +442,8 @@ test.each([soup, stew])("opens $title for editing with everything filled in", as
   fireEvent.click(screen.getByRole("button", { name: "Save recipe" }));
 
   await heading("Broth"); // At its new address.
-  const { id, username, slug, macrosWithOptional, foods } = recipe; // The server works these out.
-  expect({ id, username, slug, macrosWithOptional, foods, updatedAtUtc: sent?.updatedAtUtc, ...sent?.recipe }).toEqual({ ...recipe, title: "Broth" });
+  const { id, username, slug, macrosWithOptional, foods, linkedRecipes, usedIn } = recipe; // The server works these out.
+  expect({ id, username, slug, macrosWithOptional, foods, linkedRecipes, usedIn, updatedAtUtc: sent?.updatedAtUtc, ...sent?.recipe }).toEqual({ ...recipe, title: "Broth" });
 });
 
 test.each([
@@ -457,6 +496,24 @@ async function deleteSoup(answer: () => Response) {
   expect(vi.mocked(fetch).mock.calls.some(([, request]) => request?.method === "DELETE")).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "Delete recipe" }));
 }
+
+test.each([
+  [["Stew"], "1 of your recipes uses it as an ingredient. Its name will stay there, but without a link:"],
+  [["Pie", "Stew"], "2 of your recipes use it as an ingredient. Its name will stay there, but without a link:"],
+])("says before deleting that %s use the recipe", async (titles, message) => {
+  const usedIn = titles.map((title) => ({ id: title, slug: title.toLowerCase(), title }));
+  open("/recipes/ada/soup/delete", signedIn, { "/api/recipes/ada/soup": () => Response.json({ ...soup, usedIn }) });
+  await heading("Delete Soup?");
+  expect(screen.getByText(message)).toBeTruthy();
+  expect(screen.getAllByRole("listitem").map(({ textContent }) => textContent)).toEqual(titles);
+  expect(screen.getByRole("link", { name: "Stew" }).getAttribute("href")).toBe("/recipes/ada/stew");
+});
+
+test("says nothing about other recipes when none use the one to delete", async () => {
+  open("/recipes/ada/soup/delete", signedIn, { "/api/recipes/ada/soup": () => Response.json(soup) });
+  await heading("Delete Soup?");
+  expect(screen.queryByText(/as an ingredient/)).toBeNull();
+});
 
 test.each([204, 404])("asks before deleting, then shows the dashboard when the server answers %i", async (status) => {
   await deleteSoup(() => new Response(null, { status }));

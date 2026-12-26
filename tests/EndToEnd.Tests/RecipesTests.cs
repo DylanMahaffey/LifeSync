@@ -392,6 +392,73 @@ public class RecipesTests(Apps apps)
     }
 
     [Fact]
+    public async Task Someone_can_use_a_recipe_as_an_ingredient_with_the_keyboard()
+    {
+        var page = await SignedInAsync(phone: true);
+        await Apps.AddRecipeAsync(page, "Pizza dough", ingredient: "flour");
+        await Link(page, "Back to your recipes").ClickAsync();
+        await Apps.AddRecipeAsync(page, "Pizza", ingredient: "Pizza dough", amount: "1/2", servings: "2");
+        await Expect(Link(page, "Pizza dough")).ToHaveCountAsync(0); // Typing the name doesn't link.
+
+        await Link(page, "Edit recipe").PressAsync("Enter");
+        var name = page.GetByLabel("Name");
+        await name.FillAsync("dough");
+        await page.Keyboard.PressAsync("ArrowDown");
+        await page.Keyboard.PressAsync("ArrowDown");
+        await Expect(page.GetByRole(AriaRole.Option, new() { Name = "Pizza dough (your recipe)", Selected = true })).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(page.GetByText("Links to your recipe Pizza dough")).ToBeVisibleAsync();
+        await Apps.FitsPhoneAsync(page);
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.PressAsync("Enter"); // Remove link, which moves to the name.
+        await Expect(name).ToBeFocusedAsync();
+        await Expect(page.GetByText("Links to")).ToHaveCountAsync(0);
+
+        await page.Keyboard.TypeAsync(" "); // Suggests again.
+        await page.Keyboard.PressAsync("ArrowUp");
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.PressAsync("Enter"); // Saves.
+        await Expect(page.GetByRole(AriaRole.Listitem).First).ToHaveTextAsync("1/2 Pizza dough");
+        await Apps.FitsPhoneAsync(page);
+        var pizzaUrl = page.Url;
+        await Link(page, "Pizza dough").PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Pizza dough" })).ToBeFocusedAsync();
+
+        // The dough can't use the pizza that it is in.
+        await Link(page, "Edit recipe").PressAsync("Enter");
+        await page.GetByLabel("Title").FillAsync("Sourdough");
+        await name.FillAsync("pizza");
+        await page.Keyboard.PressAsync("ArrowUp");
+        await Expect(page.GetByRole(AriaRole.Option, new() { Name = "Pizza dough (your recipe)" })).ToHaveCountAsync(0); // Not itself.
+        await page.GetByRole(AriaRole.Option, new() { Name = "Pizza (your recipe)" }).ClickAsync();
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Alert)).ToHaveTextAsync(
+            "The recipe wasn't saved. \"Pizza\" can't be an ingredient, because it already uses this recipe.");
+        await Expect(page.GetByRole(AriaRole.Alert)).ToBeFocusedAsync();
+        await name.FillAsync("flour");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Remove link from ingredient 1" }).PressAsync("Enter");
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Sourdough" })).ToBeFocusedAsync();
+
+        // The pizza keeps the words, also when the dough is gone.
+        await page.GotoAsync(pizzaUrl);
+        await Link(page, "Pizza dough").PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Sourdough" })).ToBeFocusedAsync();
+        await Link(page, "Delete recipe").PressAsync("Enter");
+        await Expect(page.GetByText("1 of your recipes uses it as an ingredient.")).ToBeVisibleAsync();
+        await Expect(Link(page, "Pizza")).ToBeVisibleAsync();
+        await Apps.FitsPhoneAsync(page);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Delete recipe" }).PressAsync("Enter");
+        await Expect(Dashboard(page)).ToBeFocusedAsync();
+        await Link(page, "Pizza").PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Listitem).First).ToHaveTextAsync("1/2 Pizza dough");
+        await Expect(Link(page, "Pizza dough")).ToHaveCountAsync(0);
+        await Link(page, "Edit recipe").PressAsync("Enter");
+        await page.GetByLabel("Title").PressAsync("Enter"); // It can still be saved.
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Pizza", Exact = true })).ToBeFocusedAsync();
+    }
+
+    [Fact]
     public async Task A_shared_link_still_works_after_a_recipe_is_renamed()
     {
         var page = await SignedInAsync();

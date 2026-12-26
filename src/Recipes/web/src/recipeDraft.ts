@@ -1,9 +1,9 @@
 import { exactAmount, formatAmount, parseAmount, parseServings } from "./amounts";
 import { hasMacros, isWeight, noMeasures, parseGrams, roundGrams, weigh, type Food } from "./foods";
 import { isGrams, macroKeys, parseMacro, type Macros } from "./macros";
-import { isCalculated, type Ingredient, type Recipe, type RecipeContent, type UsedIngredients } from "./recipes";
+import { isCalculated, type Ingredient, type Recipe, type RecipeContent, type RecipeLink, type UsedIngredients } from "./recipes";
 import { addTag, mostTags } from "./tags";
-import { simplify } from "./text";
+import { hasWords, simplify } from "./text";
 
 /** One row of a list. The key stays the same when other rows are removed. */
 type Row<T> = T & { key: string };
@@ -34,6 +34,8 @@ interface IngredientDraft {
   amountText: string;
   optional: boolean;
   name: string;
+  /** The recipe that it links to. Only set by picking one, never by typing its name. */
+  linked: RecipeLink | null;
   food: FoodDraft;
 }
 
@@ -60,7 +62,7 @@ export type Errors = Partial<Record<string, string>>;
 const newFood = (): FoodDraft => ({ search: "", chosen: null, label: null, grams: "", isRemembered: false });
 
 export const newIngredient = (): Draft["ingredients"][number] =>
-  ({ key: crypto.randomUUID(), allOptions: false, amountType: "exact", amount: "", unit: "", amountText: "", optional: false, name: "", food: newFood() });
+  ({ key: crypto.randomUUID(), allOptions: false, amountType: "exact", amount: "", unit: "", amountText: "", optional: false, name: "", linked: null, food: newFood() });
 
 export const newStep = (): Draft["steps"][number] => ({ key: crypto.randomUUID(), text: "" });
 
@@ -157,6 +159,25 @@ export function changeIngredient(
     : { ...changed, food: { ...changed.food, grams: weighIngredient(changed, used) } };
 }
 
+/** Something to suggest for a name, and what picking it fills in. */
+interface NameSuggestion extends Pick<IngredientDraft, "name" | "linked"> {
+  text: string;
+}
+
+/**
+ * What to suggest for an ingredient's name: the names that the person used before, and their recipes to link to. Recipes
+ * with the same title also show the last part of their address, which is never the same.
+ */
+export function suggestNames({ name, linked }: IngredientDraft, names: string[], recipes: RecipeLink[]): NameSuggestion[] {
+  const typed = name.trim();
+  const isRepeated = ({ id, title }: RecipeLink) => recipes.some((other) => other.id !== id && other.title === title);
+  return [
+    ...names.filter((other) => other !== typed).map((other) => ({ text: other, name: other, linked: null })),
+    ...recipes.filter(({ id }) => id !== linked?.id).map((recipe) => (
+      { text: `${recipe.title} (your recipe${isRepeated(recipe) ? `, ${recipe.slug}` : ""})`, name: recipe.title, linked: recipe })),
+  ].filter((suggestion) => hasWords(suggestion.name, typed)).toSorted((a, b) => a.text.localeCompare(b.text));
+}
+
 /** A saved recipe, ready to be changed. Everything that is filled in is shown. */
 export const draftOf = (recipe: Recipe): Draft => ({
   title: recipe.title,
@@ -167,7 +188,7 @@ export const draftOf = (recipe: Recipe): Draft => ({
   servings: recipe.servings === null ? "" : String(recipe.servings),
   macroSource: recipe.macros && (isCalculated(recipe) ? "calculated" : "typed"),
   macros: recipe.macros && !isCalculated(recipe) ? eachMacro((macro) => String(recipe.macros?.[macro])) : newMacros(),
-  ingredients: recipe.ingredients.map(({ amount, unit, amountText, toTaste, optional, name, food }) => ({
+  ingredients: recipe.ingredients.map(({ amount, unit, amountText, toTaste, optional, name, food, linkedRecipeId }) => ({
     ...newIngredient(),
     allOptions: toTaste || amountText !== null || optional,
     amountType: toTaste ? "toTaste" : amountText === null ? "exact" : "described",
@@ -176,6 +197,7 @@ export const draftOf = (recipe: Recipe): Draft => ({
     amountText: amountText ?? "",
     optional,
     name,
+    linked: recipe.linkedRecipes.find(({ id }) => id === linkedRecipeId) ?? null,
     food: draftFood(food, recipe.foods),
   })),
   steps: recipe.steps.map((text) => ({ ...newStep(), text })),
@@ -226,7 +248,7 @@ function checkFood({ key, optional, food: { search, chosen, label, grams } }: Dr
 
 /** Returns the ingredient to save, or null for an empty row. Adds what is wrong with it to the errors. */
 function checkIngredient(row: Draft["ingredients"][number], needsFood: boolean, errors: Errors) {
-  const { key, amountType, optional, name, ...typed } = row;
+  const { key, amountType, optional, name, linked, ...typed } = row;
   const amount = amountType === "exact" ? typed.amount.trim() : "";
   const unit = amountType === "exact" ? typed.unit : "";
   const amountText = amountType === "described" ? typed.amountText.trim() : "";
@@ -247,7 +269,7 @@ function checkIngredient(row: Draft["ingredients"][number], needsFood: boolean, 
     errors[`name-${key}`] = "Enter what the ingredient is, or remove it.";
   }
 
-  return { amount: parsed, unit: unit || null, amountText: amountText || null, toTaste: amountType === "toTaste", optional, name, food: needsFood ? checkFood(row, errors) : null };
+  return { amount: parsed, unit: unit || null, amountText: amountText || null, toTaste: amountType === "toTaste", optional, name, food: needsFood ? checkFood(row, errors) : null, linkedRecipeId: linked?.id ?? null };
 }
 
 /** Returns the recipe to save, or what is wrong with it. Empty rows are left out. A tag is spelled like the known ones. */

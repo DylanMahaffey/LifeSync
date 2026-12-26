@@ -204,6 +204,34 @@ public class AccessibilityTests(Apps apps)
     }
 
     [Fact]
+    public async Task Links_between_recipes_are_accessible()
+    {
+        var page = await apps.NewPageAsync();
+        var email = await apps.RegisterAsync(page);
+        await page.GotoAsync($"{apps.RecipesUrl}/sign-in");
+        await Apps.SignInAsync(page, email);
+        await Apps.AddRecipeAsync(page, "Pizza dough");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Back to your recipes" }).ClickAsync();
+        await Apps.AddRecipeAsync(page, "Pizza");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Edit recipe" }).ClickAsync();
+        await HasHeadingAsync(page, "Edit Pizza");
+        await page.GetByLabel("Name").FillAsync("dough");
+        await page.GetByRole(AriaRole.Option, new() { Name = "Pizza dough (your recipe)" }).ClickAsync();
+        await Expect(page.GetByText("Links to your recipe Pizza dough")).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
+        await PressAsync(page, "Save recipe");
+        await HasHeadingAsync(page, "Pizza");
+        await page.IsAccessibleAsync();
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Pizza dough" }).ClickAsync();
+        await HasHeadingAsync(page, "Pizza dough");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Delete recipe" }).ClickAsync();
+        await HasHeadingAsync(page, "Delete Pizza dough?");
+        await Expect(page.GetByText("1 of your recipes uses it as an ingredient.")).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
+    }
+
+    [Fact]
     public async Task The_recipe_form_and_its_errors_are_accessible()
     {
         var page = await apps.NewPageAsync();

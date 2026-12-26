@@ -54,6 +54,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
   const form = useRef<HTMLFormElement>(null);
   const navigate = useNavigate();
   const known = useSuggestions();
+  const linkable = known.recipes.filter(({ id }) => id !== opened?.id);
   const { macroSource, macros } = draft;
 
   const change = (changes: Partial<Draft>) => { setDraft({ ...draft, ...changes }); };
@@ -147,6 +148,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
               number={index + 1}
               errors={errors}
               known={known.ingredients}
+              recipes={linkable}
               needsFood={macroSource === "calculated"}
               onChange={update}
               onChangeAndFocus={(changes, selector) => { changeAndFocus(() => { update(changes); }, selector); }}

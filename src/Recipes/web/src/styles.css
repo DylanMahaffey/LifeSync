@@ -63,6 +63,7 @@ fieldset .field:last-child { flex: 3 1 12rem; }
 fieldset .row.food { align-items: flex-start; gap: 0 1rem; }
 .food .field:first-child { flex: 3 1 14rem; }
 .food .field:last-child:not(:first-child) { flex: 2 1 10rem; }
+.linked { margin-bottom: 1rem; }
 .food ~ .button { margin-bottom: 1rem; padding: .55rem 1rem; }
 .label { margin: 0; padding: 0; border: 0; }
 .label .field:last-child { flex: 1 1 7rem; }

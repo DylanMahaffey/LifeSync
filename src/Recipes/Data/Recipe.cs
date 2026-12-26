@@ -61,6 +61,12 @@ public class Ingredient
 
     /// <summary>What to calculate macros with. Empty unless the recipe's macros are calculated.</summary>
     public IngredientFood? Food { get; set; }
+
+    /// <summary>
+    /// Another recipe of the same person, if that is what the ingredient is. That recipe can be deleted since. The name
+    /// can't be "RecipeId", because Entity Framework uses that for the recipe that the ingredient is in.
+    /// </summary>
+    public Guid? LinkedRecipeId { get; set; }
 }
 
 /// <summary>Which food an ingredient is, and how much of it goes in. It has either an ID or a label.</summary>
