@@ -10,7 +10,6 @@ namespace Recipes.Tests;
 public sealed class TagsMigrationTests : IAsyncLifetime
 {
     private const string Before = "ReadableAddresses";
-    private const string After = "Tags";
 
     private readonly RecipesDbContext _db = new(
         new DbContextOptionsBuilder<RecipesDbContext>().UseNpgsql(TestDatabase.NewConnectionString()).Options);
@@ -19,7 +18,8 @@ public sealed class TagsMigrationTests : IAsyncLifetime
 
     public ValueTask DisposeAsync() => _db.DisposeAsync();
 
-    private Task MigrateAsync(string migration) =>
+    /// <summary>Goes to the newest migration if none is given, because recipes can only be read with that one.</summary>
+    private Task MigrateAsync(string? migration = null) =>
         _db.GetService<IMigrator>().MigrateAsync(migration, TestContext.Current.CancellationToken);
 
     private Task<int> AddAsync(string title, string taste, string method, string? cuisine) => _db.Database.ExecuteSqlAsync(
@@ -38,7 +38,7 @@ public sealed class TagsMigrationTests : IAsyncLifetime
     {
         await AddAsync("Pizza", taste, method, cuisine);
 
-        await MigrateAsync(After);
+        await MigrateAsync();
         var recipe = await _db.Recipes.SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal(tags, string.Join(", ", recipe.Tags));
         Assert.Equal(("Pizza", "Stir."), (recipe.Title, Assert.Single(recipe.Steps)));
@@ -54,7 +54,7 @@ public sealed class TagsMigrationTests : IAsyncLifetime
     public async Task The_cuisine_other_becomes_no_tag()
     {
         await AddAsync("Pizza", "Savory", "Baking", "Other");
-        await MigrateAsync(After);
+        await MigrateAsync();
         Assert.Equal(["Savory", "Baking"], (await _db.Recipes.SingleAsync(TestContext.Current.CancellationToken)).Tags);
     }
 }

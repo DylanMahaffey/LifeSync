@@ -20,10 +20,22 @@ public class Recipe
     /// <summary>How many people it feeds. A recipe without this can't be scaled.</summary>
     public int? Servings { get; set; }
 
+    /// <summary>Empty unless the person wants them. A recipe with macros always has a number of servings.</summary>
+    public Macros? Macros { get; set; }
+
     public List<Ingredient> Ingredients { get; set; } = [];
     public List<string> Steps { get; set; } = [];
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>What one serving contains. Everything but the calories is in grams.</summary>
+public class Macros
+{
+    public required int Calories { get; set; }
+    public required decimal Protein { get; set; }
+    public required decimal Carbs { get; set; }
+    public required decimal Fat { get; set; }
 }
 
 /// <summary>Has an exact amount, an amount in words, "to taste", or none of them. Only exact amounts can be scaled.</summary>

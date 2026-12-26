@@ -38,6 +38,14 @@ public class RecipesDbContext(DbContextOptions<RecipesDbContext> options) : DbCo
             recipe.Property(r => r.Slug).HasMaxLength(Slugs.LongestWithNumber);
             recipe.Property(r => r.Description).HasMaxLength(RecipeInput.DescriptionLength);
 
+            // Saved to a tenth of a gram.
+            recipe.ComplexProperty(r => r.Macros, macros =>
+            {
+                macros.Property(m => m.Protein).HasPrecision(5, 1);
+                macros.Property(m => m.Carbs).HasPrecision(5, 1);
+                macros.Property(m => m.Fat).HasPrecision(5, 1);
+            });
+
             // Refuses an edit of a version that someone has changed since.
             recipe.Property(r => r.UpdatedAtUtc).IsConcurrencyToken();
 

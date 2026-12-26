@@ -82,6 +82,24 @@ namespace Recipes.Data.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone");
 
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Macros", "Recipes.Data.Recipe.Macros#Macros", b1 =>
+                        {
+                            b1.Property<int>("Calories")
+                                .HasColumnType("integer");
+
+                            b1.Property<decimal>("Carbs")
+                                .HasPrecision(5, 1)
+                                .HasColumnType("numeric(5,1)");
+
+                            b1.Property<decimal>("Fat")
+                                .HasPrecision(5, 1)
+                                .HasColumnType("numeric(5,1)");
+
+                            b1.Property<decimal>("Protein")
+                                .HasPrecision(5, 1)
+                                .HasColumnType("numeric(5,1)");
+                        });
+
                     b.HasKey("Id");
 
                     b.HasIndex("OwnerId", "CreatedAtUtc");
