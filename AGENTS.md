@@ -20,6 +20,7 @@ start of the recipe app, and a small sample app. This page says where things are
 | Change what recipes can be searched by, or what matches | [recipeSearch.ts](src/Recipes/web/src/recipeSearch.ts) and [SearchForm.tsx](src/Recipes/web/src/SearchForm.tsx) |
 | Change how a recipe is scaled, or how amounts are rounded | [scaling.ts](src/Recipes/web/src/scaling.ts) and [ScaleForm.tsx](src/Recipes/web/src/ScaleForm.tsx) |
 | Change the tags that everyone gets as suggestions, or how tags are compared | [tags.ts](src/Recipes/web/src/tags.ts) and [TagField.tsx](src/Recipes/web/src/TagField.tsx) |
+| Change how fields suggest things while typing | [SuggestingInput.tsx](src/Recipes/web/src/SuggestingInput.tsx) |
 | Add a unit | [recipes.ts](src/Recipes/web/src/recipes.ts) and [Recipe.cs](src/Recipes/Data/Recipe.cs), both together |
 | Change the recipe app's server, including how it signs people in | [src/Recipes/Program.cs](src/Recipes/Program.cs) |
 | Change how recipes are saved or read, and who may do it | [RecipeEndpoints.cs](src/Recipes/RecipeEndpoints.cs), with the rules for what is allowed in [RecipeInput.cs](src/Recipes/RecipeInput.cs) |

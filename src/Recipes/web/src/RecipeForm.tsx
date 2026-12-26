@@ -4,8 +4,10 @@ import { Link, useNavigate } from "react-router";
 import { Choice, Field } from "./Field";
 import { Page } from "./Page";
 import { amountTypes, checkDraft, draftOf, newDraft, newIngredient, newStep, type Draft, type Errors } from "./recipeDraft";
-import { recipeAddress, saveRecipe, units, useKnownTags, type Recipe, type RecipeAddress, type RecipeContent } from "./recipes";
+import { recipeAddress, saveRecipe, units, useSuggestions, type Recipe, type RecipeAddress, type RecipeContent } from "./recipes";
+import { SuggestingInput } from "./SuggestingInput";
 import { TagField } from "./TagField";
+import { hasWords } from "./text";
 
 const mostRows = 100;
 const unitNames = Object.fromEntries(Object.entries(units).map(([unit, [name]]) => [unit, name])) as Record<keyof typeof units, string>;
@@ -48,7 +50,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
   const [saving, setSaving] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const navigate = useNavigate();
-  const knownTags = useKnownTags();
+  const known = useSuggestions();
 
   const change = (changes: Partial<Draft>) => { setDraft({ ...draft, ...changes }); };
 
@@ -60,7 +62,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    const checked = checkDraft(draft, knownTags);
+    const checked = checkDraft(draft, known.tags);
     if ("errors" in checked) {
       changeAndFocus(() => { setFailure(""); setErrors(checked.errors); }, "[aria-invalid]");
       return;
@@ -103,7 +105,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
             changeAndFocus(() => { change({ hasDescription: true }); }, "[name=description]");
           }}>Add a description</button>
         )}
-        <TagField name="tags" label="Tags (optional)" hint="Pick a suggestion or type your own, then press Enter." error={errors["tags"]} tags={draft.tags} typed={draft.typedTag} known={knownTags} onChange={(tags, typedTag) => { change({ tags, typedTag }); }} />
+        <TagField name="tags" label="Tags (optional)" hint="Pick a suggestion or type your own, then press Enter." error={errors["tags"]} tags={draft.tags} typed={draft.typedTag} known={known.tags} onChange={(tags, typedTag) => { change({ tags, typedTag }); }} />
         <Field name="servings" label="Servings (optional)" error={errors["servings"]}>
           {(attributes) => (
             <input {...attributes} className="short" inputMode="numeric" value={draft.servings} onChange={(event) => { change({ servings: event.target.value }); }} />
@@ -133,7 +135,16 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
                   </Field>
                 )}
                 <Field name={`name-${key}`} label="Name" error={errors[`name-${key}`]}>
-                  {(attributes) => <input {...attributes} maxLength={200} value={name} onChange={(event) => { update({ name: event.target.value }); }} />}
+                  {(attributes) => (
+                    <SuggestingInput
+                      attributes={attributes}
+                      maxLength={200}
+                      value={name}
+                      suggest={(typed) => known.ingredients.filter((ingredient) => hasWords(ingredient, typed.trim()) && ingredient !== typed.trim())}
+                      onType={(typed) => { update({ name: typed }); }}
+                      onPick={(ingredient) => { update({ name: ingredient }); }}
+                    />
+                  )}
                 </Field>
               </div>
               <div className="row">

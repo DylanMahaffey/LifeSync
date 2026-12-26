@@ -1,5 +1,5 @@
 import type { ListedRecipe } from "./recipes";
-import { hasWords, simplify } from "./text";
+import { distinct, hasWords, simplify } from "./text";
 
 // The limits are the same as in src/Recipes/RecipeInput.cs. Change both together.
 export const mostTags = 20;
@@ -24,10 +24,7 @@ export function addTag(tags: string[], typed: string, known: string[]) {
 }
 
 /** The tags to suggest to someone: the common ones, and those of their own recipes. */
-export const knownTags = (recipes: ListedRecipe[]) =>
-  recipes.flatMap(({ tags }) => tags)
-    .reduce((known, tag) => addTag(known, tag, []), commonTags)
-    .toSorted((a, b) => a.localeCompare(b));
+export const knownTags = (recipes: ListedRecipe[]) => distinct([...commonTags, ...recipes.flatMap(({ tags }) => tags)]);
 
 /** The known tags that match what was typed and aren't chosen yet. */
 export const suggestTags = (known: string[], chosen: string[], typed: string) =>

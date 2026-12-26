@@ -144,7 +144,7 @@ test("still shows a search after opening a recipe and going back", async () => {
   expect(screen.getByRole("button", { name: "Remove Savory" })).toBeTruthy();
 });
 
-test("searches by the tags people use, and suggests them in the form", async () => {
+test("searches by the tags people use, and suggests them and their ingredients in the form", async () => {
   const router = openList("/recipes/ada");
   await heading("Your recipes");
   fireEvent.change(screen.getByLabelText("Tags"), { target: { value: "week" } });
@@ -159,6 +159,8 @@ test("searches by the tags people use, and suggests them in the form", async () 
   await heading("Add a recipe");
   fireEvent.change(screen.getByLabelText("Tags (optional)"), { target: { value: "week" } });
   expect(screen.getByRole("option", { name: "Weeknight" })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "flo" } });
+  expect(screen.getByRole("option", { name: "flour" })).toBeTruthy();
 });
 
 test.each([404, 500])("still opens the form, with the common tags, when the list answers %i", async (status) => {

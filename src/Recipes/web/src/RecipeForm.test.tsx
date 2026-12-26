@@ -9,7 +9,7 @@ beforeEach(async () => {
   server.mockResolvedValue(Response.json({ username: "ada", slug: "soup" }, { status: 201 }));
   vi.stubGlobal("fetch", server);
   const routes = [
-    { id: "tags", loader: () => ["Baking", "French", "Savory"], children: [{ path: "/recipes/new", element: <RecipeForm heading="Add a recipe" /> }] },
+    { id: "suggestions", loader: () => ({ tags: ["Baking", "French", "Savory"], ingredients: ["Chicken stock", "Eggs", "Stock"] }), children: [{ path: "/recipes/new", element: <RecipeForm heading="Add a recipe" /> }] },
     { path: "/recipes/ada/soup", element: <p>Saved</p> },
   ];
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/recipes/new"] })} />);
@@ -126,6 +126,35 @@ test("says what is wrong, and moves to the first problem", () => {
   expect(screen.getByText(/Enter an amount like/)).toBeTruthy();
   expect(screen.getByText(/Enter what the ingredient is/)).toBeTruthy();
   expect(server).not.toHaveBeenCalled();
+});
+
+test("suggests ingredients while typing a name, and never insists", async () => {
+  Element.prototype.scrollIntoView = vi.fn(); // The simulated browser doesn't have it.
+  fillInWhatIsNeeded();
+  const name = ingredient(1).getByRole<HTMLInputElement>("combobox", { name: "Name" });
+  const suggested = () => [...(screen.queryByRole("listbox", { name: "Suggestions" })?.children ?? [])].map(({ textContent }) => textContent);
+  const typeName = (value: string) => { fireEvent.change(name, { target: { value } }); };
+
+  fireEvent.click(name);
+  fireEvent.keyDown(name, { key: "ArrowDown" });
+  expect(suggested()).toEqual([]); // Nothing is typed yet.
+  typeName("STO");
+  expect(suggested()).toEqual(["Chicken stock", "Stock"]);
+  fireEvent.keyDown(name, { key: "ArrowDown" });
+  expect(fireEvent.keyDown(name, { key: "Enter" })).toBe(false); // Picks, and doesn't send the form.
+  expect([name.value, suggested()]).toEqual(["Chicken stock", []]);
+
+  typeName("Stock");
+  expect(suggested()).toEqual(["Chicken stock"]); // Not what is already there.
+  typeName("egg");
+  fireEvent.click(screen.getByRole("option", { name: "Eggs" }));
+  expect(name.value).toBe("Eggs");
+
+  typeName("egg wash");
+  expect(fireEvent.keyDown(name, { key: "Enter" })).toBe(true); // Sends the form as usual.
+  press("Save recipe");
+  await screen.findByText("Saved");
+  expect(sent()).toMatchObject({ ingredients: [{ name: "egg wash" }] });
 });
 
 test("refuses more than 20 tags", () => {
