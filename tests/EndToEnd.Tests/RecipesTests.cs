@@ -171,7 +171,9 @@ public class RecipesTests(Apps apps)
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Add a recipe" })).ToBeFocusedAsync();
 
         await TabAndTypeAsync("Pancakes");
-        await TabAndTypeAsync("For a slow morning");
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.PressAsync("Enter"); // Add a description, which moves to its field.
+        await page.Keyboard.TypeAsync("For a slow morning");
         await TabAndTypeAsync("americ"); // Tags
         await page.Keyboard.PressAsync("ArrowDown");
         await page.Keyboard.PressAsync("ArrowDown");
@@ -181,14 +183,17 @@ public class RecipesTests(Apps apps)
         await page.Keyboard.PressAsync("Tab"); // Remove Latin American
         await page.Keyboard.PressAsync("Tab"); // Remove Slow morning
         await TabAndTypeAsync("4");
-        await page.Keyboard.PressAsync("Tab"); // Amount type
         await TabAndTypeAsync("1 1/2");
         await TabAndTypeAsync("cup");
         await TabAndTypeAsync("flour");
-        await page.Keyboard.PressAsync("Tab"); // Optional
+        await page.Keyboard.PressAsync("Tab"); // More options
         await page.Keyboard.PressAsync("Tab"); // Remove
         await page.Keyboard.PressAsync("Tab");
-        await page.Keyboard.PressAsync("Enter"); // Add an ingredient, which moves to its amount type.
+        await page.Keyboard.PressAsync("Enter"); // Add an ingredient, which moves to its amount.
+        await page.Keyboard.PressAsync("Tab"); // Unit
+        await page.Keyboard.PressAsync("Tab"); // Name
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.PressAsync("Enter"); // More options, which moves to the amount type.
         await page.Keyboard.TypeAsync("Describe");
         await TabAndTypeAsync("a handful");
         await TabAndTypeAsync("berries");
@@ -278,10 +283,11 @@ public class RecipesTests(Apps apps)
         await Apps.AddRecipeAsync(page, "Soup", "tomatoes", amount: "3", servings: "4");
         var ingredient = page.GetByRole(AriaRole.Listitem).First;
         var status = page.GetByRole(AriaRole.Status);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Scale this recipe" }).PressAsync("Enter");
+        await Expect(page.GetByLabel("Scale by")).ToBeFocusedAsync();
         await Expect(status).ToHaveTextAsync("Showing the amounts as saved.");
         await Apps.FitsPhoneAsync(page);
 
-        await page.GetByLabel("Scale by").FocusAsync();
         await page.Keyboard.PressAsync("Tab");
         await page.Keyboard.TypeAsync("6"); // Tabbing to a field selects what is in it.
         await page.Keyboard.PressAsync("Enter");

@@ -7,7 +7,7 @@ interface FieldProps {
   /** How to fill it in, if the label can't say it all. */
   hint?: string | undefined;
   /** Draws the control. The attributes tie it to its label and its error. */
-  children: (attributes: object) => ReactNode;
+  children: (attributes: { id: string; name: string }) => ReactNode;
 }
 
 export function Field({ name, label, error, hint, children }: FieldProps) {

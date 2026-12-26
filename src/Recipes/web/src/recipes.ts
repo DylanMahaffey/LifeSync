@@ -1,6 +1,7 @@
 import { replace, useRouteLoaderData, type LoaderFunctionArgs } from "react-router";
 import { getJson } from "./server";
 import { knownTags } from "./tags";
+import { distinct } from "./text";
 import { findUsername } from "./user";
 
 /** Each unit's name for one, and for more than one. The units are the same as in src/Recipes/Data/Recipe.cs. Change both together. */
@@ -83,14 +84,21 @@ async function load({ context, params }: LoaderFunctionArgs) {
 
 export const loadRecipes = async (args: LoaderFunctionArgs) => (await load(args)) as ListedRecipe[] | null;
 
-/** The tags to suggest in the recipe form. Only the common ones if the person's own can't be loaded, so that the form still opens. */
-export async function loadTags({ context }: LoaderFunctionArgs) {
-  const username = findUsername(context);
-  const recipes = username === null ? null : await getJson(`/api${recipesAddress(username)}`).catch(() => null);
-  return knownTags((recipes ?? []) as ListedRecipe[]);
+/** What the recipe form suggests while typing. */
+interface Suggestions {
+  tags: string[];
+  ingredients: string[];
 }
 
-export const useKnownTags = () => useRouteLoaderData("tags") as string[];
+/** Only the common tags if the person's recipes can't be loaded, so that the form still opens. */
+export async function loadSuggestions({ context }: LoaderFunctionArgs): Promise<Suggestions> {
+  const username = findUsername(context);
+  const answer = username === null ? null : await getJson(`/api${recipesAddress(username)}`).catch(() => null);
+  const recipes = (answer ?? []) as ListedRecipe[];
+  return { tags: knownTags(recipes), ingredients: distinct(recipes.flatMap(({ ingredientNames }) => ingredientNames)) };
+}
+
+export const useSuggestions = () => useRouteLoaderData("suggestions") as Suggestions;
 
 export const loadRecipe = async (args: LoaderFunctionArgs) => (await load(args)) as Recipe | null;
 

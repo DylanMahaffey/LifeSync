@@ -9,7 +9,7 @@ beforeEach(async () => {
   server.mockResolvedValue(Response.json({ username: "ada", slug: "soup" }, { status: 201 }));
   vi.stubGlobal("fetch", server);
   const routes = [
-    { id: "tags", loader: () => ["Baking", "French", "Savory"], children: [{ path: "/recipes/new", element: <RecipeForm heading="Add a recipe" /> }] },
+    { id: "suggestions", loader: () => ({ tags: ["Baking", "French", "Savory"], ingredients: ["Chicken stock", "Eggs", "Stock"] }), children: [{ path: "/recipes/new", element: <RecipeForm heading="Add a recipe" /> }] },
     { path: "/recipes/ada/soup", element: <p>Saved</p> },
   ];
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/recipes/new"] })} />);
@@ -28,6 +28,17 @@ const sent = () => JSON.parse(server.mock.calls[0]?.[1].body as string) as unkno
 
 const fillInWhatIsNeeded = () => { type("Title", "Soup"); };
 
+test("only shows what most recipes need until more is asked for", () => {
+  press("Add an ingredient");
+  press("More options for ingredient 2");
+
+  expect(screen.queryByLabelText("Description (optional)")).toBeNull();
+  for (const label of ["Amount type", "Optional"]) {
+    expect(ingredient(1).queryByLabelText(label)).toBeNull();
+    expect(ingredient(2).getByLabelText(label)).toBeTruthy();
+  }
+});
+
 test("saves without tags, servings, ingredients or steps", async () => {
   fillInWhatIsNeeded();
   press("Save recipe");
@@ -40,6 +51,8 @@ test("saves without tags, servings, ingredients or steps", async () => {
 
 test("sends everything that is filled in, and leaves out empty rows", async () => {
   fillInWhatIsNeeded();
+  press("Add a description");
+  expect(document.activeElement).toBe(screen.getByLabelText("Description (optional)"));
   type("Description (optional)", "Warm");
   type("Tags (optional)", "Weeknight");
   fireEvent.keyDown(screen.getByLabelText("Tags (optional)"), { key: "Enter" });
@@ -66,10 +79,14 @@ test("sends amounts in words, to taste, and optional ingredients", async () => {
     fireEvent.change(ingredient(number).getByLabelText(label), { target: { value } });
   };
   fill(1, "Amount", "2"); // Typed before choosing "to taste", so it isn't sent.
+  press("More options for ingredient 1");
+  expect(document.activeElement).toBe(ingredient(1).getByLabelText("Amount type"));
+  expect(ingredient(1).getByLabelText<HTMLInputElement>("Amount").value).toBe("2");
   fill(1, "Amount type", "toTaste");
   expect(ingredient(1).queryByLabelText("Amount")).toBeNull();
   fill(1, "Name", "salt");
   press("Add an ingredient");
+  press("More options for ingredient 2");
   fill(2, "Amount type", "described");
   fill(2, "Amount in words", "a handful");
   fill(2, "Name", "basil");
@@ -87,6 +104,7 @@ test("sends amounts in words, to taste, and optional ingredients", async () => {
 
 test("asks for the amount when it should be described", () => {
   fillInWhatIsNeeded();
+  press("More options for ingredient 1");
   fireEvent.change(ingredient(1).getByLabelText("Amount type"), { target: { value: "described" } });
   fireEvent.change(ingredient(1).getByLabelText("Name"), { target: { value: "basil" } });
   press("Save recipe");
@@ -110,6 +128,35 @@ test("says what is wrong, and moves to the first problem", () => {
   expect(server).not.toHaveBeenCalled();
 });
 
+test("suggests ingredients while typing a name, and never insists", async () => {
+  Element.prototype.scrollIntoView = vi.fn(); // The simulated browser doesn't have it.
+  fillInWhatIsNeeded();
+  const name = ingredient(1).getByRole<HTMLInputElement>("combobox", { name: "Name" });
+  const suggested = () => [...(screen.queryByRole("listbox", { name: "Suggestions" })?.children ?? [])].map(({ textContent }) => textContent);
+  const typeName = (value: string) => { fireEvent.change(name, { target: { value } }); };
+
+  fireEvent.click(name);
+  fireEvent.keyDown(name, { key: "ArrowDown" });
+  expect(suggested()).toEqual([]); // Nothing is typed yet.
+  typeName("STO");
+  expect(suggested()).toEqual(["Chicken stock", "Stock"]);
+  fireEvent.keyDown(name, { key: "ArrowDown" });
+  expect(fireEvent.keyDown(name, { key: "Enter" })).toBe(false); // Picks, and doesn't send the form.
+  expect([name.value, suggested()]).toEqual(["Chicken stock", []]);
+
+  typeName("Stock");
+  expect(suggested()).toEqual(["Chicken stock"]); // Not what is already there.
+  typeName("egg");
+  fireEvent.click(screen.getByRole("option", { name: "Eggs" }));
+  expect(name.value).toBe("Eggs");
+
+  typeName("egg wash");
+  expect(fireEvent.keyDown(name, { key: "Enter" })).toBe(true); // Sends the form as usual.
+  press("Save recipe");
+  await screen.findByText("Saved");
+  expect(sent()).toMatchObject({ ingredients: [{ name: "egg wash" }] });
+});
+
 test("refuses more than 20 tags", () => {
   fillInWhatIsNeeded();
   const field = screen.getByLabelText("Tags (optional)");
@@ -127,7 +174,7 @@ test("refuses more than 20 tags", () => {
 test("adds and removes rows, and keeps focus where the person goes on", () => {
   fireEvent.change(ingredient(1).getByLabelText("Name"), { target: { value: "stock" } });
   press("Add an ingredient");
-  expect(document.activeElement).toBe(ingredient(2).getByLabelText("Amount type"));
+  expect(document.activeElement).toBe(ingredient(2).getByLabelText("Amount"));
   fireEvent.change(ingredient(2).getByLabelText("Name"), { target: { value: "salt" } });
 
   press("Remove ingredient 1");

@@ -142,6 +142,7 @@ public class AccessibilityTests(Apps apps)
 
         await Apps.AddRecipeAsync(page, "Tomato sauce", amount: "3", servings: "4");
         await page.IsAccessibleAsync();
+        await PressAsync(page, "Scale this recipe");
         await page.GetByLabel("How many people").FillAsync("6");
         await PressAsync(page, "Scale");
         await Expect(page.GetByText("Showing amounts for 6 people.")).ToBeVisibleAsync();
@@ -152,7 +153,10 @@ public class AccessibilityTests(Apps apps)
         await page.IsAccessibleAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Edit recipe" }).ClickAsync();
         await HasHeadingAsync(page, "Edit Tomato sauce");
-        await page.IsAccessibleAsync();
+        await page.GetByLabel("Name").FillAsync("tom");
+        await page.Keyboard.PressAsync("ArrowDown");
+        await Expect(page.GetByRole(AriaRole.Option, new() { Name = "Tomatoes", Selected = true })).ToBeVisibleAsync();
+        await page.IsAccessibleAsync(); // With suggestions.
         await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
         await HasHeadingAsync(page, "Tomato sauce");
         await page.GetByRole(AriaRole.Link, new() { Name = "Delete recipe" }).ClickAsync();
@@ -203,6 +207,8 @@ public class AccessibilityTests(Apps apps)
         await page.IsAccessibleAsync();
 
         await page.GetByLabel("Title").FillAsync("Soup");
+        await PressAsync(page, "Add a description");
+        await PressAsync(page, "More options for ingredient 1");
         await page.GetByLabel("Amount type").SelectOptionAsync("described");
         await PressAsync(page, "Save recipe");
         await Expect(page.GetByLabel("Amount in words")).ToBeFocusedAsync();

@@ -9,6 +9,8 @@ export const amountTypes = { exact: "Exact", toTaste: "To taste", described: "De
 
 /** An ingredient as it is being typed. Only the fields of its amount type are shown and saved. */
 interface IngredientDraft {
+  /** Whether everything is shown, and not only what most ingredients need. */
+  allOptions: boolean;
   amountType: keyof typeof amountTypes;
   amount: string;
   unit: NonNullable<Ingredient["unit"]> | "";
@@ -20,6 +22,7 @@ interface IngredientDraft {
 /** A recipe as it is being typed, before it is checked. */
 export interface Draft {
   title: string;
+  hasDescription: boolean; // Whether the field is shown.
   description: string;
   tags: string[];
   /** A tag that is typed but not added yet. */
@@ -33,12 +36,13 @@ export interface Draft {
 export type Errors = Partial<Record<string, string>>;
 
 export const newIngredient = (): Draft["ingredients"][number] =>
-  ({ key: crypto.randomUUID(), amountType: "exact", amount: "", unit: "", amountText: "", optional: false, name: "" });
+  ({ key: crypto.randomUUID(), allOptions: false, amountType: "exact", amount: "", unit: "", amountText: "", optional: false, name: "" });
 
 export const newStep = (): Draft["steps"][number] => ({ key: crypto.randomUUID(), text: "" });
 
 export const newDraft = (): Draft => ({
   title: "",
+  hasDescription: false,
   description: "",
   tags: [],
   typedTag: "",
@@ -47,15 +51,17 @@ export const newDraft = (): Draft => ({
   steps: [newStep()],
 });
 
-/** A saved recipe, ready to be changed. */
+/** A saved recipe, ready to be changed. Everything that is filled in is shown. */
 export const draftOf = (recipe: Recipe): Draft => ({
   title: recipe.title,
+  hasDescription: recipe.description !== null,
   description: recipe.description ?? "",
   tags: recipe.tags,
   typedTag: "",
   servings: recipe.servings === null ? "" : String(recipe.servings),
   ingredients: recipe.ingredients.map(({ amount, unit, amountText, toTaste, optional, name }) => ({
     ...newIngredient(),
+    allOptions: toTaste || amountText !== null || optional,
     amountType: toTaste ? "toTaste" : amountText === null ? "exact" : "described",
     amount: amount === null ? "" : formatAmount(amount),
     unit: unit ?? "",
