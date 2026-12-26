@@ -1,21 +1,26 @@
 # Roadmap
 
-What LifeSync is meant to become, and what is being built now. Work goes one piece at a time: when an app's first
-version is done, we choose between its next version and another app.
+What LifeSync is meant to become, and what is being built now. Work goes one piece at a time, in the order below.
 
 What the three apps do comes first, and how they look comes after that. Until then, the automatic accessibility tests
 and the WCAG guidelines are enough. See [Styling](#styling).
 
-**Now:** the first version of the recipe app. The landing page, signing in, and adding, viewing, editing,
-deleting, searching and scaling recipes are built, and so are their macros. Ingredients can link to another recipe.
-Putting recipes on a date is what is left of the first version.
+**Now:** the first version of the workout app. The recipe app is built, apart from planning meals for the week.
+
+**The order:**
+
+1. Workouts: build workouts
+2. [AI interface](#ai-interface): for recipes and workouts
+3. Weekly plans: meals in the recipe app, and workouts in the workout app
+4. Calendar: a weekly planner that shows both plans
 
 | App | Status |
 |---|---|
 | Login server | Built |
-| Recipes | In progress |
-| Workouts | Not started |
-| Calendar | Not started. It needs recipes and workouts first. |
+| Recipes | Built, apart from the meal plan for the week |
+| Workouts | Next |
+| AI interface | Not started. It comes after building workouts. |
+| Calendar | On hold. It needs the weekly plans first, and planning workouts may bring new ideas for it. |
 
 ## Recipes
 
@@ -32,14 +37,13 @@ Putting recipes on a date is what is left of the first version.
   ingredients with imported food data. That needs a weight for every ingredient that isn't optional.
 - Link an ingredient to another of your own recipes, such as a pizza dough. A recipe can't use itself, also not through
   other recipes. Calculated macros count it by servings instead of by weight, and follow changes to the other recipe.
-- Put a recipe on a date, so that the calendar has something to show
+- Plan the week's meals, so that the calendar has something to show. This comes after the AI interface.
 
 **Target**
 
 - Private or public recipes
 - Public recipes can be viewed without signing in
 - Other users can search public recipes in the same ways, like or dislike them, and comment on them
-- Meal plans for the week
 - Shopping lists that leave out what is already in the pantry
 - Suggestions on whether the planned meals fit the goal set in the workout app
 - Days of eating out and what was eaten, to track the week's calories. This might fit the workout app better.
@@ -49,7 +53,7 @@ Putting recipes on a date is what is left of the first version.
 **First version**
 
 - Build workouts
-- Put a workout on a date, so that the calendar has something to show
+- Plan the week's workouts, so that the calendar has something to show. This comes after the AI interface.
 
 **Target**
 
@@ -59,11 +63,21 @@ Putting recipes on a date is what is left of the first version.
 - Track body weight and BMI
 - Set a goal: lose weight, maintain physique or gain muscle
 
+## AI interface
+
+Lets people use the apps through their own AI. For example, someone asks their AI to read a recipe from a video and add
+it to the recipe app. LifeSync itself contains no AI.
+
+- Each app has its own interface to its own data, with the same rules as its pages
+- People connect their AI by signing in through the login server
+- It needs a public address before an AI that runs elsewhere can reach it, so that part waits until the apps are deployed
+
 ## Calendar
 
 **First version**
 
-- Show a month with the meals planned in the recipe app and the workouts planned in the workout app
+- A weekly planner with the meals planned in the recipe app and the workouts planned in the workout app
+- Sync with a Google or Apple calendar. These two connect in different ways, so each is a separate step.
 
 **Target**
 
@@ -79,7 +93,7 @@ Starts when all three apps do what their first versions should. This is also whe
 
 ## Needed along the way
 
-- **Before the calendar:** tokens that work for only one service. See
+- **Before the AI interface and the calendar:** tokens that work for only one service. See
   [decision 5](decisions/0005-short-lived-tokens.md).
 - **Before public recipes and comments:** a way to report and remove content.
 - **Before real users:** a way for people to delete their account and their data in every app.
