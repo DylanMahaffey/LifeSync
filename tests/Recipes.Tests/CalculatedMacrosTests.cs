@@ -1,0 +1,140 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+
+namespace Recipes.Tests;
+
+public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFactory>
+{
+    private const string Address = "/api/recipes";
+
+    // For 100 grams, the USDA says: garlic has 149 calories, 6.36 g protein, 33.06 g carbs and 0.5 g fat. Olive oil has
+    // 884 calories and 100 g fat.
+    private const int Garlic = 169230;
+    private const int OliveOil = 171413;
+    private const int Salt = 173468;
+
+    private static JsonObject Ingredient(string name, JsonNode? food, bool optional = false) =>
+        new() { ["name"] = name, ["optional"] = optional, ["food"] = food };
+
+    private static JsonObject Food(int id, double? grams) => new() { ["id"] = id, ["grams"] = grams };
+
+    private static JsonObject Recipe(params JsonObject[] ingredients) => new()
+    {
+        ["title"] = "Garlic oil",
+        ["tags"] = new JsonArray(),
+        ["servings"] = 2,
+        ["ingredients"] = new JsonArray([.. ingredients]),
+        ["steps"] = new JsonArray(),
+    };
+
+    private static async Task<JsonObject> SaveAndOpenAsync(HttpClient http, JsonObject recipe)
+    {
+        var response = await http.PostAsJsonAsync(Address, recipe);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await http.GetFromJsonAsync<JsonObject>(response.Headers.Location))!;
+    }
+
+    private static void AssertSame(string expected, JsonNode? actual) =>
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), actual), $"Expected {expected}\nbut got {actual}");
+
+    [Fact]
+    public async Task Macros_are_calculated_for_one_serving()
+    {
+        var recipe = await SaveAndOpenAsync(app.SignedIn(), Recipe(
+            Ingredient("Garlic", Food(Garlic, 30)), Ingredient("Oil", Food(OliveOil, 13.5)), Ingredient("Salt", Food(Salt, null))));
+
+        // (149 * 0.3 + 884 * 0.135) / 2 is 82.02 calories.
+        AssertSame("""{ "calories": 82, "protein": 1.0, "carbs": 5.0, "fat": 6.8 }""", recipe["macros"]);
+        AssertSame($$"""{ "id": {{OliveOil}}, "grams": 13.5 }""", recipe["ingredients"]![1]!["food"]);
+        Assert.Equal(
+            ["Garlic, raw", "Oil, olive, salad or cooking", "Salt, table"],
+            recipe["foods"]!.AsArray().Select(food => food!["name"]!.GetValue<string>()));
+        Assert.Empty(recipe["macrosWithOptional"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task Optional_ingredients_are_shown_apart_if_they_add_more_than_5_calories()
+    {
+        var recipe = await SaveAndOpenAsync(app.SignedIn(), Recipe(
+            Ingredient("Garlic", Food(Garlic, 100)),
+            Ingredient("Oil", Food(OliveOil, 10), optional: true),
+            Ingredient("More garlic", Food(Garlic, 6.8), optional: true), // 5.07 calories in a serving.
+            Ingredient("A little garlic", Food(Garlic, 6.7), optional: true), // 4.99 calories in a serving.
+            Ingredient("Salt", Food(Salt, null), optional: true),
+            Ingredient("Basil", null, optional: true)));
+
+        AssertSame("""{ "calories": 75, "protein": 3.2, "carbs": 16.5, "fat": 0.3 }""", recipe["macros"]);
+        AssertSame(
+            """
+            [
+              { "name": "Oil", "macros": { "calories": 119, "protein": 3.2, "carbs": 16.5, "fat": 5.3 } },
+              { "name": "More garlic", "macros": { "calories": 80, "protein": 3.4, "carbs": 17.7, "fat": 0.3 } }
+            ]
+            """,
+            recipe["macrosWithOptional"]);
+    }
+
+    [Fact]
+    public async Task Calculated_macros_change_with_the_recipe_and_can_be_typed_in_instead()
+    {
+        var http = app.SignedIn();
+        var recipe = Recipe(Ingredient("Garlic", Food(Garlic, 100)));
+        var opened = await SaveAndOpenAsync(http, recipe);
+
+        recipe["servings"] = 1;
+        opened = await EditAndOpenAsync();
+        Assert.Equal(149, opened["macros"]!["calories"]!.GetValue<int>());
+
+        recipe["ingredients"] = new JsonArray(Ingredient("Garlic", null));
+        recipe["macros"] = new JsonObject { ["calories"] = 150, ["protein"] = 6, ["carbs"] = 33, ["fat"] = 1 };
+        opened = await EditAndOpenAsync();
+        Assert.Equal(150, opened["macros"]!["calories"]!.GetValue<int>());
+        Assert.Null(opened["ingredients"]![0]!["food"]);
+        Assert.Empty(opened["foods"]!.AsArray());
+
+        async Task<JsonObject> EditAndOpenAsync()
+        {
+            var edit = new JsonObject { ["updatedAtUtc"] = opened["updatedAtUtc"]!.DeepClone(), ["recipe"] = recipe.DeepClone() };
+            var response = await http.PutAsJsonAsync($"{Address}/{opened["id"]}", edit);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await http.GetFromJsonAsync<JsonObject>($"{Address}/{opened["username"]}/{opened["slug"]}"))!;
+        }
+    }
+
+    public static TheoryData<string, string, string?> Mistakes => new()
+    {
+        { "no weight", Foods(Food(Garlic, null)), null },
+        { "a weight of 0", Foods(Food(Garlic, 0)), null },
+        { "a weight above the limit", Foods(Food(Garlic, 100_001)), null },
+        { "an unknown food", Foods(Food(1, 100)), null },
+        { "no ID", """[{ "name": "Garlic", "food": { "grams": 5 } }]""", null },
+        { "an ingredient without a food", Foods(Food(Garlic, 100), null), null },
+        { "only optional ingredients", $$"""[{ "name": "Garlic", "optional": true, "food": { "id": {{Garlic}}, "grams": 5 } }]""", null },
+        { "a missing ingredient", $$"""[{ "name": "Garlic", "food": { "id": {{Garlic}}, "grams": 5 } }, null]""", null },
+        { "more than fits", Foods(Food(OliveOil, 100_000)), null },
+        { "macros that are also typed in", Foods(Food(Garlic, 100)), """{ "calories": 1, "protein": 1, "carbs": 1, "fat": 1 }""" },
+    };
+
+    private static string Foods(params JsonObject?[] foods) =>
+        new JsonArray([.. foods.Select(food => Ingredient("Garlic", food))]).ToJsonString();
+
+    [Theory]
+    [MemberData(nameof(Mistakes))]
+    public async Task What_cannot_be_calculated_is_not_saved(string mistake, string ingredients, string? macros)
+    {
+        var recipe = Recipe();
+        recipe["ingredients"] = JsonNode.Parse(ingredients);
+        recipe["macros"] = macros is null ? null : JsonNode.Parse(macros);
+        var response = await app.SignedIn().PostAsJsonAsync(Address, recipe, TestContext.Current.CancellationToken);
+        Assert.True(response.StatusCode == HttpStatusCode.BadRequest, $"{mistake}: {response.StatusCode}");
+    }
+
+    [Fact]
+    public async Task Calculated_macros_need_the_number_of_servings()
+    {
+        var recipe = Recipe(Ingredient("Garlic", Food(Garlic, 100)));
+        recipe["servings"] = null;
+        Assert.Equal(HttpStatusCode.BadRequest, (await app.SignedIn().PostAsJsonAsync(Address, recipe, TestContext.Current.CancellationToken)).StatusCode);
+    }
+}

@@ -38,6 +38,7 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
             ["toTaste"] = toTaste,
             ["optional"] = optional,
             ["name"] = name,
+            ["food"] = null,
         };
 
     /// <summary>Saves a new recipe, and returns the address to read it from.</summary>
@@ -66,6 +67,10 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         var recipe = (await http.GetFromJsonAsync<JsonObject>(address))!;
         var opened = new Opened(recipe, Take("id"), Take("slug"), Take("updatedAtUtc"));
         Assert.Equal(address.Split('/')[^2], Take("username"));
+        AssertSame(new JsonArray(), recipe["macrosWithOptional"]);
+        AssertSame(new JsonArray(), recipe["foods"]);
+        recipe.Remove("macrosWithOptional");
+        recipe.Remove("foods");
         return opened;
 
         string Take(string name)

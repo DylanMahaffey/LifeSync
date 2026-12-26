@@ -54,6 +54,7 @@ public class RecipesDbContext(DbContextOptions<RecipesDbContext> options) : DbCo
             {
                 ingredient.ToJson();
                 ingredient.Property(i => i.Unit).HasConversion<string>();
+                ingredient.OwnsOne(i => i.Food);
             });
         });
     }
