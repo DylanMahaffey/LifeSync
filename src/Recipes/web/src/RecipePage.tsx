@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLoaderData, useSearchParams } from "react-router";
-import { describeIngredient } from "./amounts";
+import { describeAround, type ShownIngredient } from "./amounts";
 import { describeMacros, isGrams, macroKeys, macroNames } from "./macros";
 import { NotFoundPage } from "./NotFoundPage";
 import { Page } from "./Page";
@@ -34,7 +34,7 @@ function SavedRecipe({ recipe }: { recipe: Recipe }) {
       {ingredients.length > 0 && (
         <>
           <h2>Ingredients</h2>
-          <ul>{ingredients.map((ingredient, index) => <li key={index}>{describeIngredient(ingredient)}</li>)}</ul>
+          <ul>{ingredients.map((ingredient, index) => <li key={index}><IngredientText recipe={recipe} ingredient={ingredient} /></li>)}</ul>
         </>
       )}
       {steps.length > 0 && (
@@ -56,4 +56,11 @@ function SavedRecipe({ recipe }: { recipe: Recipe }) {
       <p><Link to={recipesAddress(recipe.username)}>Back to your recipes</Link></p>
     </Page>
   );
+}
+
+/** An ingredient as it is written in the list. Its name leads to the recipe that it links to. */
+function IngredientText({ recipe: { username, linkedRecipes }, ingredient }: { recipe: Recipe; ingredient: ShownIngredient }) {
+  const { before, after } = describeAround(ingredient);
+  const linked = linkedRecipes.find(({ id }) => id === ingredient.linkedRecipeId);
+  return <>{before}{linked ? <Link to={recipeAddress({ username, slug: linked.slug })}>{ingredient.name}</Link> : ingredient.name}{after}</>;
 }

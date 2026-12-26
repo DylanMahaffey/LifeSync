@@ -46,10 +46,19 @@ export function formatAmount(amount: number) {
   return `${whole === 0 ? "" : `${String(whole)} `}${fraction.join("/")}`;
 }
 
-/** For example "1 1/2 cups flour", "salt, to taste" or "basil, a handful (optional)". */
-export function describeIngredient({ amount, unit, amountText, toTaste, optional, name, lessThan = false }: Ingredient & { lessThan?: boolean }) {
+/** An ingredient whose amount can be too small to measure after scaling. */
+export type ShownIngredient = Ingredient & { lessThan?: boolean };
+
+/** What to write in front of an ingredient's name, and after it. */
+export function describeAround({ amount, unit, amountText, toTaste, optional, lessThan = false }: ShownIngredient) {
   const unitName = unit && units[unit][amount !== null && amount > 1 ? 1 : 0];
-  const exact = [lessThan && "less than", amount !== null && formatAmount(amount), unitName, name].filter(Boolean).join(" ");
+  const exact = [lessThan && "less than", amount !== null && formatAmount(amount), unitName].filter(Boolean);
   const inWords = toTaste ? "to taste" : amountText;
-  return `${exact}${inWords ? `, ${inWords}` : ""}${optional ? " (optional)" : ""}`;
+  return { before: exact.map((part) => `${String(part)} `).join(""), after: `${inWords ? `, ${inWords}` : ""}${optional ? " (optional)" : ""}` };
+}
+
+/** For example "1 1/2 cups flour", "salt, to taste" or "basil, a handful (optional)". */
+export function describeIngredient(ingredient: ShownIngredient) {
+  const { before, after } = describeAround(ingredient);
+  return `${before}${ingredient.name}${after}`;
 }

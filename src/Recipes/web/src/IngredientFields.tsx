@@ -1,9 +1,8 @@
 import { Choice, Field } from "./Field";
 import { FoodFields } from "./FoodFields";
-import { amountTypes, type Draft, type Errors } from "./recipeDraft";
-import { units } from "./recipes";
+import { amountTypes, suggestNames, type Draft, type Errors } from "./recipeDraft";
+import { units, type RecipeLink } from "./recipes";
 import { SuggestingInput } from "./SuggestingInput";
-import { hasWords } from "./text";
 
 const unitNames = Object.fromEntries(Object.entries(units).map(([unit, [name]]) => [unit, name])) as Record<keyof typeof units, string>;
 
@@ -16,6 +15,8 @@ interface IngredientFieldsProps {
   errors: Errors;
   /** The names to suggest. */
   known: string[];
+  /** The recipes that it can link to. */
+  recipes: RecipeLink[];
   /** Whether macros are calculated. */
   needsFood: boolean;
   onChange: (changes: Partial<IngredientRow>) => void;
@@ -25,8 +26,9 @@ interface IngredientFieldsProps {
 }
 
 /** One ingredient in the recipe form. */
-export function IngredientFields({ ingredient, number, errors, known, needsFood, onChange, onChangeAndFocus, onRemove }: IngredientFieldsProps) {
-  const { key, allOptions, amountType, amount, unit, amountText, optional, name } = ingredient;
+export function IngredientFields({ ingredient, number, errors, known, recipes, needsFood, onChange, onChangeAndFocus, onRemove }: IngredientFieldsProps) {
+  const { key, allOptions, amountType, amount, unit, amountText, optional, name, linked } = ingredient;
+  const suggestions = suggestNames(ingredient, known, recipes);
   return (
     <fieldset>
       <legend>Ingredient {number}</legend>
@@ -51,12 +53,23 @@ export function IngredientFields({ ingredient, number, errors, known, needsFood,
               attributes={attributes}
               maxLength={200}
               value={name}
-              suggest={(typed) => known.filter((other) => hasWords(other, typed.trim()) && other !== typed.trim())}
-              onType={(typed) => { onChange({ name: typed }); }}
-              onPick={(picked) => { onChange({ name: picked }); }}
+              suggest={() => suggestions.map(({ text }) => text)}
+              onType={(typed) => { onChange({ name: typed, linked: typed.trim() ? linked : null }); }}
+              onPick={(text) => {
+                const picked = suggestions.find((suggestion) => suggestion.text === text);
+                onChange({ name: picked?.name ?? text, linked: picked?.linked ?? null });
+              }}
             />
           )}
         </Field>
+      </div>
+      <div className={linked ? "row linked" : "row"}>
+        <span className="facts" aria-live="polite">{linked && `Links to your recipe ${linked.title}`}</span>
+        {linked && (
+          <button type="button" className="button secondary" aria-label={`Remove link from ingredient ${String(number)}`} onClick={() => {
+            onChangeAndFocus({ linked: null }, `[name="name-${key}"]`);
+          }}>Remove link</button>
+        )}
       </div>
       {needsFood && (
         <FoodFields

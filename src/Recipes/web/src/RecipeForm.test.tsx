@@ -22,6 +22,11 @@ const used = {
   ],
   foods: [{ id: 5, name: "Egg, whole, raw", ...macros, weights: { large: 50, small: 38 } }],
 };
+const recipes = [
+  { id: "7", slug: "pizza-dough", title: "Pizza dough" },
+  { id: "8", slug: "pancakes", title: "Pancakes" },
+  { id: "9", slug: "pancakes-2", title: "Pancakes" },
+];
 const findFood = (search: string) => foods.filter(({ name }) => name.toLowerCase().includes(search.toLowerCase()));
 
 beforeEach(async () => {
@@ -30,7 +35,7 @@ beforeEach(async () => {
     : Response.json({ username: "ada", slug: "soup" }, { status: 201 })));
   vi.stubGlobal("fetch", server);
   const routes = [
-    { id: "suggestions", loader: () => ({ tags: ["Baking", "French", "Savory"], ingredients: ["Chicken stock", "Eggs", "Stock"], used }), children: [{ path: "/recipes/new", element: <RecipeForm heading="Add a recipe" /> }] },
+    { id: "suggestions", loader: () => ({ tags: ["Baking", "French", "Savory"], ingredients: ["Chicken stock", "Eggs", "Stock"], recipes, used }), children: [{ path: "/recipes/new", element: <RecipeForm heading="Add a recipe" /> }] },
     { path: "/recipes/ada/soup", element: <p>Saved</p> },
   ];
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/recipes/new"] })} />);
@@ -91,7 +96,7 @@ test("sends everything that is filled in, and leaves out empty rows", async () =
   await screen.findByText("Saved");
   expect(sent()).toEqual({
     title: "Soup", description: "Warm", tags: ["Weeknight", "French"], servings: 4, macros: null,
-    ingredients: [{ amount: 1.5, unit: "liter", amountText: null, toTaste: false, optional: false, name: "stock", food: null }], steps: ["Heat."],
+    ingredients: [{ amount: 1.5, unit: "liter", amountText: null, toTaste: false, optional: false, name: "stock", food: null, linkedRecipeId: null }], steps: ["Heat."],
   });
 });
 
@@ -382,11 +387,12 @@ test("says what is wrong, and moves to the first problem", () => {
   expect(server).not.toHaveBeenCalled();
 });
 
+const suggested = () => [...(screen.queryByRole("listbox", { name: "Suggestions" })?.children ?? [])].map(({ textContent }) => textContent);
+
 test("suggests ingredients while typing a name, and never insists", async () => {
   Element.prototype.scrollIntoView = vi.fn(); // The simulated browser doesn't have it.
   fillInWhatIsNeeded();
   const name = ingredient(1).getByRole<HTMLInputElement>("combobox", { name: "Name" });
-  const suggested = () => [...(screen.queryByRole("listbox", { name: "Suggestions" })?.children ?? [])].map(({ textContent }) => textContent);
   const typeName = (value: string) => { fireEvent.change(name, { target: { value } }); };
 
   fireEvent.click(name);
@@ -409,6 +415,49 @@ test("suggests ingredients while typing a name, and never insists", async () => 
   press("Save recipe");
   await screen.findByText("Saved");
   expect(sent()).toMatchObject({ ingredients: [{ name: "egg wash" }] });
+});
+
+test("links to a recipe only when it is picked", async () => {
+  fillInWhatIsNeeded();
+  const name = ingredient(1).getByLabelText<HTMLInputElement>("Name");
+  const link = () => ingredient(1).queryByText(/^Links to/)?.textContent;
+  fill(1, "Name", "Pizza dough");
+  expect([link(), suggested()]).toEqual([undefined, ["Pizza dough (your recipe)"]]);
+
+  fireEvent.click(screen.getByRole("option", { name: "Pizza dough (your recipe)" }));
+  expect([name.value, link(), suggested()]).toEqual(["Pizza dough", "Links to your recipe Pizza dough", []]);
+  fill(1, "Name", "thin pizza dough"); // Other words for the same recipe.
+  expect(link()).toBe("Links to your recipe Pizza dough");
+
+  press("Remove link from ingredient 1");
+  expect([name.value, link()]).toEqual(["thin pizza dough", undefined]);
+  expect(document.activeElement).toBe(name);
+
+  fill(1, "Name", "pizza");
+  fireEvent.click(screen.getByRole("option", { name: "Pizza dough (your recipe)" }));
+  fill(1, "Name", "pizza"); // It doesn't suggest what it already links to.
+  expect(suggested()).toEqual([]);
+  press("Add an ingredient");
+  fill(2, "Name", "Pizza dough");
+  press("Save recipe");
+  await screen.findByText("Saved");
+  expect(sent()).toMatchObject({ ingredients: [{ name: "pizza", linkedRecipeId: "7" }, { name: "Pizza dough", linkedRecipeId: null }] });
+});
+
+test("tells recipes with the same title apart, and forgets a link with its name", () => {
+  fill(1, "Name", "pancake");
+  expect(suggested()).toEqual(["Pancakes (your recipe, pancakes-2)", "Pancakes (your recipe, pancakes)"]);
+  fireEvent.click(screen.getByRole("option", { name: "Pancakes (your recipe, pancakes-2)" }));
+  expect(ingredient(1).getByText("Links to your recipe Pancakes")).toBeTruthy();
+  fill(1, "Name", "eggs");
+  fill(1, "Name", "egg");
+  fireEvent.click(screen.getByRole("option", { name: "Eggs" })); // Another ingredient altogether.
+  expect(ingredient(1).queryByText(/^Links to/)).toBeNull();
+
+  fill(1, "Name", "pizza");
+  fireEvent.click(screen.getByRole("option", { name: "Pizza dough (your recipe)" }));
+  fill(1, "Name", "");
+  expect(ingredient(1).queryByText(/^Links to/)).toBeNull();
 });
 
 test("refuses more than 20 tags", () => {

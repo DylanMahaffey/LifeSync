@@ -4,11 +4,11 @@ import type { Ingredient } from "./recipes";
 import { byPeople, canScale, describeScale, findScale, readScale, savedAmount, scaleIngredients, writeScale, type ScalableRecipe } from "./scaling";
 
 const ingredient = (amount: number | null, unit: Ingredient["unit"], name: string, others: Partial<Ingredient> = {}): Ingredient =>
-  ({ amount, unit, amountText: null, toTaste: false, optional: false, name, food: null, ...others });
+  ({ amount, unit, amountText: null, toTaste: false, optional: false, name, food: null, linkedRecipeId: null, ...others });
 
 const recipe: ScalableRecipe = {
   id: "1", username: "ada", slug: "pie", title: "Pie", description: null, tags: [],
-  servings: 4, macros: null, macrosWithOptional: [], foods: [], steps: [], updatedAtUtc: "",
+  servings: 4, macros: null, macrosWithOptional: [], foods: [], linkedRecipes: [], usedIn: [], steps: [], updatedAtUtc: "",
   ingredients: [ingredient(500, "gram", "chicken"), ingredient(null, null, "salt", { toTaste: true }), ingredient(0.333, "cup", "milk")],
 };
 

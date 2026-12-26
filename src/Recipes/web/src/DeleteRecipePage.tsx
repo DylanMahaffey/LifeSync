@@ -35,6 +35,7 @@ export function DeleteRecipePage() {
     return <NotFoundPage />;
   }
 
+  const { usedIn } = recipe;
   const confirm = async () => {
     setFailure("");
     setDeleting(true);
@@ -51,6 +52,12 @@ export function DeleteRecipePage() {
     <Page heading={`Delete ${recipe.title}?`} hasErrors={failure !== ""}>
       {failure && <p ref={alert} className="validation-summary-errors" role="alert" tabIndex={-1}>{failure}</p>}
       <p>The recipe will be gone for good. This can't be undone.</p>
+      {usedIn.length > 0 && (
+        <>
+          <p>{usedIn.length === 1 ? "1 of your recipes uses" : `${String(usedIn.length)} of your recipes use`} it as an ingredient. Its name will stay there, but without a link:</p>
+          <ul>{usedIn.map(({ id, slug, title }) => <li key={id}><Link to={recipeAddress({ username: recipe.username, slug })}>{title}</Link></li>)}</ul>
+        </>
+      )}
       <div className="actions">
         <button type="button" className="button danger" disabled={deleting} onClick={() => { void confirm(); }}>
           {deleting ? "Deleting…" : "Delete recipe"}

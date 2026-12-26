@@ -54,7 +54,12 @@ export interface Ingredient {
   name: string;
   /** What to calculate macros with. Null unless the recipe's macros are calculated. */
   food: IngredientFood | null;
+  /** Another recipe of the same person, if that is what the ingredient is. */
+  linkedRecipeId: string | null;
 }
+
+/** Another recipe of the same person. */
+export type RecipeLink = Pick<RecipeSummary, "id" | "slug" | "title">;
 
 /** Which food an ingredient is, and how much of it goes in. It has either an ID or a label. */
 interface IngredientFood {
@@ -74,13 +79,17 @@ export interface Recipe extends RecipeSummary {
   ingredients: Ingredient[];
   /** The foods that the ingredients are. */
   foods: Food[];
+  /** The recipes that the ingredients link to. */
+  linkedRecipes: RecipeLink[];
+  /** The recipes that have this one as an ingredient. */
+  usedIn: RecipeLink[];
   steps: string[];
   /** Says which version this is, so that an edit can't replace a newer one. */
   updatedAtUtc: string;
 }
 
 /** What someone can fill in. The server decides the rest. */
-export type RecipeContent = Omit<Recipe, "id" | "updatedAtUtc" | "macrosWithOptional" | "foods" | keyof RecipeAddress>;
+export type RecipeContent = Omit<Recipe, "id" | "updatedAtUtc" | "macrosWithOptional" | "foods" | "linkedRecipes" | "usedIn" | keyof RecipeAddress>;
 
 /** Whether the macros come from the ingredients, and weren't typed in. */
 export const isCalculated = ({ ingredients }: RecipeContent) => ingredients.some(({ food }) => food !== null);
@@ -109,6 +118,8 @@ export const loadRecipes = async (args: LoaderFunctionArgs) => (await load(args)
 interface Suggestions {
   tags: string[];
   ingredients: string[];
+  /** The person's recipes, which can be ingredients too. */
+  recipes: RecipeLink[];
   used: UsedIngredients;
 }
 
@@ -127,6 +138,7 @@ export async function loadSuggestions({ context }: LoaderFunctionArgs): Promise<
   return {
     tags: knownTags(recipes),
     ingredients: distinct(recipes.flatMap(({ ingredientNames }) => ingredientNames)),
+    recipes,
     used: (used ?? { ingredients: [], foods: [] }) as UsedIngredients,
   };
 }

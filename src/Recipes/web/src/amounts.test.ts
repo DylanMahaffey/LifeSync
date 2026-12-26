@@ -27,7 +27,7 @@ test.each([
   [null, "pinch", "salt", "pinch salt"],
   [null, null, "pepper", "pepper"],
 ] as const)("describes %s %s %s", (amount, unit, name, text) => {
-  expect(describeIngredient({ amount, unit, name, amountText: null, toTaste: false, optional: false, food: null })).toBe(text);
+  expect(describeIngredient({ amount, unit, name, amountText: null, toTaste: false, optional: false, food: null, linkedRecipeId: null })).toBe(text);
 });
 
 test.each([0.125, 0.126, 0.333, 0.334, 0.667, 1.5, 2, 2.05, 250])("reads %d again after writing it", (amount) => {
@@ -39,6 +39,6 @@ test.each([
   [{ amountText: "a handful" }, "basil, a handful"],
   [{ amountText: "a handful", optional: true }, "basil, a handful (optional)"],
 ])("describes basil with %o", (options, text) => {
-  const basil = { amount: null, unit: null, amountText: null, toTaste: false, optional: false, name: "basil", food: null };
+  const basil = { amount: null, unit: null, amountText: null, toTaste: false, optional: false, name: "basil", food: null, linkedRecipeId: null };
   expect(describeIngredient({ ...basil, ...options })).toBe(text);
 });
