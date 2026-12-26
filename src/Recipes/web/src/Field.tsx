@@ -4,16 +4,21 @@ interface FieldProps {
   name: string;
   label: string;
   error: string | undefined;
+  /** How to fill it in, if the label can't say it all. */
+  hint?: string | undefined;
   /** Draws the control. The attributes tie it to its label and its error. */
   children: (attributes: object) => ReactNode;
 }
 
-export function Field({ name, label, error, children }: FieldProps) {
+export function Field({ name, label, error, hint, children }: FieldProps) {
   const errorId = `${name}-error`;
+  const hintId = `${name}-hint`;
+  const description = [hint && hintId, error && errorId].filter(Boolean).join(" ");
   return (
     <div className="field">
       <label htmlFor={name}>{label}</label>
-      {children({ id: name, name, ...(error && { "aria-invalid": true, "aria-describedby": errorId }) })}
+      {hint && <span id={hintId} className="hint">{hint}</span>}
+      {children({ id: name, name, ...(error && { "aria-invalid": true }), ...(description && { "aria-describedby": description }) })}
       {error && <span id={errorId} className="field-validation-error" data-valmsg-for={name}>{error}</span>}
     </div>
   );

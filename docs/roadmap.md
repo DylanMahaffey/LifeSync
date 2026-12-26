@@ -19,9 +19,9 @@ deleting, searching and scaling recipes are built. Putting them on a date comes 
 
 - A landing page that asks people to sign in
 - A dashboard for people who are signed in
-- Add, edit and delete recipes. Each one says whether it is sweet or savory, whether it is cooked or baked, and
-  optionally its cuisine.
-- Search your own recipes by title, one ingredient, sweet or savory, cooking or baking, and cuisine
+- Add, edit and delete recipes. Each one can have tags, such as "Baking" or "Italian". Common ones are suggested, and
+  people can make up their own.
+- Search your own recipes by title, one ingredient and tags
 - Scale a recipe to a number of people, or to the amount you have of one ingredient. The number of servings is
   optional, and a recipe without it, or without any exact amounts, can't be scaled.
 - Put a recipe on a date, so that the calendar has something to show

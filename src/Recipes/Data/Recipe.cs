@@ -13,9 +13,9 @@ public class Recipe
     public string Slug { get; set; } = "";
 
     public string? Description { get; set; }
-    public required Taste Taste { get; set; }
-    public required Method Method { get; set; }
-    public Cuisine? Cuisine { get; set; }
+
+    /// <summary>What kind of recipe it is, like "Baking" or "Italian". People can make up their own.</summary>
+    public List<string> Tags { get; set; } = [];
 
     /// <summary>How many people it feeds. A recipe without this can't be scaled.</summary>
     public int? Servings { get; set; }
@@ -46,16 +46,6 @@ public class Ingredient
 }
 
 // The database and the pages use these names, so renaming one needs a migration. Adding one doesn't.
-
-public enum Taste { Sweet, Savory, Both }
-
-public enum Method { Cooking, Baking, Both }
-
-public enum Cuisine
-{
-    African, American, British, Caribbean, Chinese, EasternEuropean, French, German, Greek, Indian, Italian, Japanese,
-    Korean, LatinAmerican, Mediterranean, Mexican, MiddleEastern, Nordic, Spanish, Thai, Vietnamese, Other,
-}
 
 public enum Unit
 {

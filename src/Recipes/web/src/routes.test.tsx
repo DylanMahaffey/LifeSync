@@ -77,9 +77,7 @@ const soup = {
   slug: "soup",
   title: "Soup",
   description: null,
-  taste: "savory",
-  method: "cooking",
-  cuisine: null,
+  tags: ["Savory", "Weeknight"],
   servings: null,
   ingredients: [{ amount: 0.5, unit: "liter", amountText: null, toTaste: false, optional: false, name: "stock" }],
   steps: ["Heat."],
@@ -87,7 +85,7 @@ const soup = {
 };
 
 /** The same recipe as the list has it. */
-const listed = { id: "1", username: "ada", slug: "soup", title: "Soup", taste: "savory", method: "cooking", cuisine: null, ingredientNames: ["stock"] };
+const listed = { id: "1", username: "ada", slug: "soup", title: "Soup", tags: ["Savory", "Weeknight"], ingredientNames: ["stock"] };
 
 test("lists recipes and opens one", async () => {
   open("/", signedIn, { "/api/recipes/ada": () => Response.json([listed]), "/api/recipes/ada/soup": () => Response.json(soup) });
@@ -101,7 +99,7 @@ test("lists recipes and opens one", async () => {
 
 /** Opens a list with a soup and a cake. */
 function openList(address: string) {
-  const cake = { ...listed, id: "2", slug: "cake", title: "Cake", taste: "sweet", method: "baking", ingredientNames: ["flour"] };
+  const cake = { ...listed, id: "2", slug: "cake", title: "Cake", tags: ["Sweet"], ingredientNames: ["flour"] };
   return open(address, signedIn, {
     "/api/recipes/ada": () => Response.json([listed, cake]),
     "/api/recipes/ada/soup": () => Response.json(soup),
@@ -136,13 +134,42 @@ test("searches by title and ingredient, and clears the search", async () => {
 });
 
 test("still shows a search after opening a recipe and going back", async () => {
-  const router = openList("/recipes/ada?taste=savory&title=soup");
+  const router = openList("/recipes/ada?tag=Savory&title=soup");
   fireEvent.click(await screen.findByRole("link", { name: "Soup" }));
   await heading("Soup");
 
   await act(() => router.navigate(-1));
   await says("Showing 1 of 2 recipes");
-  expect([fieldValue("Title"), fieldValue("Sweet or savory")]).toEqual(["soup", "savory"]);
+  expect(fieldValue("Title")).toBe("soup");
+  expect(screen.getByRole("button", { name: "Remove Savory" })).toBeTruthy();
+});
+
+test("searches by the tags people use, and suggests them in the form", async () => {
+  const router = openList("/recipes/ada");
+  await heading("Your recipes");
+  fireEvent.change(screen.getByLabelText("Tags"), { target: { value: "week" } });
+  fireEvent.click(screen.getByRole("option", { name: "Weeknight" }));
+  fireEvent.change(screen.getByLabelText("Tags"), { target: { value: "savory" } }); // Not added yet, but searched by.
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  await says("Showing 1 of 2 recipes");
+  expect(router.state.location.search).toBe("?tag=Weeknight&tag=Savory");
+  expect(fieldValue("Tags")).toBe("");
+
+  fireEvent.click(screen.getByRole("link", { name: "Add a recipe" }));
+  await heading("Add a recipe");
+  fireEvent.change(screen.getByLabelText("Tags (optional)"), { target: { value: "week" } });
+  expect(screen.getByRole("option", { name: "Weeknight" })).toBeTruthy();
+});
+
+test.each([404, 500])("still opens the form, with the common tags, when the list answers %i", async (status) => {
+  const answers = { "/api/recipes/ada": () => new Response(null, { status }), "/api/recipes/ada/soup": () => Response.json(soup) };
+  const router = open("/recipes/new", signedIn, answers);
+  await heading("Add a recipe");
+  fireEvent.change(screen.getByLabelText("Tags (optional)"), { target: { value: "ital" } });
+  expect(screen.getByRole("option", { name: "Italian" })).toBeTruthy();
+
+  await act(() => router.navigate("/recipes/ada/soup/edit"));
+  await heading("Edit Soup");
 });
 
 test("goes back to the search before, and not to the same one twice", async () => {
@@ -180,7 +207,7 @@ const stew = {
   ...soup,
   title: "Stew",
   description: "Warm",
-  cuisine: "french",
+  tags: [],
   servings: 4,
   ingredients: [
     ...soup.ingredients,

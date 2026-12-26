@@ -22,7 +22,7 @@ function SavedRecipe({ recipe }: { recipe: Recipe }) {
   const ingredients = scale ? scaleIngredients(recipe, scale) : recipe.ingredients;
   return (
     <Page heading={title} hasErrors={hasErrors}>
-      <RecipeFacts recipe={recipe} />
+      <RecipeFacts tags={recipe.tags} />
       <div className="actions">
         <Link className="button" to={`${recipeAddress(recipe)}/edit`}>Edit recipe</Link>
         <Link className="button secondary" to={`${recipeAddress(recipe)}/delete`}>Delete recipe</Link>

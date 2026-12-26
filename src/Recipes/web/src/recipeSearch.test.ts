@@ -3,14 +3,14 @@ import { emptySearch, findRecipes, readSearch, writeSearch, type RecipeSearch } 
 import type { ListedRecipe } from "./recipes";
 
 const recipe = (title: string, kind: Partial<ListedRecipe>): ListedRecipe => ({
-  id: title, username: "ada", slug: "", title, taste: "savory", method: "cooking", cuisine: null, ingredientNames: [], ...kind,
+  id: title, username: "ada", slug: "", title, tags: ["Savory"], ingredientNames: [], ...kind,
 });
 
 const recipes = [
   recipe("Mom's Tomato Soup", { ingredientNames: ["Tomatoes", "Chicken stock"] }),
-  recipe("Crème brûlée", { taste: "sweet", method: "baking", cuisine: "french", ingredientNames: ["Heavy cream", "Eggs"] }),
-  recipe("Shrimp pancakes", { taste: "both", method: "both", cuisine: "korean", ingredientNames: ["Shrimp", "Flour", "Chicken eggs"] }),
-  recipe("がんも", { cuisine: "japanese" }),
+  recipe("Crème brûlée", { tags: ["Sweet", "Baking", "French"], ingredientNames: ["Heavy cream", "Eggs"] }),
+  recipe("Shrimp pancakes", { tags: ["Sweet", "Savory", "Korean", "Crowd-pleaser"], ingredientNames: ["Shrimp", "Flour", "Chicken eggs"] }),
+  recipe("がんも", { tags: [] }),
 ];
 
 const [soup, creme, pancakes, ganmo] = recipes.map(({ title }) => title);
@@ -33,23 +33,24 @@ test.each<[Partial<RecipeSearch>, (string | undefined)[]]>([
   [{ ingredient: "tomato" }, [soup]],
   [{ ingredient: "stock chicken" }, [soup]],
   [{ ingredient: "chicken tomatoes" }, []], // Two ingredients, not one.
-  [{ taste: "sweet" }, [creme, pancakes]],
-  [{ taste: "savory" }, [soup, pancakes, ganmo]],
-  [{ method: "baking" }, [creme, pancakes]],
-  [{ cuisine: "french" }, [creme]],
-  [{ ingredient: "chicken", taste: "sweet", cuisine: "korean" }, [pancakes]],
+  [{ tags: ["Sweet"] }, [creme, pancakes]],
+  [{ tags: ["Sweet", "Savory"] }, [pancakes]], // Every tag, not just one.
+  [{ tags: ["crowd-PLEASER"] }, [pancakes]],
+  [{ tags: ["Sweet", "Thai"] }, []],
+  [{ tags: ["Kor"] }, []], // Whole tags only.
+  [{ ingredient: "chicken", tags: ["Korean"] }, [pancakes]],
 ])("finds recipes by %o", (search, titles) => {
   expect(findRecipes(recipes, { ...emptySearch, ...search }).map(({ title }) => title)).toEqual(titles);
 });
 
 test("keeps a search in the address", () => {
-  const search: RecipeSearch = { title: "salt & pepper", ingredient: "crème", taste: "sweet", method: "baking", cuisine: "french" };
+  const search: RecipeSearch = { title: "salt & pepper", ingredient: "crème", tags: ["Sweet", "Salt & pepper, please"] };
 
   expect(readSearch(new URLSearchParams(writeSearch(search)))).toEqual(search);
   expect(writeSearch({ ...emptySearch, title: " soup " })).toBe("?title=soup");
   expect(writeSearch({ ...emptySearch, title: " " })).toBe("");
 });
 
-test("leaves out choices that don't exist", () => {
-  expect(readSearch(new URLSearchParams("?taste=both&method=toString&cuisine=martian&page=2"))).toEqual(emptySearch);
+test("leaves out empty and repeated tags, and searches from before there were tags", () => {
+  expect(readSearch(new URLSearchParams("?tag=Thai&tag=&tag=+thai&taste=sweet&page=2"))).toEqual({ ...emptySearch, tags: ["Thai"] });
 });

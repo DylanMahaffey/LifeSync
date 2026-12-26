@@ -5,6 +5,7 @@ import { RecipeFacts } from "./RecipeFacts";
 import { recipeAddress, type ListedRecipe } from "./recipes";
 import { findRecipes, readSearch, writeSearch } from "./recipeSearch";
 import { SearchForm } from "./SearchForm";
+import { knownTags } from "./tags";
 
 export function DashboardPage() {
   const recipes = useLoaderData<ListedRecipe[] | null>();
@@ -18,7 +19,7 @@ export function DashboardPage() {
       <p><Link className="button" to="/recipes/new">Add a recipe</Link></p>
       {recipes.length === 0 ? <p>You don't have any recipes yet.</p> : (
         <>
-          <SearchForm />
+          <SearchForm known={knownTags(recipes)} />
           <Results recipes={recipes} address={address} />
         </>
       )}
@@ -41,7 +42,7 @@ function Results({ recipes, address }: { recipes: ListedRecipe[]; address: URLSe
           {found.map((recipe) => (
             <li key={recipe.id}>
               <h2><Link to={recipeAddress(recipe)}>{recipe.title}</Link></h2>
-              <RecipeFacts recipe={recipe} />
+              <RecipeFacts tags={recipe.tags} />
             </li>
           ))}
         </ul>

@@ -37,7 +37,7 @@ public static class RecipeEndpoints
         return TypedResults.Ok(await Own(db.Recipes, user)
             .OrderByDescending(recipe => recipe.CreatedAtUtc)
             .Select(recipe => new RecipeSummary(
-                recipe.Id, person.Username, recipe.Slug, recipe.Title, recipe.Taste, recipe.Method, recipe.Cuisine,
+                recipe.Id, person.Username, recipe.Slug, recipe.Title, recipe.Tags,
                 recipe.Ingredients.Select(ingredient => ingredient.Name).ToList()))
             .ToListAsync(cancellationToken));
     }
@@ -57,8 +57,8 @@ public static class RecipeEndpoints
             .SingleOrDefaultAsync(cancellationToken);
         return recipe is null
             ? TypedResults.NotFound()
-            : TypedResults.Ok(new RecipeDetails(recipe.Id, person.Username, recipe.Slug, recipe.Title, recipe.Description, recipe.Taste, recipe.Method,
-                recipe.Cuisine, recipe.Servings, recipe.Ingredients, recipe.Steps,
+            : TypedResults.Ok(new RecipeDetails(recipe.Id, person.Username, recipe.Slug, recipe.Title, recipe.Description,
+                recipe.Tags, recipe.Servings, recipe.Ingredients, recipe.Steps,
                 recipe.UpdatedAtUtc));
     }
 
@@ -139,9 +139,7 @@ public sealed record RecipeSummary(
     string Username,
     string Slug,
     string Title,
-    Taste Taste,
-    Method Method,
-    Cuisine? Cuisine,
+    IReadOnlyList<string> Tags,
     IReadOnlyList<string> IngredientNames);
 
 public sealed record RecipeDetails(
@@ -150,9 +148,7 @@ public sealed record RecipeDetails(
     string Slug,
     string Title,
     string? Description,
-    Taste Taste,
-    Method Method,
-    Cuisine? Cuisine,
+    IReadOnlyList<string> Tags,
     int? Servings,
     IReadOnlyList<Ingredient> Ingredients,
     IReadOnlyList<string> Steps,
