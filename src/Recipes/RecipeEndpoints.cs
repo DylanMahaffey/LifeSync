@@ -58,11 +58,16 @@ public static class RecipeEndpoints
             .Where(address => address.OwnerId == person.Id && address.Slug == normalized)
             .Select(address => address.Recipe)
             .SingleOrDefaultAsync(cancellationToken);
-        return recipe is null
-            ? TypedResults.NotFound()
-            : TypedResults.Ok(new RecipeDetails(recipe.Id, person.Username, recipe.Slug, recipe.Title, recipe.Description,
-                recipe.Tags, recipe.Servings, recipe.Macros, [.. MacroCalculator.CalculateOptional(recipe)],
-                recipe.Ingredients, FindFoods(recipe.Ingredients), recipe.Steps, recipe.UpdatedAtUtc));
+        if (recipe is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var linkedRecipes = await db.CheckLinksAsync(recipe, cancellationToken);
+        var usedIn = await db.ListUsesAsync(recipe, cancellationToken);
+        return TypedResults.Ok(new RecipeDetails(recipe.Id, person.Username, recipe.Slug, recipe.Title, recipe.Description,
+            recipe.Tags, recipe.Servings, recipe.Macros, [.. MacroCalculator.CalculateOptional(recipe)],
+            recipe.Ingredients, FindFoods(recipe.Ingredients), linkedRecipes, usedIn, recipe.Steps, recipe.UpdatedAtUtc));
     }
 
     /// <summary>
@@ -87,19 +92,26 @@ public static class RecipeEndpoints
     private static List<Food> FindFoods(IEnumerable<Ingredient> ingredients) =>
         [.. ingredients.Select(ingredient => ingredient.Food?.Id).OfType<int>().Distinct().Select(FoodSearch.Get).OfType<Food>()];
 
-    private static async Task<Created<SavedRecipe>> AddAsync(
+    private static async Task<Results<Created<SavedRecipe>, ValidationProblem>> AddAsync(
         RecipeInput input, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
     {
         var recipe = input.ToRecipe(OwnerId(user));
         db.Add(recipe);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (await db.FindLinkProblemAsync(recipe, cancellationToken) is { } problem)
+        {
+            return RefuseIngredients(problem);
+        }
+
         await db.SaveWithNewAddressAsync(recipe, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         var username = Username(user);
         return TypedResults.Created(
             $"/api/recipes/{username}/{Uri.EscapeDataString(recipe.Slug)}", new SavedRecipe(username, recipe.Slug));
     }
 
     // A conflict means that the recipe was changed or deleted somewhere else after this person opened it.
-    private static async Task<Results<Ok<SavedRecipe>, NotFound, Conflict>> EditAsync(
+    private static async Task<Results<Ok<SavedRecipe>, NotFound, Conflict, ValidationProblem>> EditAsync(
         Guid id, RecipeEdit edit, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
     {
         var recipe = await Own(db.Recipes, user).SingleOrDefaultAsync(recipe => recipe.Id == id, cancellationToken);
@@ -112,6 +124,12 @@ public static class RecipeEndpoints
         var oldTitle = recipe.Title;
         edit.Recipe!.CopyTo(recipe);
         recipe.UpdatedAtUtc = DateTime.UtcNow;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (await db.FindLinkProblemAsync(recipe, cancellationToken) is { } problem)
+        {
+            return RefuseIngredients(problem);
+        }
+
         try
         {
             if (Slugs.From(recipe.Title) == Slugs.From(oldTitle))
@@ -123,6 +141,7 @@ public static class RecipeEndpoints
                 await db.SaveWithNewAddressAsync(recipe, cancellationToken);
             }
 
+            await transaction.CommitAsync(cancellationToken);
             return TypedResults.Ok(new SavedRecipe(Username(user), recipe.Slug));
         }
         catch (DbUpdateConcurrencyException)
@@ -131,6 +150,11 @@ public static class RecipeEndpoints
         }
     }
 
+    /// <summary>Says why in the same way as the rules in <see cref="RecipeInput"/>.</summary>
+    private static ValidationProblem RefuseIngredients(string reason) =>
+        TypedResults.ValidationProblem(new Dictionary<string, string[]> { [nameof(RecipeInput.Ingredients)] = [reason] });
+
+    // Recipes that use this one keep the link, which CheckLinksAsync ignores from then on.
     private static async Task<Results<NoContent, NotFound>> DeleteAsync(
         Guid id, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
     {
@@ -179,6 +203,8 @@ public sealed record RecipeDetails(
     IReadOnlyList<MacrosWith> MacrosWithOptional,
     IReadOnlyList<Ingredient> Ingredients,
     IReadOnlyList<Food> Foods,
+    IReadOnlyList<RecipeLink> LinkedRecipes,
+    IReadOnlyList<RecipeLink> UsedIn,
     IReadOnlyList<string> Steps,
     DateTime UpdatedAtUtc);
 

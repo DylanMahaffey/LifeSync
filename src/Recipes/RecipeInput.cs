@@ -118,7 +118,8 @@ public sealed record IngredientInput(
     bool ToTaste,
     bool Optional,
     [Required, StringLength(200)] string? Name,
-    IngredientFoodInput? Food) : IValidatableObject
+    IngredientFoodInput? Food,
+    Guid? LinkedRecipeId) : IValidatableObject
 {
     private bool HasAmountText => !string.IsNullOrWhiteSpace(AmountText);
 
@@ -140,6 +141,7 @@ public sealed record IngredientInput(
         Optional = Optional,
         Name = Name!.Trim(),
         Food = Food?.ToFood(),
+        LinkedRecipeId = LinkedRecipeId,
     };
 }
 
