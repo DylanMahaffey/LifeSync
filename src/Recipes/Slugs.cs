@@ -13,9 +13,16 @@ public static class Slugs
 
     public static string From(string title)
     {
+        var result = Shorten(Simplify(title)).Trim('-');
+        return result.Length == 0 ? "recipe" : result;
+    }
+
+    /// <summary>The words in small letters, without accents on Latin letters, and with a dash between them.</summary>
+    public static string Simplify(string text)
+    {
         var slug = new StringBuilder();
         var followsLatin = false;
-        foreach (var rune in title.Normalize(NormalizationForm.FormD).ToLowerInvariant().EnumerateRunes())
+        foreach (var rune in text.Normalize(NormalizationForm.FormD).ToLowerInvariant().EnumerateRunes())
         {
             // Accents are separate characters here. Latin letters can lose them, but in other alphabets they are part of
             // the letter: without them, "が" would become "か".
@@ -38,8 +45,7 @@ public static class Slugs
             }
         }
 
-        var result = Shorten(slug.ToString().Normalize()).Trim('-');
-        return result.Length == 0 ? "recipe" : result;
+        return slug.ToString().Normalize();
     }
 
     /// <summary>Finds a recipe however its address was typed.</summary>

@@ -5,6 +5,11 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Remove="Foods/**" />
+    <EmbeddedResource Include="Foods/foods.json" LogicalName="foods.json" />
+  </ItemGroup>
+
   <!-- The pages are written in React, in the web folder. Every build turns them into plain files in wwwroot. -->
   <ItemGroup>
     <WebSource Include="web/**" Exclude="web/node_modules/**" />

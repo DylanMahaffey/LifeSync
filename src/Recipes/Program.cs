@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.EntityFrameworkCore;
 using Recipes;
 using Recipes.Data;
+using Recipes.Foods;
 
 var builder = WebApplication.CreateBuilder(args);
 var login = builder.Configuration.GetSection("Login"); // Authority, ClientId, ClientSecret
@@ -105,6 +106,7 @@ app.MapGet("/api/me", (ClaimsPrincipal user) => new
     Username = user.FindFirstValue("preferred_username"),
 });
 app.MapRecipes();
+app.MapFoods();
 
 app.MapGet("/sign-in", () => Results.Challenge(
     new AuthenticationProperties { RedirectUri = "/" }, [OpenIdConnectDefaults.AuthenticationScheme]));
