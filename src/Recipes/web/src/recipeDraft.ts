@@ -1,8 +1,9 @@
-import { formatAmount, parseAmount, parseServings } from "./amounts";
-import { hasMacros, noMeasures, parseGrams, weigh, type Food } from "./foods";
+import { exactAmount, formatAmount, parseAmount, parseServings } from "./amounts";
+import { hasMacros, isWeight, noMeasures, parseGrams, roundGrams, weigh, type Food } from "./foods";
 import { isGrams, macroKeys, parseMacro, type Macros } from "./macros";
-import { isCalculated, type Ingredient, type Recipe, type RecipeContent } from "./recipes";
+import { isCalculated, type Ingredient, type Recipe, type RecipeContent, type UsedIngredients } from "./recipes";
 import { addTag, mostTags } from "./tags";
+import { simplify } from "./text";
 
 /** One row of a list. The key stays the same when other rows are removed. */
 type Row<T> = T & { key: string };
@@ -19,6 +20,8 @@ interface FoodDraft {
   /** What its label says, when that is typed in instead. */
   label: Record<"grams" | keyof Macros, string> | null;
   grams: string;
+  /** Whether it was filled in from the person's other recipes, and not changed since. */
+  isRemembered: boolean;
 }
 
 /** An ingredient as it is being typed. Only the fields of its amount type are shown and saved. */
@@ -54,8 +57,10 @@ export interface Draft {
 /** Messages by the name of the field they are about. */
 export type Errors = Partial<Record<string, string>>;
 
+const newFood = (): FoodDraft => ({ search: "", chosen: null, label: null, grams: "", isRemembered: false });
+
 export const newIngredient = (): Draft["ingredients"][number] =>
-  ({ key: crypto.randomUUID(), allOptions: false, amountType: "exact", amount: "", unit: "", amountText: "", optional: false, name: "", food: { search: "", chosen: null, label: null, grams: "" } });
+  ({ key: crypto.randomUUID(), allOptions: false, amountType: "exact", amount: "", unit: "", amountText: "", optional: false, name: "", food: newFood() });
 
 export const newStep = (): Draft["steps"][number] => ({ key: crypto.randomUUID(), text: "" });
 
@@ -88,6 +93,7 @@ function draftFood(saved: Ingredient["food"], foods: Food[]): FoodDraft {
     chosen,
     label: label ? { grams: String(label.grams), ...eachMacro((macro) => String(label[macro])) } : null,
     grams: String(saved?.grams ?? ""),
+    isRemembered: false,
   };
 }
 
@@ -95,21 +101,60 @@ function draftFood(saved: Ingredient["food"], foods: Food[]): FoodDraft {
 export const exactPart = ({ amountType, amount, unit }: IngredientDraft) =>
   amountType === "exact" ? { amount: parseAmount(amount), unit: unit || null } : { amount: null, unit: null };
 
+const isSameSource = (food: FoodDraft, other: FoodDraft) =>
+  food.chosen?.id === other.chosen?.id && (food.label === null) === (other.label === null);
+
+/** What the person used before for an ingredient with this name, newest first. */
+const findUsed = (name: string, { ingredients, foods }: UsedIngredients) =>
+  ingredients.filter((used) => simplify(used.name) === simplify(name.trim())).map((used) => ({ ...used, food: draftFood(used.food, foods) }));
+
+/**
+ * What an ingredient weighs, as text for its field. If the person said before what this food weighs in this unit, that
+ * counts, unless the unit is a weight itself. Empty when it isn't clear.
+ */
+function weighIngredient(row: IngredientDraft, used: UsedIngredients) {
+  const { amount, unit } = exactPart(row);
+  const measured = row.food.label ? noMeasures : row.food.chosen;
+  if (!measured || amount === null) {
+    return "";
+  }
+
+  const before = isWeight(unit) ? undefined : findUsed(row.name, used)
+    .find((other) => other.unit === unit && other.amount !== null && other.food.grams !== "" && isSameSource(other.food, row.food));
+  const grams = before?.amount
+    ? roundGrams(Number(before.food.grams) / exactAmount(before.amount) * exactAmount(amount))
+    : weigh(measured, amount, unit);
+  return String(grams ?? "");
+}
+
+/** Fills in the food that the person used before for this name. Leaves a food alone that they looked up themselves. */
+export function recallFood(row: Draft["ingredients"][number], used: UsedIngredients): Draft["ingredients"][number] {
+  const { isRemembered, chosen, label, search } = row.food;
+  if (!isRemembered && (chosen || label || search)) {
+    return row;
+  }
+
+  const [last] = findUsed(row.name, used);
+  const recalled = { ...row, food: last ? { ...last.food, isRemembered: true } : newFood() };
+  return { ...recalled, food: { ...recalled.food, grams: weighIngredient(recalled, used) } };
+}
+
 /**
  * Changes an ingredient. Its weight is worked out again when its amount or food changes, and emptied when that isn't
  * possible, so that an old weight never stays behind.
  */
-export function changeIngredient(row: Draft["ingredients"][number], changes: Partial<IngredientDraft>): Draft["ingredients"][number] {
-  const changed = { ...row, ...changes };
-  const { chosen, label } = changed.food;
-  const isSameFood = chosen === row.food.chosen && (label === null) === (row.food.label === null);
-  if (isSameFood && (["amountType", "amount", "unit"] as const).every((part) => changed[part] === row[part])) {
-    return changed;
+export function changeIngredient(
+  row: Draft["ingredients"][number], changes: Partial<IngredientDraft>, used: UsedIngredients,
+): Draft["ingredients"][number] {
+  const changed = { ...row, ...changes, food: changes.food ? { ...changes.food, isRemembered: false } : row.food };
+  if (changed.name !== row.name) {
+    return recallFood(changed, used);
   }
 
-  const { amount, unit } = exactPart(changed);
-  const measured = label ? noMeasures : chosen;
-  return { ...changed, food: { ...changed.food, grams: String((measured && weigh(measured, amount, unit)) ?? "") } };
+  const isSameAmount = (["amountType", "amount", "unit"] as const).every((part) => changed[part] === row[part]);
+  return isSameAmount && isSameSource(changed.food, row.food)
+    ? changed
+    : { ...changed, food: { ...changed.food, grams: weighIngredient(changed, used) } };
 }
 
 /** A saved recipe, ready to be changed. Everything that is filled in is shown. */

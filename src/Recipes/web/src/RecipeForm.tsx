@@ -5,7 +5,7 @@ import { Choice, Field } from "./Field";
 import { IngredientFields } from "./IngredientFields";
 import { MacroFields } from "./MacroFields";
 import { Page } from "./Page";
-import { changeIngredient, checkDraft, draftOf, macroSources, newDraft, newIngredient, newStep, type Draft, type Errors } from "./recipeDraft";
+import { changeIngredient, checkDraft, draftOf, macroSources, newDraft, newIngredient, newStep, recallFood, type Draft, type Errors } from "./recipeDraft";
 import { isCalculated, recipeAddress, saveRecipe, useSuggestions, type Recipe, type RecipeAddress, type RecipeContent } from "./recipes";
 import { TagField } from "./TagField";
 
@@ -57,6 +57,8 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
   const { macroSource, macros } = draft;
 
   const change = (changes: Partial<Draft>) => { setDraft({ ...draft, ...changes }); };
+
+  const calculate = () => { change({ macroSource: "calculated", ingredients: draft.ingredients.map((row) => recallFood(row, known.used)) }); };
 
   /** Makes a change, then moves focus to where the person will go on. */
   const changeAndFocus = (update: () => void, selector: string) => {
@@ -118,7 +120,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
         {macroSource ? (
           <fieldset className="macros">
             <legend>Macros per serving</legend>
-            <Choice name="macroSource" label="Where they come from" hint={macroSource === "calculated" ? "Each ingredient below needs a food and a weight. Optional ones can go without." : undefined} error={errors["macroSource"]} choices={macroSources} value={macroSource} onChange={(value) => { change({ macroSource: value }); }} />
+            <Choice name="macroSource" label="Where they come from" hint={macroSource === "calculated" ? "Each ingredient below needs a food and a weight. Optional ones can go without." : undefined} error={errors["macroSource"]} choices={macroSources} value={macroSource} onChange={(value) => { if (value === "calculated") { calculate(); } else { change({ macroSource: value }); } }} />
             {macroSource === "typed" && (
               <div className="row">
                 <MacroFields values={macros} errors={errors} onChange={(changes) => { change({ macros: { ...macros, ...changes } }); }} />
@@ -130,14 +132,14 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
           </fieldset>
         ) : (
           <button type="button" id="add-macros" className="button secondary" onClick={() => {
-            changeAndFocus(() => { change({ macroSource: "calculated" }); }, "[name=macroSource]");
+            changeAndFocus(calculate, "[name=macroSource]");
           }}>Add macros</button>
         )}
 
         <h2>Ingredients</h2>
         {draft.ingredients.map((ingredient, index) => {
           const { key } = ingredient;
-          const update = (changes: Partial<typeof ingredient>) => { change({ ingredients: changeRow(draft.ingredients, key, changeIngredient(ingredient, changes)) }); };
+          const update = (changes: Partial<typeof ingredient>) => { change({ ingredients: changeRow(draft.ingredients, key, changeIngredient(ingredient, changes, known.used)) }); };
           return (
             <IngredientFields
               key={key}

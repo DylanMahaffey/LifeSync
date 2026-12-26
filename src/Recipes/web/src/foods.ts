@@ -68,6 +68,9 @@ function weighVolume(food: Measured, unit: Unit) {
 /** Small amounts, like a teaspoon of pepper, keep two decimals. */
 export const roundGrams = (grams: number) => Number(grams.toFixed(grams < 1 ? 2 : 1));
 
+/** Whether a unit is a weight, so that it is the same for every food. */
+export const isWeight = (unit: Unit | null) => unit !== null && unit in gramsPerUnit;
+
 /** What an amount weighs in grams. Null when that isn't clear, because a guess could be far off. */
 export function weigh(food: Measured, amount: number | null, unit: Unit | null) {
   const one = unit && (gramsPerUnit[unit] ?? weighExactly(food, unit) ?? weighVolume(food, unit));

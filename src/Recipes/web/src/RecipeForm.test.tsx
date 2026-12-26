@@ -12,6 +12,16 @@ const foods = [
   { id: 3, name: "Onions, raw", ...macros, weights: { small: 70, large: 150 } },
   { id: 4, name: "Salt, table", calories: 0, protein: 0, carbs: 0, fat: 0, weights: { tsp: 6 } },
 ];
+/** What was calculated with before: 2 eggs weighed 100 g. */
+const plain = { amountText: null, toTaste: false, optional: false };
+const label = { grams: 30, calories: 120, protein: 1.5, carbs: 1, fat: 12 };
+const used = {
+  ingredients: [
+    { ...plain, name: "Eggs", amount: 2, unit: null, food: { id: 5, label: null, grams: 100 } },
+    { ...plain, name: "Cream cheese", amount: 1, unit: "cup", food: { id: null, label, grams: 225 } },
+  ],
+  foods: [{ id: 5, name: "Egg, whole, raw", ...macros, weights: { large: 50, small: 38 } }],
+};
 const findFood = (search: string) => foods.filter(({ name }) => name.toLowerCase().includes(search.toLowerCase()));
 
 beforeEach(async () => {
@@ -20,7 +30,7 @@ beforeEach(async () => {
     : Response.json({ username: "ada", slug: "soup" }, { status: 201 })));
   vi.stubGlobal("fetch", server);
   const routes = [
-    { id: "suggestions", loader: () => ({ tags: ["Baking", "French", "Savory"], ingredients: ["Chicken stock", "Eggs", "Stock"] }), children: [{ path: "/recipes/new", element: <RecipeForm heading="Add a recipe" /> }] },
+    { id: "suggestions", loader: () => ({ tags: ["Baking", "French", "Savory"], ingredients: ["Chicken stock", "Eggs", "Stock"], used }), children: [{ path: "/recipes/new", element: <RecipeForm heading="Add a recipe" /> }] },
     { path: "/recipes/ada/soup", element: <p>Saved</p> },
   ];
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/recipes/new"] })} />);
@@ -259,6 +269,35 @@ test("can search for a food again instead of using a label", async () => {
   await pickFood(1);
   expect(weight(1)).toBe("125");
   expect(screen.queryByRole("button", { name: /^Copy from its label/ })).toBeNull();
+});
+
+test("remembers the food and the weight of an ingredient", async () => {
+  startCalculating("3", "", "eggs"); // Named before the macros were added.
+  const food = () => ingredient(1).getByLabelText<HTMLInputElement>("Food");
+  expect([food().value, weight(1)]).toEqual(["Egg, whole, raw", "150"]);
+  expect(screen.getByText("Filled in from your other recipes.")).toBeTruthy();
+  fill(1, "Unit", "pound");
+  expect(weight(1)).toBe("1360.8"); // A pound is a pound.
+  fill(1, "Unit", "cup");
+  expect(weight(1)).toBe("");
+
+  fill(1, "Name", "eggplant");
+  expect(food().value).toBe(""); // It isn't an egg after all.
+  fill(1, "Name", "cream cheese");
+  fill(1, "Amount", "2");
+  expect(screen.getByRole("group", { name: "One serving, from the label in your other recipes" })).toBeTruthy();
+  expect(ingredient(1).getByLabelText<HTMLInputElement>("Serving size (g)").value).toBe("30");
+  expect(weight(1)).toBe("450");
+  press("Save recipe");
+  await screen.findByText("Saved");
+  expect(sent()).toMatchObject({ ingredients: [{ name: "cream cheese", food: { id: null, label, grams: 450 } }] });
+});
+
+test("never replaces a food that someone picked", async () => {
+  startCalculating("1", "cup", "flour");
+  await pickFood(1);
+  fill(1, "Name", "eggs");
+  expect(ingredient(1).getByLabelText<HTMLInputElement>("Food").value).toBe("Wheat flour");
 });
 
 test("only accepts a food that was picked", async () => {

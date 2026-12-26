@@ -109,14 +109,26 @@ export const loadRecipes = async (args: LoaderFunctionArgs) => (await load(args)
 interface Suggestions {
   tags: string[];
   ingredients: string[];
+  used: UsedIngredients;
+}
+
+/** What the person last calculated each of their ingredients with, newest first. */
+export interface UsedIngredients {
+  ingredients: Ingredient[];
+  foods: Food[];
 }
 
 /** Only the common tags if the person's recipes can't be loaded, so that the form still opens. */
 export async function loadSuggestions({ context }: LoaderFunctionArgs): Promise<Suggestions> {
   const username = findUsername(context);
-  const answer = username === null ? null : await getJson(`/api${recipesAddress(username)}`).catch(() => null);
+  const load = (address: string) => (username === null ? null : getJson(address).catch(() => null));
+  const [answer, used] = await Promise.all([load(`/api${recipesAddress(username ?? "")}`), load("/api/ingredients")]);
   const recipes = (answer ?? []) as ListedRecipe[];
-  return { tags: knownTags(recipes), ingredients: distinct(recipes.flatMap(({ ingredientNames }) => ingredientNames)) };
+  return {
+    tags: knownTags(recipes),
+    ingredients: distinct(recipes.flatMap(({ ingredientNames }) => ingredientNames)),
+    used: (used ?? { ingredients: [], foods: [] }) as UsedIngredients,
+  };
 }
 
 export const useSuggestions = () => useRouteLoaderData("suggestions") as Suggestions;

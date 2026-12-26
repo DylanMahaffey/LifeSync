@@ -121,6 +121,29 @@ public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFa
         }
     }
 
+    [Fact]
+    public async Task The_last_food_of_each_ingredient_is_remembered_for_its_owner()
+    {
+        var http = app.SignedIn();
+        await SaveAndOpenAsync(http, Recipe(OneGarlic("Garlic", 3, "clove"), OneGarlic("garlic", 100, "cup"), Ingredient("Cheese", Label(9))));
+        await SaveAndOpenAsync(http, Recipe(OneGarlic("GARLIC", 4, "clove")));
+        var withoutMacros = Recipe(Ingredient("Garlic", null), Ingredient("Bread", null));
+        await SaveAndOpenAsync(http, withoutMacros);
+
+        var used = (await http.GetFromJsonAsync<JsonObject>("/api/ingredients", TestContext.Current.CancellationToken))!;
+        Assert.Equal(
+            [("GARLIC", 4m), ("garlic", 100m), ("Cheese", 9m)],
+            used["ingredients"]!.AsArray().Select(each => (each!["name"]!.GetValue<string>(), each["food"]!["grams"]!.GetValue<decimal>())));
+        Assert.Equal("Garlic, raw", Assert.Single(used["foods"]!.AsArray())!["name"]!.GetValue<string>());
+
+        var other = (await app.SignedIn().GetFromJsonAsync<JsonObject>("/api/ingredients", TestContext.Current.CancellationToken))!;
+        Assert.Empty(other["ingredients"]!.AsArray());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.SignedOut().GetAsync("/api/ingredients", TestContext.Current.CancellationToken)).StatusCode);
+
+        static JsonObject OneGarlic(string name, double grams, string unit) =>
+            With(With(Ingredient(name, Food(Garlic, grams)), "amount", 1), "unit", unit);
+    }
+
     public static TheoryData<string, string, string?> Mistakes => new()
     {
         { "no weight", Foods(Food(Garlic, null)), null },

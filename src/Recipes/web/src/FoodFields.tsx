@@ -45,7 +45,7 @@ interface FoodFieldsProps {
 
 /** Asks which food an ingredient is, or what its label says, and then what it weighs, to calculate macros with. */
 export function FoodFields({ ingredient, number, errors, onChange, onChangeAndFocus }: FoodFieldsProps) {
-  const { key, food: { chosen, label, grams } } = ingredient;
+  const { key, food: { chosen, label, grams, isRemembered } } = ingredient;
   const { amount, unit } = exactPart(ingredient);
   const measures = chosen && weigh(chosen, amount, unit) === null ? describeMeasures(chosen, unit) : "";
   const start = `label-${key}-`;
@@ -53,7 +53,7 @@ export function FoodFields({ ingredient, number, errors, onChange, onChangeAndFo
     <>
       {label && (
         <fieldset className="label">
-          <legend>One serving, from the food's label</legend>
+          <legend>One serving, from {isRemembered ? "the label in your other recipes" : "the food's label"}</legend>
           <div className="row">
             <Field name={`${start}grams`} label="Serving size (g)" error={errors[`${start}grams`]}>
               {(attributes) => <input {...attributes} required inputMode="decimal" maxLength={10} value={label.grams} onChange={(event) => { onChange({ label: { ...label, grams: event.target.value } }); }} />}
@@ -91,11 +91,11 @@ interface FoodFieldProps {
 }
 
 /** Searches the foods, and picks one. */
-function FoodField({ ingredient: { key, name, optional, food: { search, chosen } }, error, onChange }: FoodFieldProps) {
+function FoodField({ ingredient: { key, name, optional, food: { search, chosen, isRemembered } }, error, onChange }: FoodFieldProps) {
   const [hasFocus, setHasFocus] = useState(false);
   const foods = useFoods(hasFocus && !chosen ? search.trim() || name.trim() : "");
   return (
-    <Field name={`food-${key}`} label={optional ? "Food (optional)" : "Food"} hint={chosen ? undefined : "Type to search, or press the down arrow for foods like the name."} error={error}>
+    <Field name={`food-${key}`} label={optional ? "Food (optional)" : "Food"} hint={isRemembered && chosen ? "Filled in from your other recipes." : chosen ? undefined : "Type to search, or press the down arrow for foods like the name."} error={error}>
       {(attributes) => (
         <div onFocus={() => { setHasFocus(true); }} onBlur={() => { setHasFocus(false); }}>
           <SuggestingInput

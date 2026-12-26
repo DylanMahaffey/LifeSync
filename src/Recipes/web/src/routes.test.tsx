@@ -270,6 +270,14 @@ test("shows the macros when editing a recipe", async () => {
   expect(["Servings", "Calories", "Protein (g)", "Carbs (g)", "Fat (g)"].map(fieldValue)).toEqual(["4", "320", "12.5", "40", "0"]);
 });
 
+test("remembers the foods of other recipes when adding one", async () => {
+  open("/recipes/new", signedIn, { "/api/ingredients": () => Response.json(calculated) });
+  await heading("Add a recipe");
+  type("Name", "Butter");
+  press("Add macros");
+  expect(fieldValue("Food")).toBe("Butter, salted");
+});
+
 test("scales a recipe by people and by an ingredient, and goes back", async () => {
   const router = openStew();
   await heading("Stew");
