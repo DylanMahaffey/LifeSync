@@ -225,6 +225,9 @@ const press = (name: string) => { fireEvent.click(screen.getByRole("button", { n
 test("scales a recipe by people and by an ingredient, and goes back", async () => {
   const router = openStew();
   await heading("Stew");
+  expect(screen.queryByLabelText("Scale by")).toBeNull();
+  press("Scale this recipe");
+  expect(document.activeElement).toBe(screen.getByLabelText("Scale by"));
   await says("Showing the amounts as saved.");
   expect(fieldValue("How many people")).toBe("4");
   const choices = [...screen.getByLabelText<HTMLSelectElement>("Scale by").options].map(({ text }) => text);
@@ -278,13 +281,24 @@ test("says what is wrong with an amount, and keeps the scale", async () => {
 test.each(["?by=people&amount=0", "?by=ingredient-2&amount=3", "?by=ingredient-9&amount=3", "?amount=3", "?by=people"])("ignores the scale %s", async (search) => {
   openStew(search);
   await heading("Stew");
+  press("Scale this recipe");
   await says("Showing the amounts as saved.");
   expect([firstItem(), fieldValue("How many people")]).toEqual(["1/2 liter stock", "4"]);
+});
+
+test("shows the scale form when going forward to a scale", async () => {
+  const router = openStew();
+  await heading("Stew");
+  await act(() => router.navigate("?by=people&amount=8"));
+
+  await says("Showing amounts for 8 people.");
+  expect(fieldValue("How many people")).toBe("8");
 });
 
 test.each([soup, { ...stew, ingredients: stew.ingredients.slice(1) }])("doesn't offer to scale $title when it can't", async (recipe) => {
   open("/recipes/ada/soup?by=people&amount=8", signedIn, { "/api/recipes/ada/soup": () => Response.json(recipe) });
   await heading(recipe.title);
+  expect(screen.queryByRole("button", { name: "Scale this recipe" })).toBeNull();
   expect(screen.queryByLabelText("Scale by")).toBeNull();
 });
 
@@ -295,12 +309,14 @@ test("starts again when going straight from one recipe to another", async () => 
     "/api/recipes/ada/tea": () => Response.json({ ...soup, id: "3", slug: "tea", title: "Tea" }),
   });
   await heading("Stew");
+  press("Scale this recipe");
   type("How many people", "2.5");
   press("Scale");
   expect(document.title).toBe("Error: Stew - LifeSync Recipes");
 
   await act(() => router.navigate("/recipes/ada/pie"));
   await heading("Pie");
+  press("Scale this recipe"); // Closed again.
   await says("Showing the amounts as saved.");
   expect([fieldValue("How many people"), document.title]).toEqual(["6", "Pie - LifeSync Recipes"]);
 

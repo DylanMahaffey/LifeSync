@@ -283,10 +283,11 @@ public class RecipesTests(Apps apps)
         await Apps.AddRecipeAsync(page, "Soup", "tomatoes", amount: "3", servings: "4");
         var ingredient = page.GetByRole(AriaRole.Listitem).First;
         var status = page.GetByRole(AriaRole.Status);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Scale this recipe" }).PressAsync("Enter");
+        await Expect(page.GetByLabel("Scale by")).ToBeFocusedAsync();
         await Expect(status).ToHaveTextAsync("Showing the amounts as saved.");
         await Apps.FitsPhoneAsync(page);
 
-        await page.GetByLabel("Scale by").FocusAsync();
         await page.Keyboard.PressAsync("Tab");
         await page.Keyboard.TypeAsync("6"); // Tabbing to a field selects what is in it.
         await page.Keyboard.PressAsync("Enter");

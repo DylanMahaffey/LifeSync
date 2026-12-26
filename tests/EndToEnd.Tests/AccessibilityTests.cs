@@ -142,6 +142,7 @@ public class AccessibilityTests(Apps apps)
 
         await Apps.AddRecipeAsync(page, "Tomato sauce", amount: "3", servings: "4");
         await page.IsAccessibleAsync();
+        await PressAsync(page, "Scale this recipe");
         await page.GetByLabel("How many people").FillAsync("6");
         await PressAsync(page, "Scale");
         await Expect(page.GetByText("Showing amounts for 6 people.")).ToBeVisibleAsync();

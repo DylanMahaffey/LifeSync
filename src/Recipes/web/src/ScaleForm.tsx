@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useAddressForm } from "./addressForm";
 import { describeIngredient } from "./amounts";
 import { Choice, Field } from "./Field";
@@ -18,17 +19,35 @@ interface ScaleFormProps {
   onErrorChange: (hasError: boolean) => void;
 }
 
-/** Asks how much to make, and says which amounts the page is showing. */
+/** Asks how much to make, and says which amounts the page is showing. Only a button until someone wants to scale. */
 export function ScaleForm({ recipe, scale, onErrorChange }: ScaleFormProps) {
   const saved = (by: string): Draft => ({ by, amount: savedAmount(recipe, by) });
   const { draft, setDraft, show } = useAddressForm<Draft>((address) =>
     readScale(recipe, address) ? { by: address.get("by") ?? "", amount: address.get("amount") ?? "" } : saved(byPeople));
+  const [isOpen, setIsOpen] = useState(scale !== null);
+  const form = useRef<HTMLFormElement>(null);
   const amountField = useRef<HTMLInputElement>(null);
+
+  // Going back or forward can bring a scale. The form then stays, even after a reset.
+  if (scale && !isOpen) {
+    setIsOpen(true);
+  }
 
   const { by, amount, error } = draft;
 
   // A layout effect, so that the title and the error always change together.
   useLayoutEffect(() => { onErrorChange(error !== undefined); }, [error, onErrorChange]);
+
+  if (!isOpen) {
+    return (
+      <div className="actions">
+        <button type="button" className="button secondary" onClick={() => {
+          flushSync(() => { setIsOpen(true); });
+          form.current?.querySelector("select")?.focus();
+        }}>Scale this recipe</button>
+      </div>
+    );
+  }
 
   const ingredients = scalableIngredients(recipe);
   const choices = Object.fromEntries([
@@ -52,7 +71,7 @@ export function ScaleForm({ recipe, scale, onErrorChange }: ScaleFormProps) {
   return (
     <>
       <h2 id="scale">Scale this recipe</h2>
-      <form className="scale" noValidate aria-labelledby="scale" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+      <form ref={form} className="scale" noValidate aria-labelledby="scale" onSubmit={(event) => { event.preventDefault(); submit(); }}>
         <div className="row">
           <Choice name="by" label="Scale by" error={undefined} choices={choices} value={by} onChange={(next) => { setDraft(saved(next)); }} />
           <Field name="amount" label={label} error={error}>
