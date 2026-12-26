@@ -31,7 +31,7 @@ Putting recipes on a date is what is left of the first version.
 - The calories, protein, carbs and fat of one serving, for those who want them. They are typed in, or calculated from the
   ingredients with imported food data. That needs a weight for every ingredient that isn't optional.
 - Link an ingredient to another of your own recipes, such as a pizza dough. A recipe can't use itself, also not through
-  other recipes. Calculated macros still need a food and a weight for such an ingredient.
+  other recipes. Calculated macros count it by servings instead of by weight, and follow changes to the other recipe.
 - Put a recipe on a date, so that the calendar has something to show
 
 **Target**
@@ -39,7 +39,6 @@ Putting recipes on a date is what is left of the first version.
 - Private or public recipes
 - Public recipes can be viewed without signing in
 - Other users can search public recipes in the same ways, like or dislike them, and comment on them
-- Calculated macros that count a linked recipe by its servings
 - Meal plans for the week
 - Shopping lists that leave out what is already in the pantry
 - Suggestions on whether the planned meals fit the goal set in the workout app
