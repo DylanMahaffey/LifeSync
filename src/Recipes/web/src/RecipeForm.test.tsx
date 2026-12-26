@@ -23,9 +23,9 @@ const used = {
   foods: [{ id: 5, name: "Egg, whole, raw", ...macros, weights: { large: 50, small: 38 } }],
 };
 const recipes = [
-  { id: "7", slug: "pizza-dough", title: "Pizza dough" },
-  { id: "8", slug: "pancakes", title: "Pancakes" },
-  { id: "9", slug: "pancakes-2", title: "Pancakes" },
+  { id: "7", slug: "pizza-dough", title: "Pizza dough", servings: 4, hasMacros: true },
+  { id: "8", slug: "pancakes", title: "Pancakes", servings: null, hasMacros: false },
+  { id: "9", slug: "pancakes-2", title: "Pancakes", servings: 2, hasMacros: true },
 ];
 const findFood = (search: string) => foods.filter(({ name }) => name.toLowerCase().includes(search.toLowerCase()));
 
@@ -442,6 +442,49 @@ test("links to a recipe only when it is picked", async () => {
   press("Save recipe");
   await screen.findByText("Saved");
   expect(sent()).toMatchObject({ ingredients: [{ name: "pizza", linkedRecipeId: "7" }, { name: "Pizza dough", linkedRecipeId: null }] });
+});
+
+test("asks for servings of a linked recipe, and works them out when that is clear", async () => {
+  startCalculating("1/2", "", "pizza");
+  fill(1, "Name", "pizza dough");
+  fireEvent.click(screen.getByRole("option", { name: "Pizza dough (your recipe)" }));
+  const servings = () => ingredient(1).getByLabelText<HTMLInputElement>("Servings of Pizza dough");
+  expect(ingredient(1).queryByLabelText("Food")).toBeNull();
+  expect(screen.getByText("The whole recipe serves 4.")).toBeTruthy();
+  expect(servings().value).toBe("2");
+  fill(1, "Amount", "1/3");
+  expect(servings().value).toBe("1 1/3");
+  fill(1, "Unit", "gram");
+  expect(servings().value).toBe(""); // Nobody knows what a serving weighs.
+  press("Save recipe");
+  expect(screen.getByText("Enter a number of servings like 2, 1.5 or 1/2.")).toBeTruthy();
+  expect(document.activeElement).toBe(servings());
+
+  fill(1, "Servings of Pizza dough", "1 1/2");
+  fill(1, "Name", "my dough");
+  expect(servings().value).toBe("1 1/2"); // Only another amount or recipe changes it.
+  press("Save recipe");
+  await screen.findByText("Saved");
+  expect(sent()).toMatchObject({ macros: null, ingredients: [{ name: "my dough", linkedRecipeId: "7", food: { id: null, label: null, grams: null, servings: 1.5 } }] });
+});
+
+test("says when a linked recipe has no macros, and lets an optional one go without servings", async () => {
+  startCalculating("1", "cup", "flour");
+  await pickFood(1);
+  press("Add an ingredient");
+  press("More options for ingredient 2");
+  fireEvent.click(ingredient(2).getByLabelText("Optional"));
+  fill(2, "Name", "pancakes");
+  fireEvent.click(screen.getByRole("option", { name: "Pancakes (your recipe, pancakes)" }));
+  expect(ingredient(2).getByText(/^That recipe has no macros yet/)).toBeTruthy();
+  expect(ingredient(2).getByLabelText<HTMLInputElement>("Servings of Pancakes (optional)").value).toBe("");
+  press("Remove link from ingredient 2");
+  expect(ingredient(2).getByLabelText("Food (optional)")).toBeTruthy();
+  fill(2, "Name", "pancake");
+  fireEvent.click(screen.getByRole("option", { name: "Pancakes (your recipe, pancakes)" }));
+  press("Save recipe");
+  await screen.findByText("Saved");
+  expect(sent()).toMatchObject({ ingredients: [{ food: { id: 1, servings: null } }, { linkedRecipeId: "8", food: null }] });
 });
 
 test("tells recipes with the same title apart, and forgets a link with its name", () => {

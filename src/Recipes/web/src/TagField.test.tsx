@@ -100,7 +100,7 @@ test("removes a tag, and goes back to the field", () => {
 });
 
 test("knows the common tags and people's own, each once", () => {
-  const recipe = { id: "1", username: "ada", slug: "", title: "", ingredientNames: [], tags: ["Zesty", "italian"] };
+  const recipe = { id: "1", username: "ada", slug: "", title: "", ingredientNames: [], servings: null, hasMacros: false, tags: ["Zesty", "italian"] };
   const known = knownTags([recipe, { ...recipe, tags: ["zesty", "Airfryer"] }]);
 
   expect([known[0], known.at(-1)]).toEqual(["African", "Zesty"]);

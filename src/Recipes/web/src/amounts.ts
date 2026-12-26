@@ -2,6 +2,9 @@ import { units, type Ingredient } from "./recipes";
 
 export const fractions = [[1, 8], [1, 4], [1, 3], [3, 8], [1, 2], [5, 8], [2, 3], [3, 4], [7, 8]] as const;
 
+/** Rounds an amount to what is saved. */
+export const roundToSaved = (amount: number) => Math.round(amount * 1000) / 1000;
+
 /** Reads "2", "1.5", "1/2", "1 1/2" or "1½". Null when it isn't an amount that can be saved. */
 export function parseAmount(text: string) {
   // Turns ½ into 1/2, apart from any number in front of it.
@@ -13,7 +16,7 @@ export function parseAmount(text: string) {
 
   const [, decimal, whole = "0", top, bottom] = match;
   const amount = decimal === undefined ? Number(whole) + Number(top) / Number(bottom) : Number(decimal);
-  const rounded = Math.round(amount * 1000) / 1000;
+  const rounded = roundToSaved(amount);
   return rounded > 0 && rounded < 100_000 ? rounded : null;
 }
 

@@ -61,13 +61,10 @@ public sealed record RecipeInput(
         var counted = Ingredients!.Where(ingredient => !ingredient.Optional).ToList();
         return Macros is not null ? "Macros are either typed in or calculated, not both."
             : counted.Count == 0 || counted.Any(ingredient => ingredient.Food is null)
-                ? "To calculate macros, every ingredient that isn't optional needs a food."
-            : Servings is { } servings && CalculateMacros(servings) is null ? "The calculated macros are too high. Check the weights and the number of servings."
+                ? "To calculate macros, every ingredient that isn't optional needs a food, or servings of a linked recipe."
+            : Servings is { } servings && !MacroCalculator.Fits(Ingredients!.Select(ingredient => ingredient.ToIngredient()), servings) ? "The calculated macros are too high. Check the weights and the number of servings."
             : null;
     }
-
-    private Macros? CalculateMacros(int servings) =>
-        MacroCalculator.Calculate(Ingredients!.Select(ingredient => ingredient.ToIngredient()), servings);
 
     public Recipe ToRecipe(Guid ownerId)
     {
@@ -83,7 +80,7 @@ public sealed record RecipeInput(
         recipe.Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim();
         recipe.Tags = [.. Tags!.Select(tag => tag.Trim()).Distinct(StringComparer.OrdinalIgnoreCase)];
         recipe.Servings = Servings;
-        recipe.Macros = IsCalculated ? CalculateMacros(Servings!.Value) : Macros?.ToMacros();
+        recipe.Macros = Macros?.ToMacros();
         recipe.Ingredients = [.. Ingredients!.Select(ingredient => ingredient.ToIngredient())];
         recipe.Steps = [.. Steps!.Select(step => step.Trim())];
     }
@@ -130,6 +127,11 @@ public sealed record IngredientInput(
         {
             yield return new("An ingredient can only have one kind of amount.", [nameof(Amount)]);
         }
+
+        if (Food?.Servings is not null && LinkedRecipeId is null)
+        {
+            yield return new("Only an ingredient that links to a recipe can have servings.", [nameof(Food)]);
+        }
     }
 
     public Ingredient ToIngredient() => new()
@@ -163,14 +165,25 @@ public sealed record FoodLabelInput(
     };
 }
 
-/// <summary>A food from the USDA's data by its ID, or else what its label says.</summary>
+/// <summary>A food from the USDA's data by its ID, or else what its label says, or servings of the linked recipe.</summary>
 public sealed record IngredientFoodInput(
     int? Id,
     FoodLabelInput? Label,
-    [Range(typeof(decimal), "0.01", "100000", ParseLimitsInInvariantCulture = true)] decimal? Grams) : IValidatableObject
+    [Range(typeof(decimal), "0.01", "100000", ParseLimitsInInvariantCulture = true)] decimal? Grams,
+    [Range(typeof(decimal), "0.001", "99999", ParseLimitsInInvariantCulture = true)] decimal? Servings) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if (Servings is not null)
+        {
+            if (Id is not null || Label is not null || Grams is not null)
+            {
+                yield return new("An ingredient needs either a food or servings, not both.", [nameof(Servings)]);
+            }
+
+            yield break;
+        }
+
         var food = Id is { } id ? FoodSearch.Get(id) : null;
         if (Label is null ? food is null : Id is not null)
         {
@@ -182,5 +195,5 @@ public sealed record IngredientFoodInput(
         }
     }
 
-    public IngredientFood ToFood() => new() { Id = Id, Label = Label?.ToLabel(), Grams = Grams };
+    public IngredientFood ToFood() => new() { Id = Id, Label = Label?.ToLabel(), Grams = Grams, Servings = Servings };
 }

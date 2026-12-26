@@ -25,9 +25,13 @@ interface IngredientFieldsProps {
   onRemove: () => void;
 }
 
+/** What someone needs to know to count the servings of a linked recipe. */
+const describeServings = ({ servings, hasMacros }: RecipeLink) =>
+  hasMacros ? `The whole recipe serves ${String(servings)}.` : "That recipe has no macros yet. Add them there too, or this recipe won't have any.";
+
 /** One ingredient in the recipe form. */
 export function IngredientFields({ ingredient, number, errors, known, recipes, needsFood, onChange, onChangeAndFocus, onRemove }: IngredientFieldsProps) {
-  const { key, allOptions, amountType, amount, unit, amountText, optional, name, linked } = ingredient;
+  const { key, allOptions, amountType, amount, unit, amountText, optional, name, linked, linkedServings } = ingredient;
   const suggestions = suggestNames(ingredient, known, recipes);
   return (
     <fieldset>
@@ -71,7 +75,12 @@ export function IngredientFields({ ingredient, number, errors, known, recipes, n
           }}>Remove link</button>
         )}
       </div>
-      {needsFood && (
+      {needsFood && linked && (
+        <Field name={`servings-${key}`} label={`Servings of ${linked.title}${optional ? " (optional)" : ""}`} hint={describeServings(linked)} error={errors[`servings-${key}`]}>
+          {(attributes) => <input {...attributes} className="short" required={!optional} maxLength={20} value={linkedServings} onChange={(event) => { onChange({ linkedServings: event.target.value }); }} />}
+        </Field>
+      )}
+      {needsFood && !linked && (
         <FoodFields
           ingredient={ingredient}
           number={number}

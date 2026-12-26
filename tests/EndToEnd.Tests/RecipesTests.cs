@@ -459,6 +459,52 @@ public class RecipesTests(Apps apps)
     }
 
     [Fact]
+    public async Task Someone_can_count_the_macros_of_a_linked_recipe_with_the_keyboard()
+    {
+        var page = await SignedInAsync(phone: true);
+        await Apps.AddRecipeAsync(page, "Pizza dough", servings: "4");
+        var doughUrl = page.Url;
+        await Link(page, "Back to your recipes").ClickAsync();
+        await Apps.AddRecipeAsync(page, "Pizza", ingredient: "dough", amount: "1/2", servings: "2");
+        var pizzaUrl = page.Url;
+        await Link(page, "Edit recipe").PressAsync("Enter");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add macros" }).PressAsync("Enter");
+        await page.GetByLabel("Name").FillAsync("pizza dough");
+        await page.Keyboard.PressAsync("ArrowDown");
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.PressAsync("Tab"); // Remove link
+        await page.Keyboard.PressAsync("Tab");
+        var servings = page.GetByLabel("Servings of Pizza dough");
+        await Expect(servings).ToBeFocusedAsync();
+        await Expect(servings).ToHaveValueAsync("2");
+        await Expect(page.GetByText("That recipe has no macros yet.")).ToBeVisibleAsync();
+        await Apps.FitsPhoneAsync(page);
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(page.GetByText("They can't be calculated, because \"Pizza dough\" has no macros.")).ToBeVisibleAsync();
+        await Apps.FitsPhoneAsync(page);
+
+        // The pizza follows the dough.
+        await page.GotoAsync($"{doughUrl}/edit");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add macros" }).PressAsync("Enter");
+        await page.GetByLabel("Where they come from").SelectOptionAsync("typed");
+        foreach (var macro in new[] { "Calories", "Protein (g)", "Carbs (g)", "Fat (g)" })
+        {
+            await page.GetByLabel(macro).FillAsync("150");
+        }
+
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(page.GetByText("Calories: 150")).ToBeVisibleAsync();
+        await page.GotoAsync(pizzaUrl);
+        await Expect(page.GetByText("Calories: 150")).ToBeVisibleAsync(); // 2 servings of the dough, for 2 people.
+
+        await page.GotoAsync($"{doughUrl}/delete");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Delete recipe" }).PressAsync("Enter");
+        await Expect(Dashboard(page)).ToBeFocusedAsync();
+        await page.GotoAsync(pizzaUrl);
+        await Expect(page.GetByText("because the recipe for \"Pizza dough\" was deleted.")).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task A_shared_link_still_works_after_a_recipe_is_renamed()
     {
         var page = await SignedInAsync();

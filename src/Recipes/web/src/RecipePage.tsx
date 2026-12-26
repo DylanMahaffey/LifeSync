@@ -18,7 +18,7 @@ export function RecipePage() {
 function SavedRecipe({ recipe }: { recipe: Recipe }) {
   const [address] = useSearchParams();
   const [hasErrors, setHasErrors] = useState(false);
-  const { title, description, servings, macros, steps } = recipe;
+  const { title, description, servings, macros, macrosProblem, steps } = recipe;
   const scale = canScale(recipe) ? readScale(recipe, address) : null;
   const ingredients = scale ? scaleIngredients(recipe, scale) : recipe.ingredients;
   return (
@@ -51,6 +51,12 @@ function SavedRecipe({ recipe }: { recipe: Recipe }) {
             {recipe.macrosWithOptional.map((extra, index) => <li key={index}>with {extra.name}: {describeMacros(extra.macros)}</li>)}
           </ul>
           {isCalculated(recipe) && <p className="facts">Calculated from the ingredients{recipe.ingredients.some(({ optional }) => optional) && ", without the optional ones"}.</p>}
+        </>
+      )}
+      {macrosProblem !== null && (
+        <>
+          <h2>Macros per serving</h2>
+          <p>{macrosProblem}</p>
         </>
       )}
       <p><Link to={recipesAddress(recipe.username)}>Back to your recipes</Link></p>

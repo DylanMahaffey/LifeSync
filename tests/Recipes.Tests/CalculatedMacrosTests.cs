@@ -25,7 +25,28 @@ public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFa
         ["id"] = null,
         ["label"] = new JsonObject { ["grams"] = 30, ["calories"] = 120, ["protein"] = 1.5, ["carbs"] = 1, ["fat"] = 12.5 },
         ["grams"] = grams,
+        ["servings"] = null,
     };
+
+    /// <summary>An ingredient that is another recipe.</summary>
+    private static JsonObject Linked(string name, JsonObject recipe, double? servings, bool optional = false)
+    {
+        var food = servings is null ? null
+            : new JsonObject { ["id"] = null, ["label"] = null, ["grams"] = null, ["servings"] = servings };
+        return With(Ingredient(name, food, optional), "linkedRecipeId", recipe["id"]!.DeepClone());
+    }
+
+    private static JsonObject Titled(string title, int servings, params JsonObject[] ingredients) =>
+        With(With(Recipe(ingredients), "title", title), "servings", servings);
+
+    private static Task<HttpResponseMessage> EditAsync(HttpClient http, JsonObject opened, JsonObject recipe) =>
+        http.PutAsJsonAsync($"{Address}/{opened["id"]}",
+            new JsonObject { ["updatedAtUtc"] = opened["updatedAtUtc"]!.DeepClone(), ["recipe"] = recipe.DeepClone() });
+
+    private static async Task<JsonObject> OpenAgainAsync(HttpClient http, JsonObject opened) =>
+        (await http.GetFromJsonAsync<JsonObject>($"{Address}/{opened["username"]}/{opened["slug"]}"))!;
+
+    private static int? Calories(JsonObject recipe) => recipe["macros"]?["calories"]!.GetValue<int>();
 
     private static JsonObject Recipe(params JsonObject[] ingredients) => new()
     {
@@ -54,7 +75,7 @@ public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFa
 
         // (149 * 0.3 + 884 * 0.135) / 2 is 82.02 calories.
         AssertSame("""{ "calories": 82, "protein": 1.0, "carbs": 5.0, "fat": 6.8 }""", recipe["macros"]);
-        AssertSame($$"""{ "id": {{OliveOil}}, "label": null, "grams": 13.5 }""", recipe["ingredients"]![1]!["food"]);
+        AssertSame($$"""{ "id": {{OliveOil}}, "label": null, "grams": 13.5, "servings": null }""", recipe["ingredients"]![1]!["food"]);
         Assert.Equal(
             ["Garlic, raw", "Oil, olive, salad or cooking", "Salt, table"],
             recipe["foods"]!.AsArray().Select(food => food!["name"]!.GetValue<string>()));
@@ -114,10 +135,8 @@ public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFa
 
         async Task<JsonObject> EditAndOpenAsync()
         {
-            var edit = new JsonObject { ["updatedAtUtc"] = opened["updatedAtUtc"]!.DeepClone(), ["recipe"] = recipe.DeepClone() };
-            var response = await http.PutAsJsonAsync($"{Address}/{opened["id"]}", edit);
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            return (await http.GetFromJsonAsync<JsonObject>($"{Address}/{opened["username"]}/{opened["slug"]}"))!;
+            Assert.Equal(HttpStatusCode.OK, (await EditAsync(http, opened, recipe)).StatusCode);
+            return await OpenAgainAsync(http, opened);
         }
     }
 
@@ -144,6 +163,98 @@ public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFa
             With(With(Ingredient(name, Food(Garlic, grams)), "amount", 1), "unit", unit);
     }
 
+    [Fact]
+    public async Task Servings_of_linked_recipes_are_counted_and_follow_their_changes()
+    {
+        var http = app.SignedIn();
+        var oil = Titled("Garlic oil", 2, Ingredient("Garlic", Food(Garlic, 200)));
+        var openedOil = await SaveAndOpenAsync(http, oil); // 149 calories in a serving.
+        var typed = Titled("Sauce", 4);
+        typed["macros"] = new JsonObject { ["calories"] = 100, ["protein"] = 1, ["carbs"] = 2, ["fat"] = 3 };
+        var sauce = await SaveAndOpenAsync(http, typed);
+        var dough = await SaveAndOpenAsync(http, Titled("Dough", 1, Linked("oil", openedOil, 2), Linked("more oil", openedOil, 5, optional: true)));
+        var pizza = await SaveAndOpenAsync(http, Titled("Pizza", 2,
+            Linked("dough", dough, 1.5), Linked("oil", openedOil, 1), Ingredient("Garlic", Food(Garlic, 100)),
+            Linked("sauce", sauce, 0.5, optional: true), Linked("no idea", sauce, null, optional: true)));
+
+        // (298 * 1.5 + 149 + 149) / 2 is 372.5 calories. Half a serving of the sauce adds 25.
+        Assert.Equal(373, Calories(pizza));
+        Assert.Equal(1.5m, pizza["ingredients"]![0]!["food"]!["servings"]!.GetValue<decimal>());
+        var with = Assert.Single(pizza["macrosWithOptional"]!.AsArray())!.AsObject();
+        Assert.Equal(("sauce", 398), (with["name"]!.GetValue<string>(), Calories(with))); // 397.5
+        Assert.Null(pizza["macrosProblem"]);
+
+        oil["servings"] = 1; // Twice as much in a serving.
+        Assert.Equal(HttpStatusCode.OK, (await EditAsync(http, openedOil, oil)).StatusCode);
+        Assert.Equal(671, Calories(await OpenAgainAsync(http, pizza))); // (596 * 1.5 + 298 + 149) / 2 is 670.5.
+    }
+
+    [Fact]
+    public async Task A_linked_ingredient_with_a_food_and_a_weight_still_counts_by_weight()
+    {
+        var http = app.SignedIn();
+        var dough = await SaveAndOpenAsync(http, Titled("Dough", 1, Ingredient("Oil", Food(OliveOil, 100))));
+        var pizza = await SaveAndOpenAsync(http, Titled("Pizza", 1,
+            With(Ingredient("dough", Food(Garlic, 100)), "linkedRecipeId", dough["id"]!.DeepClone())));
+        Assert.Equal(149, Calories(pizza));
+    }
+
+    [Fact]
+    public async Task The_page_can_say_why_macros_of_linked_recipes_are_missing()
+    {
+        var http = app.SignedIn();
+        var plain = Titled("Dough", 2, Ingredient("Garlic", null));
+        var dough = await SaveAndOpenAsync(http, plain);
+        var pizza = await SaveAndOpenAsync(http, Titled("Pizza", 2, Linked("my dough", dough, 2)));
+        var party = await SaveAndOpenAsync(http, Titled("Party", 2, Linked("pizza", pizza, 2)));
+        await AssertProblemAsync(pizza, "\"Dough\" has no macros");
+        await AssertProblemAsync(party, "\"Pizza\" has none: \"Dough\" has no macros");
+
+        // Adding macros to the dough is enough.
+        Assert.Equal(HttpStatusCode.OK, (await EditAsync(http, dough, Titled("Dough", 1, Ingredient("Garlic", Food(Garlic, 100))))).StatusCode);
+        Assert.Equal(149, Calories(await OpenAgainAsync(http, pizza)));
+        Assert.Equal(149, Calories(await OpenAgainAsync(http, party)));
+
+        await http.DeleteAsync($"{Address}/{dough["id"]}", TestContext.Current.CancellationToken);
+        await AssertProblemAsync(pizza, "the recipe for \"my dough\" was deleted");
+        await AssertProblemAsync(party, "\"Pizza\" has none: the recipe for \"my dough\" was deleted");
+
+        async Task AssertProblemAsync(JsonObject recipe, string reason)
+        {
+            var opened = await OpenAgainAsync(http, recipe);
+            Assert.Null(opened["macros"]);
+            Assert.Equal($"They can't be calculated, because {reason}.", opened["macrosProblem"]!.GetValue<string>());
+        }
+    }
+
+    [Fact]
+    public async Task Macros_that_grow_through_linked_recipes_have_a_limit()
+    {
+        var http = app.SignedIn();
+        var recipe = await SaveAndOpenAsync(http, Titled("Level 0", 1, Ingredient("Oil", Food(OliveOil, 1000))));
+        for (var level = 1; level <= 8; level++)
+        {
+            recipe = await SaveAndOpenAsync(http, Titled($"Level {level}", 1, Linked("much", recipe, 99_999)));
+            Assert.Null(recipe["macros"]);
+            Assert.Contains("too high", recipe["macrosProblem"]!.GetValue<string>(), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task The_list_says_which_recipes_have_macros_to_count()
+    {
+        var http = app.SignedIn();
+        var plain = await SaveAndOpenAsync(http, Titled("Plain", 3, Ingredient("Garlic", null)));
+        await SaveAndOpenAsync(http, Titled("Calculated", 2, Ingredient("Garlic", Food(Garlic, 100))));
+        var list = await http.GetFromJsonAsync<JsonArray>($"{Address}/{plain["username"]}", TestContext.Current.CancellationToken);
+        Assert.Equal([(2, true), (3, false)], list!.Select(each => (each!["servings"]!.GetValue<int>(), each["hasMacros"]!.GetValue<bool>())));
+
+        // Servings aren't a food to remember.
+        await SaveAndOpenAsync(http, Titled("Linked", 1, Linked("Dough", plain, 1)));
+        var used = await http.GetFromJsonAsync<JsonObject>("/api/ingredients", TestContext.Current.CancellationToken);
+        Assert.Equal("Garlic", Assert.Single(used!["ingredients"]!.AsArray())!["name"]!.GetValue<string>());
+    }
+
     public static TheoryData<string, string, string?> Mistakes => new()
     {
         { "no weight", Foods(Food(Garlic, null)), null },
@@ -161,6 +272,9 @@ public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFa
         { "only optional ingredients", $$"""[{ "name": "Garlic", "optional": true, "food": { "id": {{Garlic}}, "grams": 5 } }]""", null },
         { "a missing ingredient", $$"""[{ "name": "Garlic", "food": { "id": {{Garlic}}, "grams": 5 } }, null]""", null },
         { "more than fits", Foods(Food(OliveOil, 100_000)), null },
+        { "servings without a linked recipe", """[{ "name": "Dough", "food": { "servings": 1 } }]""", null },
+        { "a food and servings", Foods(With(Food(Garlic, 5), "servings", 1)), null },
+        { "0 servings", Foods(With(Food(Garlic, 5), "servings", 0)), null },
         { "macros that are also typed in", Foods(Food(Garlic, 100)), """{ "calories": 1, "protein": 1, "carbs": 1, "fat": 1 }""" },
     };
 
@@ -196,8 +310,7 @@ public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFa
         await AssertReasonAsync(added);
 
         var opened = await SaveAndOpenAsync(http, Recipe(Ingredient("Oil", Food(OliveOil, 10))));
-        var edit = new JsonObject { ["updatedAtUtc"] = opened["updatedAtUtc"]!.DeepClone(), ["recipe"] = tooHigh.DeepClone() };
-        await AssertReasonAsync(await http.PutAsJsonAsync($"{Address}/{opened["id"]}", edit, TestContext.Current.CancellationToken));
+        await AssertReasonAsync(await EditAsync(http, opened, tooHigh));
 
         static async Task AssertReasonAsync(HttpResponseMessage response)
         {

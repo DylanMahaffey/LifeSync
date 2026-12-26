@@ -121,7 +121,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
         {macroSource ? (
           <fieldset className="macros">
             <legend>Macros per serving</legend>
-            <Choice name="macroSource" label="Where they come from" hint={macroSource === "calculated" ? "Each ingredient below needs a food and a weight. Optional ones can go without." : undefined} error={errors["macroSource"]} choices={macroSources} value={macroSource} onChange={(value) => { if (value === "calculated") { calculate(); } else { change({ macroSource: value }); } }} />
+            <Choice name="macroSource" label="Where they come from" hint={macroSource === "calculated" ? "Each ingredient below needs a food and a weight, or servings if it links to a recipe. Optional ones can go without." : undefined} error={errors["macroSource"]} choices={macroSources} value={macroSource} onChange={(value) => { if (value === "calculated") { calculate(); } else { change({ macroSource: value }); } }} />
             {macroSource === "typed" && (
               <div className="row">
                 <MacroFields values={macros} errors={errors} onChange={(changes) => { change({ macros: { ...macros, ...changes } }); }} />

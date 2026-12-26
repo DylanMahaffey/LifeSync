@@ -219,8 +219,15 @@ public class AccessibilityTests(Apps apps)
         await page.GetByRole(AriaRole.Option, new() { Name = "Pizza dough (your recipe)" }).ClickAsync();
         await Expect(page.GetByText("Links to your recipe Pizza dough")).ToBeVisibleAsync();
         await page.IsAccessibleAsync();
+        await page.GetByLabel("Servings").FillAsync("2");
+        await PressAsync(page, "Add macros");
+        await PressAsync(page, "Save recipe");
+        await Expect(page.GetByLabel("Servings of Pizza dough")).ToBeFocusedAsync();
+        await page.IsAccessibleAsync(); // With servings that are missing.
+        await page.GetByLabel("Servings of Pizza dough").FillAsync("1");
         await PressAsync(page, "Save recipe");
         await HasHeadingAsync(page, "Pizza");
+        await Expect(page.GetByText("They can't be calculated")).ToBeVisibleAsync();
         await page.IsAccessibleAsync();
 
         await page.GetByRole(AriaRole.Link, new() { Name = "Pizza dough" }).ClickAsync();

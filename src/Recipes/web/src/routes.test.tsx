@@ -81,6 +81,7 @@ const soup = {
   servings: null,
   macros: null,
   macrosWithOptional: [],
+  macrosProblem: null,
   foods: [],
   linkedRecipes: [],
   usedIn: [],
@@ -292,6 +293,33 @@ test("shows what a serving contains with an optional ingredient", async () => {
   expect(screen.getByText("Calculated from the ingredients, without the optional ones.")).toBeTruthy();
 });
 
+test("says why the macros can't be calculated", async () => {
+  const macrosProblem = "They can't be calculated, because \"Dough\" has no macros.";
+  open("/recipes/ada/soup", signedIn, { "/api/recipes/ada/soup": () => Response.json({ ...calculated, macros: null, macrosWithOptional: [], macrosProblem }) });
+  const title = await screen.findByRole("heading", { name: "Macros per serving" });
+  expect(title.nextElementSibling?.textContent).toBe(macrosProblem);
+  expect(screen.queryByText(/^Calculated from/)).toBeNull();
+});
+
+test("shows the servings of linked recipes when editing, and asks for a food when one was deleted", async () => {
+  const dough = { id: "7", slug: "dough", title: "Dough", servings: 4, hasMacros: true };
+  const servings = (count: number) => ({ id: null, label: null, grams: null, servings: count });
+  const one = { ...soup.ingredients[0], unit: null, linkedRecipeId: "7" };
+  const ingredients = [
+    { ...one, name: "dough", food: servings(1.333) },
+    { ...one, name: "maybe dough", optional: true },
+    { ...one, name: "old dough", food: servings(3), linkedRecipeId: null },
+  ];
+  const recipe = { ...stew, macros: null, macrosProblem: "They can't be calculated.", linkedRecipes: [dough], ingredients };
+  open("/recipes/ada/soup/edit", signedIn, { "/api/recipes/ada/soup": () => Response.json(recipe) });
+  await heading("Edit Stew");
+  expect(fieldValue("Where they come from")).toBe("calculated");
+  expect([fieldValue("Servings of Dough"), fieldValue("Servings of Dough (optional)")]).toEqual(["1 1/3", ""]);
+  press("Save recipe");
+  expect(document.activeElement).toBe(screen.getByLabelText("Food")); // Of the old dough.
+  expect(screen.getByText("Pick a food from the suggestions, or copy from its label.")).toBeTruthy();
+});
+
 test("shows the foods and weights when editing calculated macros", async () => {
   open("/recipes/ada/soup/edit", signedIn, { "/api/recipes/ada/soup": () => Response.json(calculated) });
   await heading("Edit Stew");
@@ -442,8 +470,8 @@ test.each([soup, stew, pizza])("opens $title for editing with everything filled 
   fireEvent.click(screen.getByRole("button", { name: "Save recipe" }));
 
   await heading("Broth"); // At its new address.
-  const { id, username, slug, macrosWithOptional, foods, linkedRecipes, usedIn } = recipe; // The server works these out.
-  expect({ id, username, slug, macrosWithOptional, foods, linkedRecipes, usedIn, updatedAtUtc: sent?.updatedAtUtc, ...sent?.recipe }).toEqual({ ...recipe, title: "Broth" });
+  const { id, username, slug, macrosWithOptional, macrosProblem, foods, linkedRecipes, usedIn } = recipe; // The server works these out.
+  expect({ id, username, slug, macrosWithOptional, macrosProblem, foods, linkedRecipes, usedIn, updatedAtUtc: sent?.updatedAtUtc, ...sent?.recipe }).toEqual({ ...recipe, title: "Broth" });
 });
 
 test.each([
