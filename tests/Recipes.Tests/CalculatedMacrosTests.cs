@@ -190,6 +190,16 @@ public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFa
     }
 
     [Fact]
+    public async Task A_linked_ingredient_with_a_food_and_a_weight_still_counts_by_weight()
+    {
+        var http = app.SignedIn();
+        var dough = await SaveAndOpenAsync(http, Titled("Dough", 1, Ingredient("Oil", Food(OliveOil, 100))));
+        var pizza = await SaveAndOpenAsync(http, Titled("Pizza", 1,
+            With(Ingredient("dough", Food(Garlic, 100)), "linkedRecipeId", dough["id"]!.DeepClone())));
+        Assert.Equal(149, Calories(pizza));
+    }
+
+    [Fact]
     public async Task The_page_can_say_why_macros_of_linked_recipes_are_missing()
     {
         var http = app.SignedIn();
