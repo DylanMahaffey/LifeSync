@@ -41,7 +41,8 @@ public static class RecipeEndpoints
             .OrderByDescending(recipe => recipe.CreatedAtUtc)
             .Select(recipe => new RecipeSummary(
                 recipe.Id, person.Username, recipe.Slug, recipe.Title, recipe.Tags,
-                recipe.Ingredients.Select(ingredient => ingredient.Name).ToList()))
+                recipe.Ingredients.Select(ingredient => ingredient.Name).ToList(), recipe.Servings,
+                recipe.Macros != null || recipe.Ingredients.Any(ingredient => ingredient.Food != null)))
             .ToListAsync(cancellationToken));
     }
 
@@ -65,8 +66,9 @@ public static class RecipeEndpoints
 
         var linkedRecipes = await db.CheckLinksAsync(recipe, cancellationToken);
         var usedIn = await db.ListUsesAsync(recipe, cancellationToken);
+        var macros = await db.CalculateMacrosAsync(recipe, cancellationToken);
         return TypedResults.Ok(new RecipeDetails(recipe.Id, person.Username, recipe.Slug, recipe.Title, recipe.Description,
-            recipe.Tags, recipe.Servings, recipe.Macros, [.. MacroCalculator.CalculateOptional(recipe)],
+            recipe.Tags, recipe.Servings, macros.Macros, macros.WithOptional, macros.Problem,
             recipe.Ingredients, FindFoods(recipe.Ingredients), linkedRecipes, usedIn, recipe.Steps, recipe.UpdatedAtUtc));
     }
 
@@ -82,7 +84,7 @@ public static class RecipeEndpoints
             .Select(recipe => recipe.Ingredients)
             .ToListAsync(cancellationToken);
         var ingredients = recipes.SelectMany(ingredients => ingredients)
-            .Where(ingredient => ingredient.Food is not null)
+            .Where(ingredient => ingredient.Food is { Servings: null })
             .DistinctBy(ingredient => (Slugs.Simplify(ingredient.Name), ingredient.Unit, HasAmount: ingredient.Amount is not null))
             .ToList();
         return TypedResults.Ok(new UsedIngredients(ingredients, FindFoods(ingredients)));
@@ -182,14 +184,18 @@ public static class RecipeEndpoints
     private static string Username(ClaimsPrincipal user) => user.FindFirstValue("preferred_username")!;
 }
 
-/// <summary>What the list shows, and the ingredients' names so that it can be searched by them.</summary>
+/// <summary>
+/// What the list shows, the ingredients' names so that it can be searched by them, and what the form needs to link to it.
+/// </summary>
 public sealed record RecipeSummary(
     Guid Id,
     string Username,
     string Slug,
     string Title,
     IReadOnlyList<string> Tags,
-    IReadOnlyList<string> IngredientNames);
+    IReadOnlyList<string> IngredientNames,
+    int? Servings,
+    bool HasMacros);
 
 public sealed record RecipeDetails(
     Guid Id,
@@ -201,6 +207,7 @@ public sealed record RecipeDetails(
     int? Servings,
     Macros? Macros,
     IReadOnlyList<MacrosWith> MacrosWithOptional,
+    string? MacrosProblem,
     IReadOnlyList<Ingredient> Ingredients,
     IReadOnlyList<Food> Foods,
     IReadOnlyList<RecipeLink> LinkedRecipes,

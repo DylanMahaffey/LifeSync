@@ -74,6 +74,9 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
             recipe.Remove(name);
         }
 
+        Assert.Null(recipe["macrosProblem"]);
+        recipe.Remove("macrosProblem");
+
         return opened;
 
         string Take(string name)
@@ -233,6 +236,8 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
             ["tags"] = opened.Recipe["tags"]!.DeepClone(),
             ["ingredientNames"] = new JsonArray(
                 [.. opened.Recipe["ingredients"]!.AsArray().Select(ingredient => ingredient!["name"]!.DeepClone())]),
+            ["servings"] = opened.Recipe["servings"]?.DeepClone(),
+            ["hasMacros"] = opened.Recipe["macros"] is not null,
         };
     }
 

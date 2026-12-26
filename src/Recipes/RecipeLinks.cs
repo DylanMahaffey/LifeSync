@@ -92,8 +92,7 @@ public static class RecipeLinks
             return [];
         }
 
-        var links = await db.Recipes.Where(other => other.OwnerId == recipe.OwnerId && ids.Contains(other.Id))
-            .Select(other => new RecipeLink(other.Id, other.Slug, other.Title))
+        var links = await ToLinks(db.Recipes.Where(other => other.OwnerId == recipe.OwnerId && ids.Contains(other.Id)))
             .ToListAsync(cancellationToken);
         foreach (var ingredient in recipe.Ingredients.Where(ingredient => !links.Exists(link => link.Id == ingredient.LinkedRecipeId)))
         {
@@ -106,16 +105,30 @@ public static class RecipeLinks
     /// <summary>The person's recipes that have this one as an ingredient.</summary>
     public static Task<List<RecipeLink>> ListUsesAsync(
         this RecipesDbContext db, Recipe recipe, CancellationToken cancellationToken) =>
-        db.Recipes
+        ToLinks(db.Recipes
             .Where(other => other.OwnerId == recipe.OwnerId
                 && other.Ingredients.Any(ingredient => ingredient.LinkedRecipeId == recipe.Id))
-            .OrderBy(other => other.Title)
-            .Select(other => new RecipeLink(other.Id, other.Slug, other.Title))
+            .OrderBy(other => other.Title))
             .ToListAsync(cancellationToken);
+
+    private static IQueryable<RecipeLink> ToLinks(IQueryable<Recipe> recipes) =>
+        recipes.Select(recipe => new RecipeLink(recipe.Id, recipe.Slug, recipe.Title, recipe.Servings,
+            recipe.Macros != null || recipe.Ingredients.Any(ingredient => ingredient.Food != null)));
+
+    /// <summary>The macros of a recipe. Only reads the person's other recipes if it needs servings of one.</summary>
+    public static async Task<CalculatedMacros> CalculateMacrosAsync(
+        this RecipesDbContext db, Recipe recipe, CancellationToken cancellationToken)
+    {
+        var own = recipe.Ingredients.Exists(ingredient => ingredient.Food?.Servings is not null)
+            ? await db.Recipes.AsNoTracking().Where(other => other.OwnerId == recipe.OwnerId)
+                .ToDictionaryAsync(other => other.Id, cancellationToken)
+            : [];
+        return MacroCalculator.Calculate(recipe, own);
+    }
 
     /// <summary>What is needed to follow links.</summary>
     private sealed record LinkedRecipe(Guid Id, string Title, List<Guid?> Links);
 }
 
-/// <summary>Another recipe of the same person.</summary>
-public sealed record RecipeLink(Guid Id, string Slug, string Title);
+/// <summary>Another recipe of the same person, and what is needed to count its macros.</summary>
+public sealed record RecipeLink(Guid Id, string Slug, string Title, int? Servings, bool HasMacros);

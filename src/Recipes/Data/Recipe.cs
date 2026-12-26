@@ -21,8 +21,8 @@ public class Recipe
     public int? Servings { get; set; }
 
     /// <summary>
-    /// Empty unless the person wants them. A recipe with macros always has a number of servings. They are calculated if the
-    /// ingredients have foods, and typed in if not.
+    /// What the person typed in, for a recipe that always has a number of servings then. Not used if the ingredients have
+    /// foods: see <see cref="MacroCalculator"/>. Those that were calculated before recipes could be linked are still here.
     /// </summary>
     public Macros? Macros { get; set; }
 
@@ -69,7 +69,10 @@ public class Ingredient
     public Guid? LinkedRecipeId { get; set; }
 }
 
-/// <summary>Which food an ingredient is, and how much of it goes in. It has either an ID or a label.</summary>
+/// <summary>
+/// Which food an ingredient is, and how much of it goes in. It has an ID, a label, or servings of the recipe that the
+/// ingredient links to.
+/// </summary>
 public class IngredientFood
 {
     /// <summary>The USDA's number. See <see cref="Foods.Food"/>.</summary>
@@ -78,8 +81,13 @@ public class IngredientFood
     /// <summary>For a food that the USDA's data doesn't have.</summary>
     public FoodLabel? Label { get; set; }
 
-    /// <summary>Only empty for a food without any macros, like salt, because its weight makes no difference.</summary>
+    /// <summary>
+    /// Only empty for servings, and for a food without any macros, like salt, because its weight makes no difference.
+    /// </summary>
     public decimal? Grams { get; set; }
+
+    /// <summary>How much of the linked recipe goes in. Stays when that recipe is deleted.</summary>
+    public decimal? Servings { get; set; }
 }
 
 /// <summary>What the label of a food says about one serving of that food.</summary>
