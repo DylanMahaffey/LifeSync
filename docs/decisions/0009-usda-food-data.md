@@ -25,6 +25,6 @@ it weighs. The US Department of Agriculture publishes this for free, without cop
 ## What it costs
 
 - The file adds 1.2 MB to the repository and to the app.
-- Some foods are missing, such as mascarpone, and there are few branded products. People have to type in the macros of
-  those.
+- Some foods are missing, such as mascarpone, and there are few branded products. People have to copy the macros
+  of those from their label.
 - The names are written for experts, such as "Oil, olive, salad or cooking", so the search has to make up for that.
