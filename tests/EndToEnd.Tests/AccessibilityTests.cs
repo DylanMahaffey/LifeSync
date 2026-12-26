@@ -203,6 +203,8 @@ public class AccessibilityTests(Apps apps)
         await page.IsAccessibleAsync();
 
         await page.GetByLabel("Title").FillAsync("Soup");
+        await PressAsync(page, "Add a description");
+        await PressAsync(page, "More options for ingredient 1");
         await page.GetByLabel("Amount type").SelectOptionAsync("described");
         await PressAsync(page, "Save recipe");
         await Expect(page.GetByLabel("Amount in words")).ToBeFocusedAsync();

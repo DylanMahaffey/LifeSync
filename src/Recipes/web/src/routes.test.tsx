@@ -324,6 +324,9 @@ test.each([soup, stew])("opens $title for editing with everything filled in", as
   });
   fireEvent.click(await screen.findByRole("link", { name: "Edit recipe" }));
   await heading(`Edit ${recipe.title}`);
+  expect(screen.queryByLabelText("Description (optional)") !== null).toBe(recipe.description !== null);
+  const plain = recipe.ingredients.filter(({ toTaste, amountText, optional }) => !toTaste && amountText === null && !optional);
+  expect(screen.getAllByRole("button", { name: /^More options/ })).toHaveLength(plain.length); // The others already show them.
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Broth" } });
   fireEvent.click(screen.getByRole("button", { name: "Save recipe" }));
 

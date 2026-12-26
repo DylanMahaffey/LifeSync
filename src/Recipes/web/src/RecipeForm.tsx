@@ -92,11 +92,17 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
             <input {...attributes} required maxLength={200} value={draft.title} onChange={(event) => { change({ title: event.target.value }); }} />
           )}
         </Field>
-        <Field name="description" label="Description (optional)" error={undefined}>
-          {(attributes) => (
-            <textarea {...attributes} rows={3} maxLength={2000} value={draft.description} onChange={(event) => { change({ description: event.target.value }); }} />
-          )}
-        </Field>
+        {draft.hasDescription ? (
+          <Field name="description" label="Description (optional)" error={undefined}>
+            {(attributes) => (
+              <textarea {...attributes} rows={3} maxLength={2000} value={draft.description} onChange={(event) => { change({ description: event.target.value }); }} />
+            )}
+          </Field>
+        ) : (
+          <button type="button" className="button secondary" onClick={() => {
+            changeAndFocus(() => { change({ hasDescription: true }); }, "[name=description]");
+          }}>Add a description</button>
+        )}
         <TagField name="tags" label="Tags (optional)" hint="Pick a suggestion or type your own, then press Enter." error={errors["tags"]} tags={draft.tags} typed={draft.typedTag} known={knownTags} onChange={(tags, typedTag) => { change({ tags, typedTag }); }} />
         <Field name="servings" label="Servings (optional)" error={errors["servings"]}>
           {(attributes) => (
@@ -105,14 +111,14 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
         </Field>
 
         <h2>Ingredients</h2>
-        {draft.ingredients.map(({ key, amountType, amount, unit, amountText, optional, name }, index) => {
+        {draft.ingredients.map(({ key, allOptions, amountType, amount, unit, amountText, optional, name }, index) => {
           const number = String(index + 1);
           const update = (changes: Partial<Draft["ingredients"][number]>) => { change({ ingredients: changeRow(draft.ingredients, key, changes) }); };
           return (
             <fieldset key={key}>
               <legend>Ingredient {number}</legend>
               <div className="row">
-                <Choice name={`amountType-${key}`} label="Amount type" error={undefined} choices={amountTypes} value={amountType} onChange={(value) => { update({ amountType: value }); }} />
+                {allOptions && <Choice name={`amountType-${key}`} label="Amount type" error={undefined} choices={amountTypes} value={amountType} onChange={(value) => { update({ amountType: value }); }} />}
                 {amountType === "exact" && (
                   <>
                     <Field name={`amount-${key}`} label="Amount" error={errors[`amount-${key}`]}>
@@ -131,10 +137,16 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
                 </Field>
               </div>
               <div className="row">
-                <label className="check">
-                  <input type="checkbox" checked={optional} onChange={(event) => { update({ optional: event.target.checked }); }} />
-                  Optional
-                </label>
+                {allOptions ? (
+                  <label className="check">
+                    <input type="checkbox" checked={optional} onChange={(event) => { update({ optional: event.target.checked }); }} />
+                    Optional
+                  </label>
+                ) : (
+                  <button type="button" className="button secondary" aria-label={`More options for ingredient ${number}`} onClick={() => {
+                    changeAndFocus(() => { update({ allOptions: true }); }, `[name="amountType-${key}"]`);
+                  }}>More options</button>
+                )}
                 <button type="button" className="button secondary" aria-label={`Remove ingredient ${number}`} onClick={() => {
                   changeAndFocus(() => { change({ ingredients: without(draft.ingredients, key) }); }, "#add-ingredient");
                 }}>Remove</button>
@@ -144,7 +156,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
         })}
         <button type="button" id="add-ingredient" className="button secondary" disabled={draft.ingredients.length >= mostRows} onClick={() => {
           const added = newIngredient();
-          changeAndFocus(() => { change({ ingredients: [...draft.ingredients, added] }); }, `[name="amountType-${added.key}"]`);
+          changeAndFocus(() => { change({ ingredients: [...draft.ingredients, added] }); }, `[name="amount-${added.key}"]`);
         }}>Add an ingredient</button>
 
         <h2>Steps</h2>
