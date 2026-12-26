@@ -56,7 +56,10 @@ header + main .actions { justify-content: flex-start; }
 .step .button { margin: 2.05rem 0 1rem; }
 fieldset .row + .row { align-items: center; gap: 0 1.5rem; }
 fieldset .field { flex-basis: 7rem; }
+.macros { padding-top: .5rem; }
+.macros .button { padding: .55rem 1rem; }
 fieldset .field:last-child { flex: 3 1 12rem; }
+.macros .field:last-child { flex: 1 1 7rem; }
 .check { display: flex; align-items: center; gap: .5rem; }
 .check input { width: 1.5rem; height: 1.5rem; margin: 0; accent-color: #1f5fae; }
 .step .field { flex-basis: 8rem; }

@@ -58,7 +58,7 @@ public static class RecipeEndpoints
         return recipe is null
             ? TypedResults.NotFound()
             : TypedResults.Ok(new RecipeDetails(recipe.Id, person.Username, recipe.Slug, recipe.Title, recipe.Description,
-                recipe.Tags, recipe.Servings, recipe.Ingredients, recipe.Steps,
+                recipe.Tags, recipe.Servings, recipe.Macros, recipe.Ingredients, recipe.Steps,
                 recipe.UpdatedAtUtc));
     }
 
@@ -150,6 +150,7 @@ public sealed record RecipeDetails(
     string? Description,
     IReadOnlyList<string> Tags,
     int? Servings,
+    Macros? Macros,
     IReadOnlyList<Ingredient> Ingredients,
     IReadOnlyList<string> Steps,
     DateTime UpdatedAtUtc);

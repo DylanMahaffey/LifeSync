@@ -8,7 +8,7 @@ const ingredient = (amount: number | null, unit: Ingredient["unit"], name: strin
 
 const recipe: ScalableRecipe = {
   id: "1", username: "ada", slug: "pie", title: "Pie", description: null, tags: [],
-  servings: 4, steps: [], updatedAtUtc: "",
+  servings: 4, macros: null, steps: [], updatedAtUtc: "",
   ingredients: [ingredient(500, "gram", "chicken"), ingredient(null, null, "salt", { toTaste: true }), ingredient(0.333, "cup", "milk")],
 };
 

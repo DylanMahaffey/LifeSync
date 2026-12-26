@@ -18,6 +18,7 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         ["description"] = "For a slow morning",
         ["tags"] = new JsonArray("Sweet", "American", "Slow morning"),
         ["servings"] = 4,
+        ["macros"] = Macros(),
         ["ingredients"] = new JsonArray(
             Ingredient("Flour", amount: 1.5, unit: "cup"),
             Ingredient("Eggs", amount: 2),
@@ -25,6 +26,8 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
             Ingredient("Salt", toTaste: true)),
         ["steps"] = new JsonArray("Mix everything.", "Fry."),
     };
+
+    private static JsonObject Macros() => new() { ["calories"] = 320, ["protein"] = 9.5, ["carbs"] = 48, ["fat"] = 0 };
 
     private static JsonObject Ingredient(string name, double? amount = null, string? unit = null, string? amountText = null,
         bool toTaste = false, bool optional = false) => new()
@@ -93,6 +96,7 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         ["description"] = null,
         ["tags"] = new JsonArray(),
         ["servings"] = null,
+        ["macros"] = null,
         ["ingredients"] = new JsonArray(Ingredient("Butter", amountText: "plenty"), Ingredient("Flour", amount: 2)),
         ["steps"] = new JsonArray("Bake."),
     };
@@ -130,6 +134,7 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
                 ["description"] = null,
                 ["tags"] = new JsonArray(),
                 ["servings"] = null,
+                ["macros"] = null,
                 ["ingredients"] = new JsonArray(),
                 ["steps"] = new JsonArray(),
             },
@@ -144,6 +149,37 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         recipe["tags"] = new JsonArray(" Italian ", "Baking", "italian");
 
         AssertSame(new JsonArray("Italian", "Baking"), (await OpenAsync(http, await AddAsync(http, recipe))).Recipe["tags"]);
+    }
+
+    [Fact]
+    public async Task Macros_can_be_added_changed_and_removed()
+    {
+        var http = app.SignedIn();
+        var recipe = Pancakes();
+        recipe["macros"] = null;
+        var address = await AddAsync(http, recipe);
+
+        // Saved to a tenth of a gram.
+        foreach (var (sent, saved) in new[] { (0.04, 0.0), (12.36, 12.4), (1000, 1000) })
+        {
+            AssertSame(WithProtein(saved), await EditAndOpenAsync(WithProtein(sent)));
+        }
+
+        AssertSame(recipe, await EditAndOpenAsync(recipe));
+
+        JsonObject WithProtein(double grams)
+        {
+            var changed = Pancakes();
+            changed["macros"]!["protein"] = grams;
+            return changed;
+        }
+
+        async Task<JsonNode> EditAndOpenAsync(JsonObject changed)
+        {
+            var opened = await OpenAsync(http, address);
+            Assert.Equal(HttpStatusCode.OK, await EditAsync(http, opened, (JsonObject)changed.DeepClone()));
+            return (await OpenAsync(http, address)).Recipe;
+        }
     }
 
     [Fact]
@@ -365,8 +401,17 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         { "tags", """[" "]""" },
         { "tags", $"[{Text(31)}]" },
         { "tags", $"[{string.Join(',', Enumerable.Range(1, 21).Select(number => $"\"{number}\""))}]" },
+        { "servings", null }, // Macros need it.
         { "servings", "0" },
         { "servings", "1001" },
+        { "macros", "{}" },
+        { "macros", """{ "calories": 320, "protein": 9, "carbs": 48 }""" },
+        { "macros", """{ "calories": -1, "protein": 9, "carbs": 48, "fat": 9 }""" },
+        { "macros", """{ "calories": 10001, "protein": 9, "carbs": 48, "fat": 9 }""" },
+        { "macros", """{ "calories": 320.5, "protein": 9, "carbs": 48, "fat": 9 }""" },
+        { "macros", """{ "calories": 320, "protein": 1000.1, "carbs": 48, "fat": 9 }""" },
+        { "macros", """{ "calories": 320, "protein": 9, "carbs": -0.1, "fat": 9 }""" },
+        { "macros", """{ "calories": 320, "protein": 9, "carbs": 48, "fat": 1000.1 }""" },
         { "ingredients", null },
         { "ingredients", "[null]" },
         { "ingredients", """[{ "name": " " }]""" },

@@ -1,4 +1,5 @@
 import { formatAmount, parseAmount, parseServings } from "./amounts";
+import { isGrams, macroKeys, parseMacro, type Macros } from "./macros";
 import type { Ingredient, Recipe, RecipeContent } from "./recipes";
 import { addTag, mostTags } from "./tags";
 
@@ -28,6 +29,8 @@ export interface Draft {
   /** A tag that is typed but not added yet. */
   typedTag: string;
   servings: string;
+  /** Null when the person doesn't want them. */
+  macros: Record<keyof Macros, string> | null;
   ingredients: Row<IngredientDraft>[];
   steps: Row<{ text: string }>[];
 }
@@ -40,6 +43,12 @@ export const newIngredient = (): Draft["ingredients"][number] =>
 
 export const newStep = (): Draft["steps"][number] => ({ key: crypto.randomUUID(), text: "" });
 
+/** Makes something for each of the macros. */
+const eachMacro = <T>(make: (macro: keyof Macros) => T) =>
+  Object.fromEntries(macroKeys.map((macro) => [macro, make(macro)])) as Record<keyof Macros, T>;
+
+export const newMacros = () => eachMacro(() => "");
+
 export const newDraft = (): Draft => ({
   title: "",
   hasDescription: false,
@@ -47,6 +56,7 @@ export const newDraft = (): Draft => ({
   tags: [],
   typedTag: "",
   servings: "",
+  macros: null,
   ingredients: [newIngredient()],
   steps: [newStep()],
 });
@@ -59,6 +69,7 @@ export const draftOf = (recipe: Recipe): Draft => ({
   tags: recipe.tags,
   typedTag: "",
   servings: recipe.servings === null ? "" : String(recipe.servings),
+  macros: recipe.macros && eachMacro((macro) => String(recipe.macros?.[macro])),
   ingredients: recipe.ingredients.map(({ amount, unit, amountText, toTaste, optional, name }) => ({
     ...newIngredient(),
     allOptions: toTaste || amountText !== null || optional,
@@ -71,6 +82,18 @@ export const draftOf = (recipe: Recipe): Draft => ({
   })),
   steps: recipe.steps.map((text) => ({ ...newStep(), text })),
 });
+
+/** Returns the macros to save, or null without them. Adds what is wrong with them to the errors. */
+function checkMacros(typed: Draft["macros"], errors: Errors) {
+  return typed && eachMacro((macro) => {
+    const amount = parseMacro(macro, typed[macro]);
+    if (amount === null) {
+      errors[macro] = isGrams(macro) ? "Enter a number from 0 to 1000, like 12 or 12.5." : "Enter a whole number from 0 to 10000.";
+    }
+
+    return amount ?? 0;
+  });
+}
 
 /** Returns the ingredient to save, or null for an empty row. Adds what is wrong with it to the errors. */
 function checkIngredient({ key, amountType, optional, name, ...typed }: Draft["ingredients"][number], errors: Errors) {
@@ -110,9 +133,11 @@ export function checkDraft(draft: Draft, knownTags: string[]): { recipe: RecipeC
   }
 
   const servings = parseServings(draft.servings);
-  if (servings === null && draft.servings.trim() !== "") {
-    errors["servings"] = "Enter a whole number from 1 to 1000, or leave this empty.";
+  if (servings === null && (draft.macros || draft.servings.trim() !== "")) {
+    errors["servings"] = `Enter a whole number from 1 to 1000, or ${draft.macros ? "remove the macros" : "leave this empty"}.`;
   }
+
+  const macros = checkMacros(draft.macros, errors);
 
   const ingredients = draft.ingredients.map((row) => checkIngredient(row, errors)).filter((row) => row !== null);
 
@@ -126,6 +151,7 @@ export function checkDraft(draft: Draft, knownTags: string[]): { recipe: RecipeC
       description: draft.description || null,
       tags,
       servings,
+      macros,
       ingredients,
       steps: draft.steps.map(({ text }) => text).filter((text) => text.trim()),
     },
