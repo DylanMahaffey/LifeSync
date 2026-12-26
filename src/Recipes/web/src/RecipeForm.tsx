@@ -1,17 +1,15 @@
 import { useRef, useState, type SubmitEvent } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate } from "react-router";
-import { Choice, Field } from "./Field";
+import { Field } from "./Field";
+import { IngredientFields } from "./IngredientFields";
 import { isGrams, macroKeys, macroNames } from "./macros";
 import { Page } from "./Page";
-import { amountTypes, checkDraft, draftOf, newDraft, newIngredient, newMacros, newStep, type Draft, type Errors } from "./recipeDraft";
-import { recipeAddress, saveRecipe, units, useSuggestions, type Recipe, type RecipeAddress, type RecipeContent } from "./recipes";
-import { SuggestingInput } from "./SuggestingInput";
+import { checkDraft, draftOf, newDraft, newIngredient, newMacros, newStep, type Draft, type Errors } from "./recipeDraft";
+import { recipeAddress, saveRecipe, useSuggestions, type Recipe, type RecipeAddress, type RecipeContent } from "./recipes";
 import { TagField } from "./TagField";
-import { hasWords } from "./text";
 
 const mostRows = 100;
-const unitNames = Object.fromEntries(Object.entries(units).map(([unit, [name]]) => [unit, name])) as Record<keyof typeof units, string>;
 
 /** Returns the address of the saved recipe, or what went wrong. */
 async function save(recipe: RecipeContent, opened?: Recipe) {
@@ -136,56 +134,20 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
         )}
 
         <h2>Ingredients</h2>
-        {draft.ingredients.map(({ key, allOptions, amountType, amount, unit, amountText, optional, name }, index) => {
-          const number = String(index + 1);
-          const update = (changes: Partial<Draft["ingredients"][number]>) => { change({ ingredients: changeRow(draft.ingredients, key, changes) }); };
+        {draft.ingredients.map((ingredient, index) => {
+          const { key } = ingredient;
+          const update = (changes: Partial<typeof ingredient>) => { change({ ingredients: changeRow(draft.ingredients, key, changes) }); };
           return (
-            <fieldset key={key}>
-              <legend>Ingredient {number}</legend>
-              <div className="row">
-                {allOptions && <Choice name={`amountType-${key}`} label="Amount type" error={undefined} choices={amountTypes} value={amountType} onChange={(value) => { update({ amountType: value }); }} />}
-                {amountType === "exact" && (
-                  <>
-                    <Field name={`amount-${key}`} label="Amount" error={errors[`amount-${key}`]}>
-                      {(attributes) => <input {...attributes} maxLength={20} value={amount} onChange={(event) => { update({ amount: event.target.value }); }} />}
-                    </Field>
-                    <Choice name={`unit-${key}`} label="Unit" error={undefined} choices={{ "": "None", ...unitNames }} value={unit} onChange={(value) => { update({ unit: value }); }} />
-                  </>
-                )}
-                {amountType === "described" && (
-                  <Field name={`amountText-${key}`} label="Amount in words" error={errors[`amountText-${key}`]}>
-                    {(attributes) => <input {...attributes} required maxLength={100} value={amountText} onChange={(event) => { update({ amountText: event.target.value }); }} />}
-                  </Field>
-                )}
-                <Field name={`name-${key}`} label="Name" error={errors[`name-${key}`]}>
-                  {(attributes) => (
-                    <SuggestingInput
-                      attributes={attributes}
-                      maxLength={200}
-                      value={name}
-                      suggest={(typed) => known.ingredients.filter((ingredient) => hasWords(ingredient, typed.trim()) && ingredient !== typed.trim())}
-                      onType={(typed) => { update({ name: typed }); }}
-                      onPick={(ingredient) => { update({ name: ingredient }); }}
-                    />
-                  )}
-                </Field>
-              </div>
-              <div className="row">
-                {allOptions ? (
-                  <label className="check">
-                    <input type="checkbox" checked={optional} onChange={(event) => { update({ optional: event.target.checked }); }} />
-                    Optional
-                  </label>
-                ) : (
-                  <button type="button" className="button secondary" aria-label={`More options for ingredient ${number}`} onClick={() => {
-                    changeAndFocus(() => { update({ allOptions: true }); }, `[name="amountType-${key}"]`);
-                  }}>More options</button>
-                )}
-                <button type="button" className="button secondary" aria-label={`Remove ingredient ${number}`} onClick={() => {
-                  changeAndFocus(() => { change({ ingredients: without(draft.ingredients, key) }); }, "#add-ingredient");
-                }}>Remove</button>
-              </div>
-            </fieldset>
+            <IngredientFields
+              key={key}
+              ingredient={ingredient}
+              number={index + 1}
+              errors={errors}
+              known={known.ingredients}
+              onChange={update}
+              onChangeAndFocus={(changes, selector) => { changeAndFocus(() => { update(changes); }, selector); }}
+              onRemove={() => { changeAndFocus(() => { change({ ingredients: without(draft.ingredients, key) }); }, "#add-ingredient"); }}
+            />
           );
         })}
         <button type="button" id="add-ingredient" className="button secondary" disabled={draft.ingredients.length >= mostRows} onClick={() => {
