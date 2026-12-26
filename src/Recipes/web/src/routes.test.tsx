@@ -261,6 +261,30 @@ test.each([soup, { ...stew, ingredients: stew.ingredients.slice(1) }])("doesn't 
   expect(screen.queryByLabelText("Scale by")).toBeNull();
 });
 
+test("starts again when going straight from one recipe to another", async () => {
+  const router = open("/recipes/ada/soup", signedIn, {
+    "/api/recipes/ada/soup": () => Response.json(stew),
+    "/api/recipes/ada/pie": () => Response.json({ ...stew, id: "2", slug: "pie", title: "Pie", servings: 6 }),
+    "/api/recipes/ada/tea": () => Response.json({ ...soup, id: "3", slug: "tea", title: "Tea" }),
+  });
+  await heading("Stew");
+  type("How many people", "2.5");
+  press("Scale");
+  expect(document.title).toBe("Error: Stew - LifeSync Recipes");
+
+  await act(() => router.navigate("/recipes/ada/pie"));
+  await heading("Pie");
+  await says("Showing the amounts as saved.");
+  expect([fieldValue("How many people"), document.title]).toEqual(["6", "Pie - LifeSync Recipes"]);
+
+  type("How many people", "0");
+  press("Scale");
+  expect(document.title).toBe("Error: Pie - LifeSync Recipes");
+  await act(() => router.navigate("/recipes/ada/tea")); // Has no form to clear the error.
+  await heading("Tea");
+  expect(document.title).toBe("Tea - LifeSync Recipes");
+});
+
 test.each([soup, stew])("opens $title for editing with everything filled in", async (recipe) => {
   let sent: { updatedAtUtc: string; recipe: object } | undefined;
   open("/recipes/ada/soup", signedIn, {

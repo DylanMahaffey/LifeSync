@@ -8,14 +8,15 @@ import { recipeAddress, recipesAddress, type Recipe } from "./recipes";
 import { ScaleForm } from "./ScaleForm";
 import { canScale, readScale, scaleIngredients } from "./scaling";
 
+/** The key makes each recipe start fresh, without the answers or errors of the one before. */
 export function RecipePage() {
   const recipe = useLoaderData<Recipe | null>();
+  return recipe ? <SavedRecipe key={recipe.id} recipe={recipe} /> : <NotFoundPage />;
+}
+
+function SavedRecipe({ recipe }: { recipe: Recipe }) {
   const [address] = useSearchParams();
   const [hasErrors, setHasErrors] = useState(false);
-  if (!recipe) {
-    return <NotFoundPage />;
-  }
-
   const { title, description, servings, steps } = recipe;
   const scale = canScale(recipe) ? readScale(recipe, address) : null;
   const ingredients = scale ? scaleIngredients(recipe, scale) : recipe.ingredients;
