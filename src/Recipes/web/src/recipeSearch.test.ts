@@ -3,13 +3,13 @@ import { emptySearch, findRecipes, readSearch, writeSearch, type RecipeSearch } 
 import type { ListedRecipe } from "./recipes";
 
 const recipe = (title: string, kind: Partial<ListedRecipe>): ListedRecipe => ({
-  id: title, username: "ada", slug: "", title, tags: ["Savory"], ingredientNames: [], ...kind,
+  id: title, username: "ada", slug: "", title, tags: ["Savory"], ingredientNames: [], servings: null, hasMacros: false, ...kind,
 });
 
 const recipes = [
-  recipe("Mom's Tomato Soup", { ingredientNames: ["Tomatoes", "Chicken stock"] }),
-  recipe("Crème brûlée", { tags: ["Sweet", "Baking", "French"], ingredientNames: ["Heavy cream", "Eggs"] }),
-  recipe("Shrimp pancakes", { tags: ["Sweet", "Savory", "Korean", "Crowd-pleaser"], ingredientNames: ["Shrimp", "Flour", "Chicken eggs"] }),
+  recipe("Mom's Tomato Soup", { ingredientNames: ["Tomatoes", "Chicken stock"], servings: null, hasMacros: false }),
+  recipe("Crème brûlée", { tags: ["Sweet", "Baking", "French"], ingredientNames: ["Heavy cream", "Eggs"], servings: null, hasMacros: false }),
+  recipe("Shrimp pancakes", { tags: ["Sweet", "Savory", "Korean", "Crowd-pleaser"], ingredientNames: ["Shrimp", "Flour", "Chicken eggs"], servings: null, hasMacros: false }),
   recipe("がんも", { tags: [] }),
 ];
 

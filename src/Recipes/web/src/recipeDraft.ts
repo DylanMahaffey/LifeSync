@@ -1,4 +1,4 @@
-import { exactAmount, formatAmount, parseAmount, parseServings } from "./amounts";
+import { exactAmount, formatAmount, parseAmount, parseServings, roundToSaved } from "./amounts";
 import { hasMacros, isWeight, noMeasures, parseGrams, roundGrams, weigh, type Food } from "./foods";
 import { isGrams, macroKeys, parseMacro, type Macros } from "./macros";
 import { isCalculated, type Ingredient, type Recipe, type RecipeContent, type RecipeLink, type UsedIngredients } from "./recipes";
@@ -36,6 +36,8 @@ interface IngredientDraft {
   name: string;
   /** The recipe that it links to. Only set by picking one, never by typing its name. */
   linked: RecipeLink | null;
+  /** How many servings of that recipe go in. Only shown and saved when macros are calculated. */
+  linkedServings: string;
   food: FoodDraft;
 }
 
@@ -62,7 +64,7 @@ export type Errors = Partial<Record<string, string>>;
 const newFood = (): FoodDraft => ({ search: "", chosen: null, label: null, grams: "", isRemembered: false });
 
 export const newIngredient = (): Draft["ingredients"][number] =>
-  ({ key: crypto.randomUUID(), allOptions: false, amountType: "exact", amount: "", unit: "", amountText: "", optional: false, name: "", linked: null, food: newFood() });
+  ({ key: crypto.randomUUID(), allOptions: false, amountType: "exact", amount: "", unit: "", amountText: "", optional: false, name: "", linked: null, linkedServings: "", food: newFood() });
 
 export const newStep = (): Draft["steps"][number] => ({ key: crypto.randomUUID(), text: "" });
 
@@ -141,11 +143,27 @@ export function recallFood(row: Draft["ingredients"][number], used: UsedIngredie
   return { ...recalled, food: { ...recalled.food, grams: weighIngredient(recalled, used) } };
 }
 
+/** How many servings of the linked recipe an amount is: 1/2 of a dough that serves 4 is 2. Empty when it isn't clear. */
+function countServings(row: IngredientDraft) {
+  const { amount, unit } = exactPart(row);
+  return amount === null || unit !== null || !row.linked?.servings ? "" : formatAmount(roundToSaved(exactAmount(amount) * row.linked.servings));
+}
+
 /**
- * Changes an ingredient. Its weight is worked out again when its amount or food changes, and emptied when that isn't
- * possible, so that an old weight never stays behind.
+ * Changes an ingredient. Its weight or servings are worked out again when its amount, food or link changes, and emptied
+ * when that isn't possible, so that an old one never stays behind.
  */
 export function changeIngredient(
+  row: Draft["ingredients"][number], changes: Partial<IngredientDraft>, used: UsedIngredients,
+): Draft["ingredients"][number] {
+  const changed = changeFood(row, changes, used);
+  return isSameAmount(changed, row) && changed.linked?.id === row.linked?.id ? changed : { ...changed, linkedServings: countServings(changed) };
+}
+
+const isSameAmount = (row: IngredientDraft, other: IngredientDraft) =>
+  (["amountType", "amount", "unit"] as const).every((part) => row[part] === other[part]);
+
+function changeFood(
   row: Draft["ingredients"][number], changes: Partial<IngredientDraft>, used: UsedIngredients,
 ): Draft["ingredients"][number] {
   const changed = { ...row, ...changes, food: changes.food ? { ...changes.food, isRemembered: false } : row.food };
@@ -153,8 +171,7 @@ export function changeIngredient(
     return recallFood(changed, used);
   }
 
-  const isSameAmount = (["amountType", "amount", "unit"] as const).every((part) => changed[part] === row[part]);
-  return isSameAmount && isSameSource(changed.food, row.food)
+  return isSameAmount(changed, row) && isSameSource(changed.food, row.food)
     ? changed
     : { ...changed, food: { ...changed.food, grams: weighIngredient(changed, used) } };
 }
@@ -186,9 +203,14 @@ export const draftOf = (recipe: Recipe): Draft => ({
   tags: recipe.tags,
   typedTag: "",
   servings: recipe.servings === null ? "" : String(recipe.servings),
-  macroSource: recipe.macros && (isCalculated(recipe) ? "calculated" : "typed"),
+  macroSource: isCalculated(recipe) ? "calculated" : recipe.macros && "typed",
   macros: recipe.macros && !isCalculated(recipe) ? eachMacro((macro) => String(recipe.macros?.[macro])) : newMacros(),
-  ingredients: recipe.ingredients.map(({ amount, unit, amountText, toTaste, optional, name, food, linkedRecipeId }) => ({
+  ingredients: recipe.ingredients.map((ingredient) => draftIngredient(ingredient, recipe)),
+  steps: recipe.steps.map((text) => ({ ...newStep(), text })),
+});
+
+function draftIngredient({ amount, unit, amountText, toTaste, optional, name, food, linkedRecipeId }: Ingredient, recipe: Recipe) {
+  const row: Draft["ingredients"][number] = {
     ...newIngredient(),
     allOptions: toTaste || amountText !== null || optional,
     amountType: toTaste ? "toTaste" : amountText === null ? "exact" : "described",
@@ -199,9 +221,10 @@ export const draftOf = (recipe: Recipe): Draft => ({
     name,
     linked: recipe.linkedRecipes.find(({ id }) => id === linkedRecipeId) ?? null,
     food: draftFood(food, recipe.foods),
-  })),
-  steps: recipe.steps.map((text) => ({ ...newStep(), text })),
-});
+  };
+  const isLeftOut = food === null && isCalculated(recipe); // An optional one, which can go without.
+  return { ...row, linkedServings: isLeftOut ? "" : food?.servings ? formatAmount(food.servings) : countServings(row) };
+}
 
 /** Returns the macros to save. Adds what is wrong with them to the errors. The fields' names can start with something. */
 function checkMacros(typed: Record<keyof Macros, string>, errors: Errors, start = "") {
@@ -232,7 +255,7 @@ function checkFood({ key, optional, food: { search, chosen, label, grams } }: Dr
       errors[`label-${key}-grams`] = "Enter what a serving weighs in grams, like 30.";
     }
 
-    return { id: null, label: { grams: serving ?? 0, ...checkMacros(label, errors, `label-${key}-`) }, grams: checkWeight() };
+    return { id: null, label: { grams: serving ?? 0, ...checkMacros(label, errors, `label-${key}-`) }, grams: checkWeight(), servings: null };
   }
 
   if (!chosen) {
@@ -243,7 +266,21 @@ function checkFood({ key, optional, food: { search, chosen, label, grams } }: Dr
     return null;
   }
 
-  return { id: chosen.id, label: null, grams: hasMacros(chosen) ? checkWeight() : null };
+  return { id: chosen.id, label: null, grams: hasMacros(chosen) ? checkWeight() : null, servings: null };
+}
+
+/** Returns the servings of a linked recipe to save, or null for an optional one without. Adds what is wrong to the errors. */
+function checkServings({ key, optional, linkedServings }: Draft["ingredients"][number], errors: Errors): Ingredient["food"] {
+  if (optional && !linkedServings.trim()) {
+    return null;
+  }
+
+  const servings = parseAmount(linkedServings);
+  if (servings === null) {
+    errors[`servings-${key}`] = "Enter a number of servings like 2, 1.5 or 1/2.";
+  }
+
+  return { id: null, label: null, grams: null, servings };
 }
 
 /** Returns the ingredient to save, or null for an empty row. Adds what is wrong with it to the errors. */
@@ -269,7 +306,7 @@ function checkIngredient(row: Draft["ingredients"][number], needsFood: boolean, 
     errors[`name-${key}`] = "Enter what the ingredient is, or remove it.";
   }
 
-  return { amount: parsed, unit: unit || null, amountText: amountText || null, toTaste: amountType === "toTaste", optional, name, food: needsFood ? checkFood(row, errors) : null, linkedRecipeId: linked?.id ?? null };
+  return { amount: parsed, unit: unit || null, amountText: amountText || null, toTaste: amountType === "toTaste", optional, name, food: needsFood ? (linked ? checkServings : checkFood)(row, errors) : null, linkedRecipeId: linked?.id ?? null };
 }
 
 /** Returns the recipe to save, or what is wrong with it. Empty rows are left out. A tag is spelled like the known ones. */

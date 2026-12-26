@@ -39,8 +39,8 @@ export interface RecipeSummary extends RecipeAddress {
   tags: string[];
 }
 
-/** A recipe in someone's list. The ingredients are only there to search by. */
-export interface ListedRecipe extends RecipeSummary {
+/** A recipe in someone's list. The ingredients are only there to search by, and the rest to link to it. */
+export interface ListedRecipe extends RecipeSummary, RecipeLink {
   ingredientNames: string[];
 }
 
@@ -58,15 +58,23 @@ export interface Ingredient {
   linkedRecipeId: string | null;
 }
 
-/** Another recipe of the same person. */
-export type RecipeLink = Pick<RecipeSummary, "id" | "slug" | "title">;
+/** Another recipe of the same person, and what is needed to count its macros. */
+export interface RecipeLink {
+  id: string;
+  slug: string;
+  title: string;
+  servings: number | null;
+  hasMacros: boolean;
+}
 
-/** Which food an ingredient is, and how much of it goes in. It has either an ID or a label. */
+/** Which food an ingredient is, and how much of it goes in. It has an ID, a label, or servings of the linked recipe. */
 interface IngredientFood {
   id: number | null;
   label: FoodLabel | null;
-  /** Only null for a food without any macros, like salt. */
+  /** Only null for servings, and for a food without any macros, like salt. */
   grams: number | null;
+  /** Stays when the linked recipe is deleted. */
+  servings: number | null;
 }
 
 export interface Recipe extends RecipeSummary {
@@ -74,6 +82,8 @@ export interface Recipe extends RecipeSummary {
   servings: number | null;
   /** Empty unless the person wants them. */
   macros: Macros | null;
+  /** Why the macros can't be calculated. Null when they can, or when nobody wants them. */
+  macrosProblem: string | null;
   /** What one serving contains with an optional ingredient, for each one that makes a difference. */
   macrosWithOptional: { name: string; macros: Macros }[];
   ingredients: Ingredient[];
@@ -89,7 +99,7 @@ export interface Recipe extends RecipeSummary {
 }
 
 /** What someone can fill in. The server decides the rest. */
-export type RecipeContent = Omit<Recipe, "id" | "updatedAtUtc" | "macrosWithOptional" | "foods" | "linkedRecipes" | "usedIn" | keyof RecipeAddress>;
+export type RecipeContent = Omit<Recipe, "id" | "updatedAtUtc" | "macrosWithOptional" | "macrosProblem" | "foods" | "linkedRecipes" | "usedIn" | keyof RecipeAddress>;
 
 /** Whether the macros come from the ingredients, and weren't typed in. */
 export const isCalculated = ({ ingredients }: RecipeContent) => ingredients.some(({ food }) => food !== null);
