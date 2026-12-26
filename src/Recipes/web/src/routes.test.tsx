@@ -161,6 +161,17 @@ test("searches by the tags people use, and suggests them in the form", async () 
   expect(screen.getByRole("option", { name: "Weeknight" })).toBeTruthy();
 });
 
+test.each([404, 500])("still opens the form, with the common tags, when the list answers %i", async (status) => {
+  const answers = { "/api/recipes/ada": () => new Response(null, { status }), "/api/recipes/ada/soup": () => Response.json(soup) };
+  const router = open("/recipes/new", signedIn, answers);
+  await heading("Add a recipe");
+  fireEvent.change(screen.getByLabelText("Tags (optional)"), { target: { value: "ital" } });
+  expect(screen.getByRole("option", { name: "Italian" })).toBeTruthy();
+
+  await act(() => router.navigate("/recipes/ada/soup/edit"));
+  await heading("Edit Soup");
+});
+
 test("goes back to the search before, and not to the same one twice", async () => {
   const router = openList("/recipes/ada?title=soup");
   await heading("Your recipes");

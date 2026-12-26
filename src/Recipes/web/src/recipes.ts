@@ -83,11 +83,11 @@ async function load({ context, params }: LoaderFunctionArgs) {
 
 export const loadRecipes = async (args: LoaderFunctionArgs) => (await load(args)) as ListedRecipe[] | null;
 
-/** The tags to suggest in the recipe form. */
+/** The tags to suggest in the recipe form. Only the common ones if the person's own can't be loaded, so that the form still opens. */
 export async function loadTags({ context }: LoaderFunctionArgs) {
   const username = findUsername(context);
-  const recipes = username === null ? [] : await getJson(`/api${recipesAddress(username)}`);
-  return knownTags(recipes as ListedRecipe[]);
+  const recipes = username === null ? null : await getJson(`/api${recipesAddress(username)}`).catch(() => null);
+  return knownTags((recipes ?? []) as ListedRecipe[]);
 }
 
 export const useKnownTags = () => useRouteLoaderData("tags") as string[];
