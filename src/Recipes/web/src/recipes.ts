@@ -1,4 +1,5 @@
 import { replace, useRouteLoaderData, type LoaderFunctionArgs } from "react-router";
+import type { Macros } from "./macros";
 import { getJson } from "./server";
 import { knownTags } from "./tags";
 import { distinct } from "./text";
@@ -55,6 +56,8 @@ export interface Ingredient {
 export interface Recipe extends RecipeSummary {
   description: string | null;
   servings: number | null;
+  /** Empty unless the person wants them. */
+  macros: Macros | null;
   ingredients: Ingredient[];
   steps: string[];
   /** Says which version this is, so that an edit can't replace a newer one. */

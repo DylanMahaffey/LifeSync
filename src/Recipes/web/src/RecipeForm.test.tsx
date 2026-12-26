@@ -45,7 +45,7 @@ test("saves without tags, servings, ingredients or steps", async () => {
 
   await screen.findByText("Saved");
   expect(sent()).toEqual({
-    title: "Soup", description: null, tags: [], servings: null, ingredients: [], steps: [],
+    title: "Soup", description: null, tags: [], servings: null, macros: null, ingredients: [], steps: [],
   });
 });
 
@@ -68,7 +68,7 @@ test("sends everything that is filled in, and leaves out empty rows", async () =
 
   await screen.findByText("Saved");
   expect(sent()).toEqual({
-    title: "Soup", description: "Warm", tags: ["Weeknight", "French"], servings: 4,
+    title: "Soup", description: "Warm", tags: ["Weeknight", "French"], servings: 4, macros: null,
     ingredients: [{ amount: 1.5, unit: "liter", amountText: null, toTaste: false, optional: false, name: "stock" }], steps: ["Heat."],
   });
 });
@@ -100,6 +100,41 @@ test("sends amounts in words, to taste, and optional ingredients", async () => {
       { amount: null, unit: null, amountText: "a handful", toTaste: false, optional: true, name: "basil" },
     ],
   });
+});
+
+test("asks for macros only when they are wanted, and then for all of them", async () => {
+  fillInWhatIsNeeded();
+  expect(screen.queryByLabelText("Calories")).toBeNull();
+  press("Add macros");
+  expect(document.activeElement).toBe(screen.getByLabelText("Calories"));
+  type("Calories", "320");
+  type("Protein (g)", "12.5");
+  type("Carbs (g)", "a lot");
+  press("Save recipe");
+
+  expect(document.activeElement).toBe(screen.getByLabelText("Servings"));
+  expect(screen.getByText("Enter a whole number from 1 to 1000, or remove the macros.")).toBeTruthy();
+  expect(screen.getAllByText("Enter a number from 0 to 1000, like 12 or 12.5.")).toHaveLength(2);
+  expect(server).not.toHaveBeenCalled();
+
+  type("Servings", "4");
+  type("Carbs (g)", "40");
+  type("Fat (g)", "0");
+  press("Save recipe");
+  await screen.findByText("Saved");
+  expect(sent()).toMatchObject({ servings: 4, macros: { calories: 320, protein: 12.5, carbs: 40, fat: 0 } });
+});
+
+test("can remove macros again", async () => {
+  fillInWhatIsNeeded();
+  press("Add macros");
+  type("Calories", "320");
+  press("Remove macros");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add macros" }));
+  press("Save recipe");
+
+  await screen.findByText("Saved");
+  expect(sent()).toMatchObject({ servings: null, macros: null });
 });
 
 test("asks for the amount when it should be described", () => {

@@ -2,8 +2,9 @@ import { useRef, useState, type SubmitEvent } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate } from "react-router";
 import { Choice, Field } from "./Field";
+import { isGrams, macroKeys, macroNames } from "./macros";
 import { Page } from "./Page";
-import { amountTypes, checkDraft, draftOf, newDraft, newIngredient, newStep, type Draft, type Errors } from "./recipeDraft";
+import { amountTypes, checkDraft, draftOf, newDraft, newIngredient, newMacros, newStep, type Draft, type Errors } from "./recipeDraft";
 import { recipeAddress, saveRecipe, units, useSuggestions, type Recipe, type RecipeAddress, type RecipeContent } from "./recipes";
 import { SuggestingInput } from "./SuggestingInput";
 import { TagField } from "./TagField";
@@ -51,6 +52,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
   const form = useRef<HTMLFormElement>(null);
   const navigate = useNavigate();
   const known = useSuggestions();
+  const { macros } = draft;
 
   const change = (changes: Partial<Draft>) => { setDraft({ ...draft, ...changes }); };
 
@@ -106,11 +108,32 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
           }}>Add a description</button>
         )}
         <TagField name="tags" label="Tags (optional)" hint="Pick a suggestion or type your own, then press Enter." error={errors["tags"]} tags={draft.tags} typed={draft.typedTag} known={known.tags} onChange={(tags, typedTag) => { change({ tags, typedTag }); }} />
-        <Field name="servings" label="Servings (optional)" error={errors["servings"]}>
+        <Field name="servings" label={macros ? "Servings" : "Servings (optional)"} error={errors["servings"]}>
           {(attributes) => (
-            <input {...attributes} className="short" inputMode="numeric" value={draft.servings} onChange={(event) => { change({ servings: event.target.value }); }} />
+            <input {...attributes} className="short" required={macros !== null} inputMode="numeric" value={draft.servings} onChange={(event) => { change({ servings: event.target.value }); }} />
           )}
         </Field>
+        {macros ? (
+          <fieldset className="macros">
+            <legend>Macros per serving</legend>
+            <div className="row">
+              {macroKeys.map((macro) => (
+                <Field key={macro} name={macro} label={isGrams(macro) ? `${macroNames[macro]} (g)` : macroNames[macro]} error={errors[macro]}>
+                  {(attributes) => (
+                    <input {...attributes} required inputMode="decimal" maxLength={10} value={macros[macro]} onChange={(event) => { change({ macros: { ...macros, [macro]: event.target.value } }); }} />
+                  )}
+                </Field>
+              ))}
+            </div>
+            <button type="button" className="button secondary" onClick={() => {
+              changeAndFocus(() => { change({ macros: null }); }, "#add-macros");
+            }}>Remove macros</button>
+          </fieldset>
+        ) : (
+          <button type="button" id="add-macros" className="button secondary" onClick={() => {
+            changeAndFocus(() => { change({ macros: newMacros() }); }, "[name=calories]");
+          }}>Add macros</button>
+        )}
 
         <h2>Ingredients</h2>
         {draft.ingredients.map(({ key, allOptions, amountType, amount, unit, amountText, optional, name }, index) => {

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 import { describeIngredient } from "./amounts";
+import { isGrams, macroKeys, macroNames } from "./macros";
 import { NotFoundPage } from "./NotFoundPage";
 import { Page } from "./Page";
 import { RecipeFacts } from "./RecipeFacts";
@@ -17,7 +18,7 @@ export function RecipePage() {
 function SavedRecipe({ recipe }: { recipe: Recipe }) {
   const [address] = useSearchParams();
   const [hasErrors, setHasErrors] = useState(false);
-  const { title, description, servings, steps } = recipe;
+  const { title, description, servings, macros, steps } = recipe;
   const scale = canScale(recipe) ? readScale(recipe, address) : null;
   const ingredients = scale ? scaleIngredients(recipe, scale) : recipe.ingredients;
   return (
@@ -40,6 +41,12 @@ function SavedRecipe({ recipe }: { recipe: Recipe }) {
         <>
           <h2>Steps</h2>
           <ol>{steps.map((step, index) => <li key={index} className="written">{step}</li>)}</ol>
+        </>
+      )}
+      {macros && (
+        <>
+          <h2>Macros per serving</h2>
+          <ul>{macroKeys.map((macro) => <li key={macro}>{macroNames[macro]}: {macros[macro]}{isGrams(macro) && " g"}</li>)}</ul>
         </>
       )}
       <p><Link to={recipesAddress(recipe.username)}>Back to your recipes</Link></p>

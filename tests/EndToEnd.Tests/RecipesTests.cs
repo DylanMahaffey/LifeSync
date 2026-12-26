@@ -183,6 +183,7 @@ public class RecipesTests(Apps apps)
         await page.Keyboard.PressAsync("Tab"); // Remove Latin American
         await page.Keyboard.PressAsync("Tab"); // Remove Slow morning
         await TabAndTypeAsync("4");
+        await page.Keyboard.PressAsync("Tab"); // Add macros
         await TabAndTypeAsync("1 1/2");
         await TabAndTypeAsync("cup");
         await TabAndTypeAsync("flour");
@@ -312,6 +313,35 @@ public class RecipesTests(Apps apps)
         await Expect(reset).ToBeFocusedAsync();
         await Link(page, "Edit recipe").ClickAsync(); // Scaling never changes the recipe.
         await Expect(page.GetByLabel("Servings")).ToHaveValueAsync("4");
+    }
+
+    [Fact]
+    public async Task Someone_can_add_and_remove_macros_with_the_keyboard()
+    {
+        var page = await SignedInAsync(phone: true);
+        await Apps.AddRecipeAsync(page, "Soup", servings: "4");
+        await Expect(page.GetByText("Macros")).ToHaveCountAsync(0);
+        await Link(page, "Edit recipe").ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add macros" }).PressAsync("Enter");
+        await Expect(page.GetByLabel("Calories")).ToBeFocusedAsync();
+        foreach (var amount in new[] { "320", "12.5", "40", "0" })
+        {
+            await page.Keyboard.TypeAsync(amount);
+            await page.Keyboard.PressAsync("Tab");
+        }
+
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Remove macros" })).ToBeFocusedAsync();
+        await Apps.FitsPhoneAsync(page);
+        await page.GetByLabel("Calories").PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "Protein: 12.5 g" })).ToBeVisibleAsync();
+
+        await Link(page, "Edit recipe").ClickAsync();
+        await Expect(page.GetByLabel("Carbs (g)")).ToHaveValueAsync("40");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Remove macros" }).PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Add macros" })).ToBeFocusedAsync();
+        await page.GetByLabel("Servings").PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Soup", Exact = true })).ToBeVisibleAsync();
+        await Expect(page.GetByText("Macros")).ToHaveCountAsync(0);
     }
 
     [Fact]

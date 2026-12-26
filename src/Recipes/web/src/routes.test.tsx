@@ -79,6 +79,7 @@ const soup = {
   description: null,
   tags: ["Savory", "Weeknight"],
   servings: null,
+  macros: null,
   ingredients: [{ amount: 0.5, unit: "liter", amountText: null, toTaste: false, optional: false, name: "stock" }],
   steps: ["Heat."],
   updatedAtUtc: "2026-12-24T12:00:00.123456Z",
@@ -211,6 +212,7 @@ const stew = {
   description: "Warm",
   tags: [],
   servings: 4,
+  macros: { calories: 320, protein: 12.5, carbs: 40, fat: 0 },
   ingredients: [
     ...soup.ingredients,
     { amount: null, unit: null, amountText: null, toTaste: true, optional: false, name: "salt" },
@@ -223,6 +225,18 @@ const openStew = (search = "") => open(`/recipes/ada/soup${search}`, signedIn, {
 const firstItem = () => screen.getAllByRole("listitem")[0]?.textContent;
 const type = (label: string, value: string) => { fireEvent.change(screen.getByLabelText(label), { target: { value } }); };
 const press = (name: string) => { fireEvent.click(screen.getByRole("button", { name })); };
+
+test("shows the macros of one serving, which stay the same when scaling", async () => {
+  openStew("?by=people&amount=8");
+  const list = (await screen.findByRole("heading", { name: "Macros per serving" })).nextElementSibling;
+  expect([...(list?.children ?? [])].map(({ textContent }) => textContent)).toEqual(["Calories: 320", "Protein: 12.5 g", "Carbs: 40 g", "Fat: 0 g"]);
+});
+
+test("shows the macros when editing a recipe", async () => {
+  open("/recipes/ada/soup/edit", signedIn, { "/api/recipes/ada/soup": () => Response.json(stew) });
+  await heading("Edit Stew");
+  expect(["Servings", "Calories", "Protein (g)", "Carbs (g)", "Fat (g)"].map(fieldValue)).toEqual(["4", "320", "12.5", "40", "0"]);
+});
 
 test("scales a recipe by people and by an ingredient, and goes back", async () => {
   const router = openStew();

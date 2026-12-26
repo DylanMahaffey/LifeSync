@@ -157,8 +157,17 @@ public class AccessibilityTests(Apps apps)
         await page.Keyboard.PressAsync("ArrowDown");
         await Expect(page.GetByRole(AriaRole.Option, new() { Name = "Tomatoes", Selected = true })).ToBeVisibleAsync();
         await page.IsAccessibleAsync(); // With suggestions.
-        await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
+        await PressAsync(page, "Add macros");
+        foreach (var macro in new[] { "Calories", "Protein (g)", "Carbs (g)", "Fat (g)" })
+        {
+            await page.GetByLabel(macro).FillAsync("10");
+        }
+
+        await page.IsAccessibleAsync(); // With macros.
+        await PressAsync(page, "Save recipe");
         await HasHeadingAsync(page, "Tomato sauce");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Macros per serving" })).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Delete recipe" }).ClickAsync();
         await HasHeadingAsync(page, "Delete Tomato sauce?");
         await page.IsAccessibleAsync();
@@ -215,6 +224,12 @@ public class AccessibilityTests(Apps apps)
         await page.IsAccessibleAsync();
         await page.GetByLabel("Amount in words").FillAsync("a pot");
         await page.GetByLabel("Name").FillAsync("Stock");
+        await PressAsync(page, "Add macros");
+        await PressAsync(page, "Save recipe");
+        await Expect(page.GetByLabel("Servings")).ToBeFocusedAsync();
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(5);
+        await page.IsAccessibleAsync();
+        await PressAsync(page, "Remove macros");
         await page.RouteAsync("**/api/recipes", route => route.FulfillAsync(new() { Status = 500 }));
         await PressAsync(page, "Save recipe");
         await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("wasn't saved");
