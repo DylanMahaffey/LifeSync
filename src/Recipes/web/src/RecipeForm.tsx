@@ -6,7 +6,8 @@ import { IngredientFields } from "./IngredientFields";
 import { MacroFields } from "./MacroFields";
 import { Page } from "./Page";
 import { changeIngredient, checkDraft, draftOf, macroSources, newDraft, newIngredient, newStep, recallFood, type Draft, type Errors } from "./recipeDraft";
-import { isCalculated, recipeAddress, saveRecipe, useSuggestions, type Recipe, type RecipeAddress, type RecipeContent } from "./recipes";
+import { recipeAddress, saveRecipe, useSuggestions, type Recipe, type RecipeAddress, type RecipeContent } from "./recipes";
+import { readReasons } from "./server";
 import { TagField } from "./TagField";
 
 const mostRows = 100;
@@ -27,13 +28,12 @@ async function save(recipe: RecipeContent, opened?: Recipe) {
       return "This recipe has been deleted, so your changes can't be saved.";
     }
 
-    if (response.status === 400 && isCalculated(recipe)) {
-      return "The calculated macros are too high to save. Check the weights and the number of servings.";
+    if (response.status === 401) {
+      return "You've been signed out. Sign in again in another tab, then save the recipe here.";
     }
 
-    return response.status === 401
-      ? "You've been signed out. Sign in again in another tab, then save the recipe here."
-      : "The recipe wasn't saved. Try again in a moment.";
+    const reasons = response.status === 400 ? await readReasons(response) : [];
+    return `The recipe wasn't saved. ${reasons.length > 0 ? reasons.join(" ") : "Try again in a moment."}`;
   } catch {
     return "The recipe wasn't saved, because the server can't be reached. Check your connection and try again.";
   }

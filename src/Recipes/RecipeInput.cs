@@ -62,7 +62,7 @@ public sealed record RecipeInput(
         return Macros is not null ? "Macros are either typed in or calculated, not both."
             : counted.Count == 0 || counted.Any(ingredient => ingredient.Food is null)
                 ? "To calculate macros, every ingredient that isn't optional needs a food."
-            : Servings is { } servings && CalculateMacros(servings) is null ? "The calculated macros are too high."
+            : Servings is { } servings && CalculateMacros(servings) is null ? "The calculated macros are too high. Check the weights and the number of servings."
             : null;
     }
 

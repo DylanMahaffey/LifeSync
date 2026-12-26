@@ -188,6 +188,27 @@ public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFa
     }
 
     [Fact]
+    public async Task The_answer_says_why_a_recipe_is_refused()
+    {
+        var http = app.SignedIn();
+        var tooHigh = Recipe(Ingredient("Oil", Food(OliveOil, 100_000)));
+        var added = await http.PostAsJsonAsync(Address, tooHigh, TestContext.Current.CancellationToken);
+        await AssertReasonAsync(added);
+
+        var opened = await SaveAndOpenAsync(http, Recipe(Ingredient("Oil", Food(OliveOil, 10))));
+        var edit = new JsonObject { ["updatedAtUtc"] = opened["updatedAtUtc"]!.DeepClone(), ["recipe"] = tooHigh.DeepClone() };
+        await AssertReasonAsync(await http.PutAsJsonAsync($"{Address}/{opened["id"]}", edit, TestContext.Current.CancellationToken));
+
+        static async Task AssertReasonAsync(HttpResponseMessage response)
+        {
+            var errors = (await response.Content.ReadFromJsonAsync<JsonObject>())!["errors"]!.AsObject();
+            Assert.Equal(
+                "The calculated macros are too high. Check the weights and the number of servings.",
+                Assert.Single(Assert.Single(errors).Value!.AsArray())!.GetValue<string>());
+        }
+    }
+
+    [Fact]
     public async Task Calculated_macros_need_the_number_of_servings()
     {
         var recipe = Recipe(Ingredient("Garlic", Food(Garlic, 100)));

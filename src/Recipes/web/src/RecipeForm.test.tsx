@@ -332,13 +332,15 @@ test("can't calculate without an ingredient that counts", () => {
   expect(saves()).toHaveLength(0);
 });
 
-test("explains when the calculated macros are too high", async () => {
-  startCalculating("99999", "kilogram", "flour");
-  await pickFood(1);
-  fill(1, "Total weight (g)", "100000");
-  server.mockResolvedValue(new Response(null, { status: 400 }));
+test.each([
+  ["the reasons", JSON.stringify({ errors: { "Recipe.Ingredients": ["This is too high."], Tags: ["This is too long."] } }), "The recipe wasn't saved. This is too high. This is too long."],
+  ["no reasons", "{}", "The recipe wasn't saved. Try again in a moment."],
+  ["something else", "<p>Bad request</p>", "The recipe wasn't saved. Try again in a moment."],
+])("shows why the server refuses a recipe when it answers with %s", async (_, answer, message) => {
+  server.mockResolvedValue(new Response(answer, { status: 400 }));
+  fillInWhatIsNeeded();
   press("Save recipe");
-  expect((await screen.findByRole("alert")).textContent).toContain("too high to save");
+  expect((await screen.findByRole("alert")).textContent).toBe(message);
 });
 
 test("sends no foods when the macros are typed in after all", async () => {
