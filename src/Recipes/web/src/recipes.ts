@@ -1,4 +1,5 @@
 import { replace, useRouteLoaderData, type LoaderFunctionArgs } from "react-router";
+import type { Food } from "./foods";
 import type { Macros } from "./macros";
 import { getJson } from "./server";
 import { knownTags } from "./tags";
@@ -51,6 +52,15 @@ export interface Ingredient {
   toTaste: boolean;
   optional: boolean;
   name: string;
+  /** What to calculate macros with. Null unless the recipe's macros are calculated. */
+  food: IngredientFood | null;
+}
+
+/** Which food an ingredient is, and how much of it goes in. */
+interface IngredientFood {
+  id: number;
+  /** Only null for a food without any macros, like salt. */
+  grams: number | null;
 }
 
 export interface Recipe extends RecipeSummary {
@@ -58,14 +68,21 @@ export interface Recipe extends RecipeSummary {
   servings: number | null;
   /** Empty unless the person wants them. */
   macros: Macros | null;
+  /** What one serving contains with an optional ingredient, for each one that makes a difference. */
+  macrosWithOptional: { name: string; macros: Macros }[];
   ingredients: Ingredient[];
+  /** The foods that the ingredients are. */
+  foods: Food[];
   steps: string[];
   /** Says which version this is, so that an edit can't replace a newer one. */
   updatedAtUtc: string;
 }
 
 /** What someone can fill in. The server decides the rest. */
-export type RecipeContent = Omit<Recipe, "id" | "updatedAtUtc" | keyof RecipeAddress>;
+export type RecipeContent = Omit<Recipe, "id" | "updatedAtUtc" | "macrosWithOptional" | "foods" | keyof RecipeAddress>;
+
+/** Whether the macros come from the ingredients, and weren't typed in. */
+export const isCalculated = ({ ingredients }: RecipeContent) => ingredients.some(({ food }) => food !== null);
 
 export const recipesAddress = (username: string) => `/recipes/${username}`;
 

@@ -158,6 +158,17 @@ public class AccessibilityTests(Apps apps)
         await Expect(page.GetByRole(AriaRole.Option, new() { Name = "Tomatoes", Selected = true })).ToBeVisibleAsync();
         await page.IsAccessibleAsync(); // With suggestions.
         await PressAsync(page, "Add macros");
+        await page.GetByLabel("Food").PressAsync("ArrowDown");
+        await Expect(page.GetByText("Pick the closest match.")).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("ArrowDown");
+        await page.IsAccessibleAsync(); // With foods to pick from.
+        await page.GetByLabel("Food").PressAsync("ArrowDown"); // Again, because the check moves focus.
+        await page.GetByRole(AriaRole.Listbox, new() { Name = "Suggestions" }).GetByRole(AriaRole.Option).First.ClickAsync();
+        await Expect(page.GetByLabel("Total weight (g)")).ToBeVisibleAsync();
+        await PressAsync(page, "Save recipe");
+        await Expect(page.GetByLabel("Total weight (g)")).ToBeFocusedAsync();
+        await page.IsAccessibleAsync(); // With a weight that is missing.
+        await page.GetByLabel("Where they come from").SelectOptionAsync("typed");
         foreach (var macro in new[] { "Calories", "Protein (g)", "Carbs (g)", "Fat (g)" })
         {
             await page.GetByLabel(macro).FillAsync("10");
@@ -225,6 +236,10 @@ public class AccessibilityTests(Apps apps)
         await page.GetByLabel("Amount in words").FillAsync("a pot");
         await page.GetByLabel("Name").FillAsync("Stock");
         await PressAsync(page, "Add macros");
+        await PressAsync(page, "Save recipe");
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(2); // The servings and the food.
+        await page.IsAccessibleAsync();
+        await page.GetByLabel("Where they come from").SelectOptionAsync("typed");
         await PressAsync(page, "Save recipe");
         await Expect(page.GetByLabel("Servings")).ToBeFocusedAsync();
         await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(5);

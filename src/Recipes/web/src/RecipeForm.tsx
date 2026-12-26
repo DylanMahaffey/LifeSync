@@ -1,12 +1,12 @@
 import { useRef, useState, type SubmitEvent } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate } from "react-router";
-import { Field } from "./Field";
+import { Choice, Field } from "./Field";
 import { IngredientFields } from "./IngredientFields";
 import { isGrams, macroKeys, macroNames } from "./macros";
 import { Page } from "./Page";
-import { checkDraft, draftOf, newDraft, newIngredient, newMacros, newStep, type Draft, type Errors } from "./recipeDraft";
-import { recipeAddress, saveRecipe, useSuggestions, type Recipe, type RecipeAddress, type RecipeContent } from "./recipes";
+import { changeIngredient, checkDraft, draftOf, macroSources, newDraft, newIngredient, newStep, type Draft, type Errors } from "./recipeDraft";
+import { isCalculated, recipeAddress, saveRecipe, useSuggestions, type Recipe, type RecipeAddress, type RecipeContent } from "./recipes";
 import { TagField } from "./TagField";
 
 const mostRows = 100;
@@ -25,6 +25,10 @@ async function save(recipe: RecipeContent, opened?: Recipe) {
 
     if (response.status === 404) {
       return "This recipe has been deleted, so your changes can't be saved.";
+    }
+
+    if (response.status === 400 && isCalculated(recipe)) {
+      return "The calculated macros are too high to save. Check the weights and the number of servings.";
     }
 
     return response.status === 401
@@ -50,7 +54,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
   const form = useRef<HTMLFormElement>(null);
   const navigate = useNavigate();
   const known = useSuggestions();
-  const { macros } = draft;
+  const { macroSource, macros } = draft;
 
   const change = (changes: Partial<Draft>) => { setDraft({ ...draft, ...changes }); };
 
@@ -106,15 +110,16 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
           }}>Add a description</button>
         )}
         <TagField name="tags" label="Tags (optional)" hint="Pick a suggestion or type your own, then press Enter." error={errors["tags"]} tags={draft.tags} typed={draft.typedTag} known={known.tags} onChange={(tags, typedTag) => { change({ tags, typedTag }); }} />
-        <Field name="servings" label={macros ? "Servings" : "Servings (optional)"} error={errors["servings"]}>
+        <Field name="servings" label={macroSource ? "Servings" : "Servings (optional)"} error={errors["servings"]}>
           {(attributes) => (
-            <input {...attributes} className="short" required={macros !== null} inputMode="numeric" value={draft.servings} onChange={(event) => { change({ servings: event.target.value }); }} />
+            <input {...attributes} className="short" required={macroSource !== null} inputMode="numeric" value={draft.servings} onChange={(event) => { change({ servings: event.target.value }); }} />
           )}
         </Field>
-        {macros ? (
+        {macroSource ? (
           <fieldset className="macros">
             <legend>Macros per serving</legend>
-            <div className="row">
+            <Choice name="macroSource" label="Where they come from" hint={macroSource === "calculated" ? "Each ingredient below needs a food and a weight. Optional ones can go without." : undefined} error={errors["macroSource"]} choices={macroSources} value={macroSource} onChange={(value) => { change({ macroSource: value }); }} />
+            {macroSource === "typed" && <div className="row">
               {macroKeys.map((macro) => (
                 <Field key={macro} name={macro} label={isGrams(macro) ? `${macroNames[macro]} (g)` : macroNames[macro]} error={errors[macro]}>
                   {(attributes) => (
@@ -122,21 +127,21 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
                   )}
                 </Field>
               ))}
-            </div>
+            </div>}
             <button type="button" className="button secondary" onClick={() => {
-              changeAndFocus(() => { change({ macros: null }); }, "#add-macros");
+              changeAndFocus(() => { change({ macroSource: null, macros: newDraft().macros }); }, "#add-macros");
             }}>Remove macros</button>
           </fieldset>
         ) : (
           <button type="button" id="add-macros" className="button secondary" onClick={() => {
-            changeAndFocus(() => { change({ macros: newMacros() }); }, "[name=calories]");
+            changeAndFocus(() => { change({ macroSource: "calculated" }); }, "[name=macroSource]");
           }}>Add macros</button>
         )}
 
         <h2>Ingredients</h2>
         {draft.ingredients.map((ingredient, index) => {
           const { key } = ingredient;
-          const update = (changes: Partial<typeof ingredient>) => { change({ ingredients: changeRow(draft.ingredients, key, changes) }); };
+          const update = (changes: Partial<typeof ingredient>) => { change({ ingredients: changeRow(draft.ingredients, key, changeIngredient(ingredient, changes)) }); };
           return (
             <IngredientFields
               key={key}
@@ -144,6 +149,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
               number={index + 1}
               errors={errors}
               known={known.ingredients}
+              needsFood={macroSource === "calculated"}
               onChange={update}
               onChangeAndFocus={(changes, selector) => { changeAndFocus(() => { update(changes); }, selector); }}
               onRemove={() => { changeAndFocus(() => { change({ ingredients: without(draft.ingredients, key) }); }, "#add-ingredient"); }}

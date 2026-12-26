@@ -1,4 +1,5 @@
 import { Choice, Field } from "./Field";
+import { FoodFields } from "./FoodFields";
 import { amountTypes, type Draft, type Errors } from "./recipeDraft";
 import { units } from "./recipes";
 import { SuggestingInput } from "./SuggestingInput";
@@ -15,6 +16,8 @@ interface IngredientFieldsProps {
   errors: Errors;
   /** The names to suggest. */
   known: string[];
+  /** Whether macros are calculated. */
+  needsFood: boolean;
   onChange: (changes: Partial<IngredientRow>) => void;
   /** For a change that moves focus, to what the selector finds. */
   onChangeAndFocus: (changes: Partial<IngredientRow>, selector: string) => void;
@@ -22,7 +25,7 @@ interface IngredientFieldsProps {
 }
 
 /** One ingredient in the recipe form. */
-export function IngredientFields({ ingredient, number, errors, known, onChange, onChangeAndFocus, onRemove }: IngredientFieldsProps) {
+export function IngredientFields({ ingredient, number, errors, known, needsFood, onChange, onChangeAndFocus, onRemove }: IngredientFieldsProps) {
   const { key, allOptions, amountType, amount, unit, amountText, optional, name } = ingredient;
   return (
     <fieldset>
@@ -55,6 +58,7 @@ export function IngredientFields({ ingredient, number, errors, known, onChange, 
           )}
         </Field>
       </div>
+      {needsFood && <FoodFields ingredient={ingredient} errors={errors} onChange={(food) => { onChange({ food }); }} />}
       <div className="row">
         {allOptions ? (
           <label className="check">

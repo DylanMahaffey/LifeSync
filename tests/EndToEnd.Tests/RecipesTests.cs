@@ -323,6 +323,9 @@ public class RecipesTests(Apps apps)
         await Expect(page.GetByText("Macros")).ToHaveCountAsync(0);
         await Link(page, "Edit recipe").ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Add macros" }).PressAsync("Enter");
+        await Expect(page.GetByLabel("Where they come from")).ToBeFocusedAsync();
+        await page.Keyboard.TypeAsync("Type them in");
+        await page.Keyboard.PressAsync("Tab");
         await Expect(page.GetByLabel("Calories")).ToBeFocusedAsync();
         foreach (var amount in new[] { "320", "12.5", "40", "0" })
         {
@@ -342,6 +345,50 @@ public class RecipesTests(Apps apps)
         await page.GetByLabel("Servings").PressAsync("Enter");
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Soup", Exact = true })).ToBeVisibleAsync();
         await Expect(page.GetByText("Macros")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task Someone_can_calculate_macros_with_the_keyboard()
+    {
+        var page = await SignedInAsync(phone: true);
+        await Apps.AddRecipeAsync(page, "Garlic soup", ingredient: "garlic", amount: "2", servings: "2");
+        await Link(page, "Edit recipe").ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add macros" }).PressAsync("Enter");
+        await page.GetByLabel("Unit").FocusAsync();
+        await page.Keyboard.TypeAsync("clove");
+        await PickFoodAsync(1, "Garlic, raw");
+        await page.Keyboard.PressAsync("Tab");
+        await Expect(page.GetByLabel("Total weight (g)")).ToBeFocusedAsync();
+        await Expect(page.GetByLabel("Total weight (g)")).ToHaveValueAsync("6");
+        await page.Keyboard.TypeAsync("200"); // Replaces what was filled in, because Tab selects it.
+        await Apps.FitsPhoneAsync(page);
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add an ingredient" }).PressAsync("Enter");
+        await page.Keyboard.TypeAsync("1");
+        await page.GetByRole(AriaRole.Button, new() { Name = "More options for ingredient 2" }).PressAsync("Enter");
+        await page.GetByLabel("Optional", new() { Exact = true }).PressAsync("Space");
+        await Ingredient(2).GetByLabel("Name").FillAsync("onions");
+        await PickFoodAsync(2, "Onions, raw");
+        await Expect(Ingredient(2).GetByText("large: 150 g")).ToBeVisibleAsync();
+        await Apps.FitsPhoneAsync(page);
+        await Ingredient(2).GetByLabel("Total weight (g)").FillAsync("150");
+        await page.Keyboard.PressAsync("Enter");
+
+        // 200 grams of garlic have 298 calories, and 150 grams of onion have 60.
+        await Expect(page.GetByText("Calories: 149", new() { Exact = true })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "with onions: 179 calories" })).ToBeVisibleAsync();
+        await Apps.FitsPhoneAsync(page);
+
+        ILocator Ingredient(int number) => page.GetByRole(AriaRole.Group, new() { Name = $"Ingredient {number}" });
+
+        async Task PickFoodAsync(int number, string food)
+        {
+            await Ingredient(number).GetByRole(AriaRole.Combobox, new() { NameRegex = new("^Food") }).PressAsync("ArrowDown");
+            await Expect(page.GetByRole(AriaRole.Option, new() { Name = food, Exact = true })).ToBeVisibleAsync();
+            await page.Keyboard.PressAsync("ArrowDown");
+            await page.Keyboard.PressAsync("Enter");
+            await Expect(Ingredient(number).GetByRole(AriaRole.Combobox, new() { NameRegex = new("^Food") })).ToHaveValueAsync(food);
+        }
     }
 
     [Fact]
