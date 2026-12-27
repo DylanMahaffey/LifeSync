@@ -1,6 +1,6 @@
+import { Field } from "@lifesync/shared/Field";
 import { useState } from "react";
 import { useAddressForm } from "./addressForm";
-import { Field } from "./Field";
 import { emptySearch, readSearch, writeSearch, type RecipeSearch } from "./recipeSearch";
 import { TagField } from "./TagField";
 import { addTag } from "./tags";

@@ -1,5 +1,5 @@
+import { distinct, hasWords, simplify } from "@lifesync/shared/text";
 import type { ListedRecipe } from "./recipes";
-import { distinct, hasWords, simplify } from "./text";
 
 // The limits are the same as in src/Recipes/RecipeInput.cs. Change both together.
 export const mostTags = 20;

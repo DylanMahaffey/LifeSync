@@ -1,5 +1,5 @@
+import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
 import { useLoaderData } from "react-router";
-import { NotFoundPage } from "./NotFoundPage";
 import { RecipeForm } from "./RecipeForm";
 import type { Recipe } from "./recipes";
 

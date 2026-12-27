@@ -1,8 +1,8 @@
+import { Choice, Field } from "@lifesync/shared/Field";
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useAddressForm } from "./addressForm";
 import { describeIngredient } from "./amounts";
-import { Choice, Field } from "./Field";
 import { units } from "./recipes";
 import { byPeople, describeScale, findScale, readScale, savedAmount, scalableIngredients, writeScale, type ScalableRecipe, type Scale } from "./scaling";
 

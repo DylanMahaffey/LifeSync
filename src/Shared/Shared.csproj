@@ -7,4 +7,10 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
   </ItemGroup>
+
+  <!-- Installs the npm packages of every React app. See web/ReactApp.targets. -->
+  <Target Name="InstallWebPackages" Inputs="../../package-lock.json" Outputs="../../node_modules/.package-lock.json">
+    <Exec Command="npm ci --no-fund" WorkingDirectory="../.." />
+    <Touch Files="../../node_modules/.package-lock.json" />
+  </Target>
 </Project>

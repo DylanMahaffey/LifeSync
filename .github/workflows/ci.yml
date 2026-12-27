@@ -49,7 +49,6 @@ jobs:
 
       # NuGet packages are checked by every build. npm packages need their own check.
       - name: Check npm packages for known vulnerabilities
-        working-directory: src/Recipes/web
         run: npm audit
 
       - name: Build and lint
@@ -57,11 +56,9 @@ jobs:
 
       # The build above has already installed the npm packages.
       - name: Lint the React code
-        working-directory: src/Recipes/web
         run: npm run lint
 
       - name: Test the React code
-        working-directory: src/Recipes/web
         run: npm test
 
       - name: Check formatting

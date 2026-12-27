@@ -1,8 +1,8 @@
-import { Choice, Field } from "./Field";
+import { Choice, Field } from "@lifesync/shared/Field";
+import { SuggestingInput } from "@lifesync/shared/SuggestingInput";
 import { FoodFields } from "./FoodFields";
 import { amountTypes, suggestNames, type Draft, type Errors } from "./recipeDraft";
 import { units, type RecipeLink } from "./recipes";
-import { SuggestingInput } from "./SuggestingInput";
 
 const unitNames = Object.fromEntries(Object.entries(units).map(([unit, [name]]) => [unit, name])) as Record<keyof typeof units, string>;
 

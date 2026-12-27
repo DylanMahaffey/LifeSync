@@ -1,9 +1,9 @@
+import { Field } from "@lifesync/shared/Field";
+import { SuggestingInput } from "@lifesync/shared/SuggestingInput";
 import { useEffect, useState } from "react";
-import { Field } from "./Field";
 import { describeMeasures, findFoods, hasMacros, weigh, type Food } from "./foods";
 import { MacroFields } from "./MacroFields";
 import { exactPart, newLabel, type Draft, type Errors } from "./recipeDraft";
-import { SuggestingInput } from "./SuggestingInput";
 
 const typingPause = 250; // Milliseconds. Long enough to not search for each letter.
 

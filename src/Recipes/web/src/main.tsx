@@ -1,17 +1,5 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { createBrowserRouter } from "react-router";
-import { RouterProvider } from "react-router/dom";
+import { startApp } from "@lifesync/shared/startApp";
 import { routes } from "./routes";
 import "./styles.css";
 
-const root = document.getElementById("root");
-if (!root) {
-  throw new Error("index.html has no element with the ID root.");
-}
-
-createRoot(root).render(
-  <StrictMode>
-    <RouterProvider router={createBrowserRouter(routes)} />
-  </StrictMode>,
-);
+startApp(routes);

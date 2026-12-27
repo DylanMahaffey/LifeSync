@@ -1,4 +1,5 @@
 import { useLayoutEffect, type ReactNode } from "react";
+import { useApp } from "./app";
 
 interface PageProps {
   heading: string;
@@ -9,11 +10,13 @@ interface PageProps {
 
 /** What every page has: a title in the browser tab, and one main heading. */
 export function Page({ heading, hasErrors = false, children }: PageProps) {
+  const { name } = useApp();
+
   // A layout effect, so that the title and the heading always change together.
   useLayoutEffect(() => {
-    const title = heading === "LifeSync Recipes" ? heading : `${heading} - LifeSync Recipes`;
+    const title = heading === name ? heading : `${heading} - ${name}`;
     document.title = hasErrors ? `Error: ${title}` : title;
-  }, [heading, hasErrors]);
+  }, [name, heading, hasErrors]);
 
   return (
     <main id="content">

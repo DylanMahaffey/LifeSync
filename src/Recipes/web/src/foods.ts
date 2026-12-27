@@ -1,7 +1,7 @@
+import { getJson } from "@lifesync/shared/server";
 import { exactAmount } from "./amounts";
 import { macroKeys, type Macros } from "./macros";
 import type { Ingredient } from "./recipes";
-import { getJson } from "./server";
 
 /** A food from the USDA's data. The macros are for 100 grams. */
 export interface Food extends Macros {

@@ -1,6 +1,6 @@
+import { Field } from "@lifesync/shared/Field";
+import { SuggestingInput } from "@lifesync/shared/SuggestingInput";
 import { useRef, useState } from "react";
-import { Field } from "./Field";
-import { SuggestingInput } from "./SuggestingInput";
 import { addTag, suggestTags, tagLength } from "./tags";
 
 interface TagFieldProps {
