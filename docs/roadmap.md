@@ -5,23 +5,23 @@ What LifeSync is meant to become, and what is being built now. Work goes one pie
 What the three apps do comes first, and how they look comes after that. Until then, the automatic accessibility tests
 and the WCAG guidelines are enough. See [Styling](#styling).
 
-**Now:** planning the first version of the workout app. None of it is built yet. The recipe app is built, apart from the
-meal plan for the week.
+**Now:** the first version of the [workout app](#workouts), starting with the code that it shares with the recipe app.
+The recipe app is built, apart from the meal plan for the week.
 
 **The order:**
 
-1. Workouts: build workouts
+1. Workouts: plan programs, log workouts and see progress
 2. [AI interface](#ai-interface): for recipes and workouts
-3. Weekly plans: meals in the recipe app, and workouts in the workout app
-4. Calendar: a weekly planner that shows both plans
+3. Meal plan for the week, in the recipe app
+4. Calendar: a weekly planner that shows the meals and the workouts
 
 | App | Status |
 |---|---|
 | Login server | Built |
 | Recipes | Built, apart from the meal plan for the week |
-| Workouts | Being planned |
-| AI interface | Not started. It comes after building workouts. |
-| Calendar | On hold. It needs the weekly plans first, and planning workouts may bring new ideas for it. |
+| Workouts | Being built |
+| AI interface | Not started. It comes after the first version of workouts. |
+| Calendar | On hold. It needs the meal plan and the workout programs first, and building those may bring new ideas for it. |
 
 ## Recipes
 
@@ -53,16 +53,38 @@ meal plan for the week.
 
 **First version**
 
-- Build workouts
-- Plan the week's workouts, so that the calendar has something to show. This comes after the AI interface.
+- **Templates** for workout days, such as "Push A". A template has a title and a list of movements, but no sets, reps or
+  weights. People can make as many as they like.
+- **Programs**, which work like a week calendar. Each day is a rest day or gets a template, which fills in the day's
+  title and movements. The sets, the reps or time, and the weights are set in the program. A program has one week or
+  more, and starts over after the last one until it is changed.
+- **Variants:** start a template or a program from a copy of another one.
+- **Progression**, chosen for the whole program or for one movement:
+  - Keep it the same.
+  - Follow the weeks as written. The weight goes up when the program starts over, if the targets were reached.
+  - Progress from the results: add reps up to a limit, then add weight and start again with fewer reps.
+- **Logging** what was really done, one set at a time. The program suggests, and the log is what counts: any movement can
+  be swapped, skipped or added, and the whole day can be replaced. That doesn't change the program.
+- **A dashboard** with today's workout, this week, progress on one movement, and recent workouts
+
+It is built in this order, and the details of each step are settled when it starts:
+
+1. Share the recipe app's server code that every app needs
+2. Share its React code in the same way
+3. An empty workout app that people can sign in to
+4. Templates
+5. Programs: first the calendar, then the sets, reps and weights
+6. Logging
+7. Progression, which needs logs to work from
+8. The dashboard
 
 **Target**
 
-- Plan the sets and reps for each exercise
-- Log the sets and reps actually done
 - Log the week's fatigue and get a suggested change, from simple rules and not AI
+- Count the week's sets for each muscle
 - Track body weight and BMI
 - Set a goal: lose weight, maintain physique or gain muscle
+- Log without an internet connection
 
 ## AI interface
 
@@ -77,7 +99,7 @@ it to the recipe app. LifeSync itself contains no AI.
 
 **First version**
 
-- A weekly planner with the meals planned in the recipe app and the workouts planned in the workout app
+- A weekly planner with the meals planned in the recipe app and the program from the workout app
 - Sync with a Google or Apple calendar. These two connect in different ways, so each is a separate step.
 
 **Target**
