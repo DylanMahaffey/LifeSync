@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -394,6 +395,20 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.DeleteAsync($"{Address}/{Guid.Empty}")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await SendEditAsync(http, $"{Guid.Empty}", "2026-01-01T00:00:00Z", Pancakes())).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/", "no-cache")]
+    [InlineData("/recipes/new", "no-cache")]
+    [InlineData("/api/me", "no-store")]
+    [InlineData("/assets/made-up.js", "public, max-age=31536000, immutable")]
+    public async Task Browsers_only_keep_files_whose_names_change(string path, string cacheControl)
+    {
+        var response = await app.SignedOut().GetAsync(path);
+        var policy = CacheControlHeaderValue.Parse(cacheControl);
+        Assert.Equal(policy, response.Headers.CacheControl);
+        Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("same-origin", response.Headers.GetValues("Referrer-Policy").Single());
     }
 
     [Fact]

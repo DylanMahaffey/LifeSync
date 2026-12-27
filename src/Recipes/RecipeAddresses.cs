@@ -1,3 +1,4 @@
+using LifeSync;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Recipes.Data;
@@ -7,6 +8,9 @@ namespace Recipes;
 /// <summary>Gives recipes their web addresses.</summary>
 public static class RecipeAddresses
 {
+    /// <summary>The last part of the address that a recipe with this title gets, before any number is added.</summary>
+    public static string MakeSlug(string title) => Slugs.From(title, whenEmpty: "recipe");
+
     /// <summary>
     /// Gives an address to the recipes that were saved before there were addresses. The migration doesn't, because its
     /// SQL would need a second copy of the rules in <see cref="Slugs"/>.
@@ -29,7 +33,7 @@ public static class RecipeAddresses
         this RecipesDbContext db, Recipe recipe, CancellationToken cancellationToken)
     {
         const int mostTries = 4;
-        var wanted = Slugs.From(recipe.Title);
+        var wanted = MakeSlug(recipe.Title);
         for (var attempt = 1; ; attempt++)
         {
             var taken = await db.Addresses

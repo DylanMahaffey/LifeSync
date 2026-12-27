@@ -20,14 +20,14 @@ public class SlugTests
     [InlineData("ต้มยำกุ้ง", "ต้มยำกุ้ง")]
     [InlineData("../../api?x=<b>", "api-x-b")]
     [InlineData("!!! 🍕", "recipe")]
-    public void Titles_become_readable_addresses(string title, string slug) => Assert.Equal(slug, Slugs.From(title));
+    public void Titles_become_readable_addresses(string title, string slug) => Assert.Equal(slug, RecipeAddresses.MakeSlug(title));
 
     [Fact]
     public void Long_titles_are_cut_between_words()
     {
-        var slug = Slugs.From(string.Join(' ', Enumerable.Repeat("pancake", 25)));
+        var slug = RecipeAddresses.MakeSlug(string.Join(' ', Enumerable.Repeat("pancake", 25)));
         Assert.Equal(string.Join('-', Enumerable.Repeat("pancake", 10)), slug);
-        Assert.Equal(80, Slugs.From(new string('a', 200)).Length);
+        Assert.Equal(80, RecipeAddresses.MakeSlug(new string('a', 200)).Length);
     }
 
     [Fact]
@@ -56,6 +56,6 @@ public class SlugTests
             SELECT a."Slug" AS "Value" FROM "Addresses" a
             JOIN "Recipes" r ON r."Id" = a."RecipeId" AND r."Slug" = a."Slug" ORDER BY r."CreatedAtUtc"
             """).ToListAsync(cancellationToken);
-        Assert.Equal(["soup", "soup-2", "soup-3", .. titles[3..].Select(Slugs.From)], slugs);
+        Assert.Equal(["soup", "soup-2", "soup-3", .. titles[3..].Select(RecipeAddresses.MakeSlug)], slugs);
     }
 }

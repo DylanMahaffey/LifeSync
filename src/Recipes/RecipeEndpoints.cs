@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using LifeSync;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -135,7 +136,7 @@ public static class RecipeEndpoints
 
         try
         {
-            if (Slugs.From(recipe.Title) == Slugs.From(oldTitle))
+            if (RecipeAddresses.MakeSlug(recipe.Title) == RecipeAddresses.MakeSlug(oldTitle))
             {
                 await db.SaveChangesAsync(cancellationToken);
             }

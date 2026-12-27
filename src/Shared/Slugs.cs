@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text;
 
-namespace Recipes;
+namespace LifeSync;
 
-/// <summary>Turns a recipe's title into the last part of its web address: "Mom's Crème Brûlée!" is "moms-creme-brulee".</summary>
+/// <summary>Turns a title into the last part of a web address: "Mom's Crème Brûlée!" is "moms-creme-brulee".</summary>
 public static class Slugs
 {
     private const int Longest = 80;
@@ -11,10 +11,12 @@ public static class Slugs
     /// <summary>Leaves room for the number that is added when someone uses a title again.</summary>
     public const int LongestWithNumber = Longest + 10;
 
-    public static string From(string title)
+    /// <param name="title">What the person called it.</param>
+    /// <param name="whenEmpty">What to use for a title without any letters or digits.</param>
+    public static string From(string title, string whenEmpty)
     {
         var result = Shorten(Simplify(title)).Trim('-');
-        return result.Length == 0 ? "recipe" : result;
+        return result.Length == 0 ? whenEmpty : result;
     }
 
     /// <summary>The words in small letters, without accents on Latin letters, and with a dash between them.</summary>
@@ -48,7 +50,7 @@ public static class Slugs
         return slug.ToString().Normalize();
     }
 
-    /// <summary>Finds a recipe however its address was typed.</summary>
+    /// <summary>Makes an address that someone typed comparable with a saved one.</summary>
     public static string Normalize(string slug) => slug.Normalize().ToLowerInvariant();
 
     private static string Shorten(string slug)

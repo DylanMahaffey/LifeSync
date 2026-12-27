@@ -27,9 +27,11 @@ start of the recipe app, and a small sample app. This page says where things are
 | Change the tags that everyone gets as suggestions, or how tags are compared | [tags.ts](src/Recipes/web/src/tags.ts) and [TagField.tsx](src/Recipes/web/src/TagField.tsx) |
 | Change how fields suggest things while typing | [SuggestingInput.tsx](src/Recipes/web/src/SuggestingInput.tsx) |
 | Add a unit | [recipes.ts](src/Recipes/web/src/recipes.ts) and [Recipe.cs](src/Recipes/Data/Recipe.cs), both together |
-| Change the recipe app's server, including how it signs people in | [src/Recipes/Program.cs](src/Recipes/Program.cs) |
+| Change the recipe app's server | [src/Recipes/Program.cs](src/Recipes/Program.cs) |
+| Change how the apps sign people in | [SignIn.cs](src/Shared/SignIn.cs), which every app but the sample uses |
+| Change how the apps send their pages, or their security headers | [ReactPages.cs](src/Shared/ReactPages.cs) |
 | Change how recipes are saved or read, and who may do it | [RecipeEndpoints.cs](src/Recipes/RecipeEndpoints.cs), with the rules for what is allowed in [RecipeInput.cs](src/Recipes/RecipeInput.cs) |
-| Change how a recipe's web address is made from its title | [Slugs.cs](src/Recipes/Slugs.cs), and [RecipeAddresses.cs](src/Recipes/RecipeAddresses.cs) for repeated titles |
+| Change how a recipe's web address is made from its title | [Slugs.cs](src/Shared/Slugs.cs), and [RecipeAddresses.cs](src/Recipes/RecipeAddresses.cs) for repeated titles |
 | Change what is stored about a recipe | [src/Recipes/Data](src/Recipes/Data), then add a migration as the README shows |
 | See how an app uses the login server | [samples/SampleApp/Program.cs](samples/SampleApp/Program.cs) |
 | Add a unit or integration test | [tests/LoginServer.Tests](tests/LoginServer.Tests) or [tests/Recipes.Tests](tests/Recipes.Tests) |
@@ -47,6 +49,8 @@ start of the recipe app, and a small sample app. This page says where things are
 
 - Each new app or service gets its own folder in `src` and keeps its own data. Only the login server reads the login
   database.
+- Code in `src/Shared` is part of every app that uses it, so it knows nothing about recipes or any other app's data. See
+  [decision 10](docs/decisions/0010-shared-code.md).
 - Every stored item gets a version 7 UUID as its ID, never a counted number or a fully random UUID. See
   [decision 7](docs/decisions/0007-version-7-ids.md).
 - `src/Recipes/wwwroot` is made by the build. Change `src/Recipes/web` instead.

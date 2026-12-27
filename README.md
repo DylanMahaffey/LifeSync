@@ -8,6 +8,7 @@ A central login for several web apps, and later their mobile apps. Back-end serv
 |---|---|
 | `src/LoginServer` | Accounts, profiles and OpenID Connect sign-in (ASP.NET Core Identity + OpenIddict) |
 | `src/Recipes` | The recipe app: a .NET server, with pages written in React and TypeScript in its `web` folder |
+| `src/Shared` | Server code that the apps have in common: signing in, sending their pages, and readable addresses |
 | `samples/SampleApp` | The smallest web app that signs in through the login server |
 | `tests/LoginServer.Tests` | Unit tests, and integration tests that run the server in memory |
 | `tests/Recipes.Tests` | The same for the recipe app's server |
@@ -129,7 +130,8 @@ Add an entry to `LoginServer:Clients`. Set its `SignInUrl` to the address in the
 get back to the app after creating an account or resetting a password. Server-side web apps get a `ClientSecret`;
 mobile apps set `Native: true`
 and have none. Both use the authorization code flow with PKCE. Browser-only apps should sign in through their own
-small server, as the sample does, so tokens never reach the page.
+small server, as the sample does, so tokens never reach the page. An app in this repository gets that server from
+`src/Shared`, as `src/Recipes/Program.cs` shows.
 
 Microservices validate access tokens with the keys published at `/.well-known/openid-configuration`. The tokens hold
 only the user's ID (`sub`); the username (`preferred_username`), names and email come from `/connect/userinfo`. Before the first API service, define a
