@@ -1,3 +1,4 @@
+using LifeSync;
 using Microsoft.EntityFrameworkCore;
 
 namespace Recipes.Data;

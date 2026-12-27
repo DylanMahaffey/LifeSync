@@ -13,6 +13,7 @@ The big technical choices, why they were made, and what they cost. Read the matc
 | [7](0007-version-7-ids.md) | Give every item a version 7 UUID |
 | [8](0008-readable-addresses.md) | Build web addresses from usernames and titles |
 | [9](0009-usda-food-data.md) | Keep a copy of the USDA's food data in the recipe app |
+| [10](0010-shared-code.md) | Share the code that every app needs |
 
 Add a record when a choice would be hard to reverse, or when someone is likely to ask "why not something else?". Copy
 the headings from an existing one. Don't rewrite an old record when the choice changes: add a new one, and mark the
