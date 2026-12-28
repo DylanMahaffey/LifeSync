@@ -112,6 +112,27 @@ test("starts with one set when the number of sets isn't known", () => {
   expect(togglePerSet(draft()).targets).toHaveLength(1);
 });
 
+test("doesn't count a set that was opened for each set but left empty", () => {
+  const perSet = togglePerSet(draft());
+  const nothing = { content: [{ sets: null, targets: [] }] };
+  expect(checkNumbers([perSet])).toEqual(nothing);
+  expect(checkNumbers([{ ...perSet, isTimed: true }])).toEqual(nothing);
+
+  const same = togglePerSet(perSet);
+  expect(same.sets).toBe("");
+  expect(checkNumbers([same])).toEqual(nothing);
+});
+
+test("counts empty sets that someone asked for", () => {
+  expect(checkNumbers([togglePerSet({ ...draft(), sets: "1" })])).toEqual({ content: [{ sets: 1, targets: [] }] });
+  expect(checkNumbers([togglePerSet({ ...draft(), sets: "3" })])).toEqual({ content: [{ sets: 3, targets: [] }] });
+  expect(checkNumbers([addSet(togglePerSet(draft()))])).toEqual({ content: [{ sets: 2, targets: [] }] });
+});
+
+test("counts a single set that has its own numbers", () => {
+  expect(save({ weight: "135" }, { isPerSet: true })).toEqual({ sets: 1, targets: [target({ weight: 135 })] });
+});
+
 test("opens saved numbers the way they were filled in", () => {
   expect(draft({ sets: 2, targets: [target({ seconds: 90 }), target()] })).toMatchObject({ isTimed: true, isPerSet: true, targets: [{ time: "1:30" }, { time: "" }] });
   expect(draft({ sets: 3, targets: [target({ reps: 8 })] })).toMatchObject({ sets: "3", isTimed: false, isPerSet: false, targets: [{ reps: "8" }] });

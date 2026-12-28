@@ -102,12 +102,19 @@ export function showWeight({ weight, inKilograms }: TargetDraft, usesKilograms: 
 export const addSet = (movement: MovementDraft): MovementDraft =>
   ({ ...movement, targets: [...movement.targets, newRow(movement.targets.at(-1) ?? newTarget())] });
 
+/** The number of sets that have their own numbers. A single empty one doesn't count, unless a number of sets was typed. */
+function countOwnSets({ sets, isTimed, targets }: MovementDraft) {
+  const isUntouched = targets.length === 1 && [sets, ...targets.flatMap(({ reps, repsTo, time, weight }) =>
+    (isTimed ? [time, weight] : [reps, repsTo, weight]))].every((typed) => typed.trim() === "");
+  return isUntouched ? null : targets.length;
+}
+
 /** Gives each set its own numbers, all the same at first. Or goes back to the numbers of the first set for all of them. */
 export function togglePerSet(movement: MovementDraft): MovementDraft {
   const { isPerSet, sets, targets } = movement;
   const [first = newTarget()] = targets;
   return isPerSet
-    ? { ...movement, isPerSet: false, sets: String(targets.length), targets: [first] }
+    ? { ...movement, isPerSet: false, sets: text(countOwnSets(movement)), targets: [first] }
     : { ...movement, isPerSet: true, targets: Array.from({ length: parseCount(sets, mostSets) ?? 1 }, () => newRow(first)) };
 }
 
@@ -140,8 +147,9 @@ export function checkNumbers(movements: MovementDraft[]): { content: Numbers[] }
     return { reps, repsTo: repsTo === reps ? null : repsTo };
   };
 
-  const content = movements.map(({ key, sets, isTimed, isPerSet, targets }): Numbers => {
-    const count = isPerSet ? targets.length
+  const content = movements.map((movement): Numbers => {
+    const { key, sets, isTimed, isPerSet, targets } = movement;
+    const count = isPerSet ? countOwnSets(movement)
       : read(`sets-${key}`, sets, (typed) => parseCount(typed, mostSets), `Enter a whole number from 1 to ${String(mostSets)}.`);
     const checked = targets.map(({ key: set, reps, repsTo, time, weight, inKilograms }): Target => ({
       ...(isTimed ? { reps: null, repsTo: null } : readReps(set, reps, repsTo)),
