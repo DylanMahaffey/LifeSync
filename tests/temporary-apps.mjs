@@ -16,6 +16,7 @@ import { setTimeout as delay } from "node:timers/promises";
 const loginUrl = "https://localhost:7011";
 const sampleUrl = "https://localhost:7111";
 const recipesUrl = "https://localhost:7211";
+const workoutsUrl = "https://localhost:7311";
 const clientSecret = "local-development-only";
 const root = resolve(import.meta.dirname, "..");
 const folder = mkdtempSync(join(tmpdir(), "temporary-apps-"));
@@ -89,6 +90,7 @@ async function main() {
     LoginServer__PublicUrl: loginUrl,
     ...client(0, "sample-app", sampleUrl, "/me"),
     ...client(1, "recipes", recipesUrl, "/sign-in"),
+    ...client(2, "workouts", workoutsUrl, "/sign-in"),
     ...(forLoadTests && { LoginServer__AccountPostsPerMinute: "1000000", Logging__LogLevel__Default: "Warning" }),
   });
   if (forLoadTests) {
@@ -100,9 +102,13 @@ async function main() {
     ConnectionStrings__Recipes: connectTo("recipes"),
     ...signInAs("recipes"),
   });
+  await start("src/Workouts", workoutsUrl, workoutsUrl, {
+    ConnectionStrings__Workouts: connectTo("workouts"),
+    ...signInAs("workouts"),
+  });
 
   if (!command) {
-    console.log(`\nReady: ${recipesUrl}, ${sampleUrl} and ${loginUrl}. Emails are printed here. Press Ctrl+C to stop.\n`);
+    console.log(`\nReady: ${recipesUrl}, ${workoutsUrl}, ${sampleUrl} and ${loginUrl}. Emails are printed here. Press Ctrl+C to stop.\n`);
     await new Promise((done) => process.once("SIGINT", done));
     return 0;
   }

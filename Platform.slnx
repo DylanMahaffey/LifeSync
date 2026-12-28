@@ -6,10 +6,12 @@
     <Project Path="src/LoginServer/LoginServer.csproj" />
     <Project Path="src/Recipes/Recipes.csproj" />
     <Project Path="src/Shared/Shared.csproj" />
+    <Project Path="src/Workouts/Workouts.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/EndToEnd.Tests/EndToEnd.Tests.csproj" />
     <Project Path="tests/LoginServer.Tests/LoginServer.Tests.csproj" />
     <Project Path="tests/Recipes.Tests/Recipes.Tests.csproj" />
+    <Project Path="tests/Workouts.Tests/Workouts.Tests.csproj" />
   </Folder>
 </Solution>

@@ -78,3 +78,4 @@ jobs:
         run: |
           dotnet test --project tests/LoginServer.Tests --no-build
           dotnet test --project tests/Recipes.Tests --no-build
+          dotnet test --project tests/Workouts.Tests --no-build
