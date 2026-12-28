@@ -41,4 +41,8 @@ export const useMovements = () => useRouteLoaderData("movements") as string[];
 export const saveDay = (day: DayContent, opened?: Day) =>
   opened ? sendJson("PUT", address(opened.id), { updatedAtUtc: opened.updatedAtUtc, day }) : sendJson("POST", "/api/days", day);
 
+/** What a list to choose a day template from shows. The first choice is for none of them. */
+export const dayChoices = (none: string, days: Day[]): Record<string, string> =>
+  ({ "": none, ...Object.fromEntries(days.map(({ id, title }) => [id, title])) });
+
 export const deleteDay = (id: string) => fetch(address(id), { method: "DELETE" });

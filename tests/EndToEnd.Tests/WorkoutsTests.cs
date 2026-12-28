@@ -56,13 +56,14 @@ public class WorkoutsTests(Apps apps)
     }
 
     [Fact]
-    public async Task Someone_can_build_day_templates_on_a_phone()
+    public async Task Someone_can_build_day_templates_and_a_week_on_a_phone()
     {
         var page = await apps.NewPageAsync(phone: true);
         var email = await apps.RegisterAsync(page);
         await page.GotoAsync($"{apps.WorkoutsUrl}/sign-in");
         await Apps.SignInAsync(page, email);
 
+        await page.GetByRole(AriaRole.Link, new() { Name = "Create a program" }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Create a day template" }).ClickAsync();
         await page.GetByLabel("Title").FillAsync("Push A");
         await page.GetByLabel("Movement 1", new() { Exact = true }).FillAsync("dumbbell bench press");
@@ -92,15 +93,28 @@ public class WorkoutsTests(Apps apps)
         await PressAsync(page, "Save day template");
         await Expect(Movements(page, "Push day")).ToHaveCountAsync(2);
 
+        await Apps.FillWeekAsync(page, "Push day");
+        await Apps.FitsPhoneAsync(page);
+        await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
+        await Expect(page.Locator(".week > li > p")).ToHaveTextAsync(Enumerable.Repeat("Push day", 7));
+        await Expect(page.Locator("[aria-current=date] ol > li")).ToHaveTextAsync(["Bulgarian split squat", "Dumbbell Bench Press"]);
+        await Apps.FitsPhoneAsync(page);
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Change your program" }).ClickAsync();
+        await page.GetByLabel("Sunday").SelectOptionAsync("Push B");
+        await Expect(page.GetByText("Saved. Sunday is now Push B.")).ToBeAttachedAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Delete Push B" }).ClickAsync();
+        await Expect(page.GetByText("It is in your program on Sunday.")).ToBeVisibleAsync();
         await PressAsync(page, "Delete day template");
         await Expect(page.GetByRole(AriaRole.Heading, new() { Level = 3 })).ToHaveTextAsync(["Push day"]);
+        await Expect(page.GetByLabel("Sunday")).ToHaveValueAsync("");
+        await Expect(page.GetByLabel("Saturday")).Not.ToHaveValueAsync("");
     }
 
     private static Task PressAsync(IPage page, string button) =>
         page.GetByRole(AriaRole.Button, new() { Name = button, Exact = true }).ClickAsync();
 
-    /// <summary>What the start page lists for a day template.</summary>
+    /// <summary>What the program page lists for a day template.</summary>
     private static ILocator Movements(IPage page, string title) =>
         page.Locator(".cards > li").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = title, Exact = true }) })
             .GetByRole(AriaRole.Listitem);

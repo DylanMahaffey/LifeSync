@@ -8,7 +8,7 @@ A central login for several web apps, and later their mobile apps. Back-end serv
 |---|---|
 | `src/LoginServer` | Accounts, profiles and OpenID Connect sign-in (ASP.NET Core Identity + OpenIddict) |
 | `src/Recipes` | The recipe app: a .NET server, with pages written in React and TypeScript in its `web` folder |
-| `src/Workouts` | The workout app, made in the same way. So far, people can make templates for their workout days |
+| `src/Workouts` | The workout app, made in the same way. So far, people can plan a week from templates for their workout days |
 | `src/Shared` | What the apps have in common: signing in, sending their pages and readable addresses. The React parts are in its `web` folder |
 | `samples/SampleApp` | The smallest web app that signs in through the login server |
 | `tests/LoginServer.Tests` | Unit tests, and integration tests that run the server in memory |

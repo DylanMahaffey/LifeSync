@@ -3,6 +3,7 @@ import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
 import { useLoaderData } from "react-router";
 import { DayForm } from "./DayForm";
 import { deleteDay, type Day } from "./days";
+import type { loadDayInWeek } from "./program";
 
 export function AddDayPage() {
   const days = useLoaderData<Day[]>(); // Always there, because this page is only shown to people who are signed in.
@@ -15,6 +16,10 @@ export function EditDayPage() {
 }
 
 export function DeleteDayPage() {
-  const day = useLoaderData<Day | null>();
-  return day ? <DeletePage thing="day template" title={day.title} send={() => deleteDay(day.id)} next="/" back="/" /> : <NotFoundPage />;
+  const { day, usedOn } = useLoaderData<typeof loadDayInWeek>();
+  return day ? (
+    <DeletePage thing="day template" title={day.title} send={() => deleteDay(day.id)} next="/program" back="/program">
+      {usedOn.length > 0 && <p>It is in your program on {new Intl.ListFormat("en").format(usedOn)}. {usedOn.length === 1 ? "That becomes a rest day." : "Those become rest days."}</p>}
+    </DeletePage>
+  ) : <NotFoundPage />;
 }
