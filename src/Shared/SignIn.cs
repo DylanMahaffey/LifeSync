@@ -52,7 +52,7 @@ public static class SignIn
                 options.Events.OnTicketReceived = context =>
                 {
                     var person = context.Principal!;
-                    return savePersonAsync(context.HttpContext.RequestServices, Guid.Parse(person.FindFirstValue("sub")!),
+                    return savePersonAsync(context.HttpContext.RequestServices, person.GetId(),
                         person.FindFirstValue("preferred_username")!, context.HttpContext.RequestAborted);
                 };
                 options.Events.OnRemoteFailure = context =>
@@ -65,6 +65,9 @@ public static class SignIn
             });
         builder.Services.AddAuthorization();
     }
+
+    /// <summary>The ID that the login server gave to someone who is signed in. It never changes.</summary>
+    public static Guid GetId(this ClaimsPrincipal person) => Guid.Parse(person.FindFirstValue("sub")!);
 
     /// <summary>Adds the addresses for signing in and out, for creating an account, and for asking who is signed in.</summary>
     public static void MapSignIn(this WebApplication app)

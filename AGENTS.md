@@ -26,6 +26,7 @@ recipe app, an empty workout app, and a small sample app. This page says where t
 | Change which macros a recipe has, or what may be typed in | [macros.ts](src/Recipes/web/src/macros.ts) and [RecipeInput.cs](src/Recipes/RecipeInput.cs), both together |
 | Change the tags that everyone gets as suggestions, or how tags are compared | [tags.ts](src/Recipes/web/src/tags.ts) and [TagField.tsx](src/Recipes/web/src/TagField.tsx) |
 | Change how fields suggest things while typing | [SuggestingInput.tsx](src/Shared/web/SuggestingInput.tsx), for every app |
+| Change how every app's forms are saved, or how things are deleted | [useForm.ts](src/Shared/web/useForm.ts) and [DeletePage.tsx](src/Shared/web/DeletePage.tsx) |
 | Change the layout, landing page, form fields or colors of every app | [src/Shared/web](src/Shared/web). [appRoutes.tsx](src/Shared/web/appRoutes.tsx) puts an app's own pages into it |
 | Add a unit | [recipes.ts](src/Recipes/web/src/recipes.ts) and [Recipe.cs](src/Recipes/Data/Recipe.cs), both together |
 | Change what the workout app shows | [src/Workouts/web/src](src/Workouts/web/src). [routes.tsx](src/Workouts/web/src/routes.tsx) says which address shows which page |

@@ -1,12 +1,11 @@
+import { newRow, type Row } from "@lifesync/shared/rows";
 import { hasWords, simplify } from "@lifesync/shared/text";
+import type { Errors } from "@lifesync/shared/useForm";
 import { exactAmount, formatAmount, parseAmount, parseServings, roundToSaved } from "./amounts";
 import { hasMacros, isWeight, noMeasures, parseGrams, roundGrams, weigh, type Food } from "./foods";
 import { isGrams, macroKeys, parseMacro, type Macros } from "./macros";
 import { isCalculated, type Ingredient, type Recipe, type RecipeContent, type RecipeLink, type UsedIngredients } from "./recipes";
 import { addTag, mostTags } from "./tags";
-
-/** One row of a list. The key stays the same when other rows are removed. */
-type Row<T> = T & { key: string };
 
 export const amountTypes = { exact: "Exact", toTaste: "To taste", described: "Describe it" };
 
@@ -58,15 +57,12 @@ export interface Draft {
   steps: Row<{ text: string }>[];
 }
 
-/** Messages by the name of the field they are about. */
-export type Errors = Partial<Record<string, string>>;
-
 const newFood = (): FoodDraft => ({ search: "", chosen: null, label: null, grams: "", isRemembered: false });
 
 export const newIngredient = (): Draft["ingredients"][number] =>
-  ({ key: crypto.randomUUID(), allOptions: false, amountType: "exact", amount: "", unit: "", amountText: "", optional: false, name: "", linked: null, linkedServings: "", food: newFood() });
+  newRow({ allOptions: false, amountType: "exact", amount: "", unit: "", amountText: "", optional: false, name: "", linked: null, linkedServings: "", food: newFood() });
 
-export const newStep = (): Draft["steps"][number] => ({ key: crypto.randomUUID(), text: "" });
+export const newStep = (): Draft["steps"][number] => newRow({ text: "" });
 
 /** Makes something for each of the macros. */
 const eachMacro = <T>(make: (macro: keyof Macros) => T) =>
@@ -310,7 +306,7 @@ function checkIngredient(row: Draft["ingredients"][number], needsFood: boolean, 
 }
 
 /** Returns the recipe to save, or what is wrong with it. Empty rows are left out. A tag is spelled like the known ones. */
-export function checkDraft(draft: Draft, knownTags: string[]): { recipe: RecipeContent } | { errors: Errors } {
+export function checkDraft(draft: Draft, knownTags: string[]): { content: RecipeContent } | { errors: Errors } {
   const errors: Errors = {};
   if (!draft.title.trim()) {
     errors["title"] = "Enter a title.";
@@ -339,7 +335,7 @@ export function checkDraft(draft: Draft, knownTags: string[]): { recipe: RecipeC
   }
 
   return {
-    recipe: {
+    content: {
       title: draft.title,
       description: draft.description || null,
       tags,

@@ -20,6 +20,10 @@ export function findUsername(context: LoaderFunctionArgs["context"]) {
   return context.get(userContext).username;
 }
 
+/** Reads data that belongs to whoever is signed in. Null when there is nothing at the address, or when nobody is. */
+export const getOwnJson = async (context: LoaderFunctionArgs["context"], address: string) =>
+  findUsername(context) === null ? null : getJson(address);
+
 export function useUser() {
   return useRouteLoaderData("root") as User;
 }
