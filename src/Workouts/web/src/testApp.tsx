@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { vi } from "vitest";
+import type { Numbers } from "./numbers";
 import { routes } from "./routes";
 
 type Answer = (request?: RequestInit) => Response;
@@ -10,9 +11,13 @@ export const push = { id: "1", title: "Push A", movements: ["Bench Press", "Dips
 export const signedIn = () => Response.json({ name: "Ada Lovelace", username: "ada" });
 export const signedOut = () => Response.json({ name: null, username: null });
 
+/** What the server answers about the week. Numbers can be left out when a test isn't about them. */
+export const savedProgram = (...days: { weekday: number; dayId: string; numbers?: Numbers[] }[]) => () =>
+  Response.json({ usesKilograms: false, days: days.map((day) => ({ numbers: [], ...day })) });
+
 /** Opens the app at an address, with what its server answers. */
 export function open(address: string, me: Answer, answers: Record<string, Answer> = {}) {
-  const all: Record<string, Answer> = { "/api/me": me, "/api/movements": () => Response.json(["Bulgarian split squat"]), "/api/days": () => Response.json([push]), "/api/program": () => Response.json([]), "/api/days/1": () => Response.json(push), ...answers };
+  const all: Record<string, Answer> = { "/api/me": me, "/api/movements": () => Response.json(["Bulgarian split squat"]), "/api/days": () => Response.json([push]), "/api/program": savedProgram(), "/api/days/1": () => Response.json(push), ...answers };
   vi.stubGlobal("fetch", vi.fn((url: string, request?: RequestInit) =>
     Promise.resolve().then(() => all[url]?.(request) ?? new Response(null, { status: 404 }))));
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [address] })} />);

@@ -20,6 +20,7 @@ export function DeleteDayPage() {
   return day ? (
     <DeletePage thing="day template" title={day.title} send={() => deleteDay(day.id)} next="/program" back="/program">
       {usedOn.length > 0 && <p>It is in your program on {new Intl.ListFormat("en").format(usedOn)}. {usedOn.length === 1 ? "That becomes a rest day." : "Those become rest days."}</p>}
+      <p>Any sets, reps and weights that you set for it are deleted too.</p>
     </DeletePage>
   ) : <NotFoundPage />;
 }

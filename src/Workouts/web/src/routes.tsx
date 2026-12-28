@@ -2,6 +2,7 @@ import { appRoutes } from "@lifesync/shared/appRoutes";
 import { DashboardPage } from "./DashboardPage";
 import { AddDayPage, DeleteDayPage, EditDayPage } from "./dayPages";
 import { loadDay, loadDays, loadMovements } from "./days";
+import { NumbersPage } from "./NumbersPage";
 import { loadDayInWeek, loadProgram } from "./program";
 import { ProgramPage } from "./ProgramPage";
 
@@ -14,6 +15,7 @@ const app = {
 export const routes = appRoutes(app, [
   { index: true, loader: loadProgram, Component: DashboardPage },
   { path: "program", loader: loadProgram, Component: ProgramPage },
+  { path: "program/:weekday", loader: loadProgram, Component: NumbersPage },
   {
     id: "movements", // Loads what the form suggests.
     loader: loadMovements,

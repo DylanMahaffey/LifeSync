@@ -8,6 +8,7 @@ public class WorkoutsDbContext(DbContextOptions<WorkoutsDbContext> options) : Db
     public DbSet<Movement> Movements => Set<Movement>();
     public DbSet<DayTemplate> Days => Set<DayTemplate>();
     public DbSet<ProgramDay> ProgramDays => Set<ProgramDay>();
+    public DbSet<PlannedMovement> PlannedMovements => Set<PlannedMovement>();
 
     /// <summary>Remembers the username that the login server gave, each time someone signs in.</summary>
     public Task SavePersonAsync(Guid id, string username, CancellationToken cancellationToken) =>
@@ -76,5 +77,11 @@ public class WorkoutsDbContext(DbContextOptions<WorkoutsDbContext> options) : Db
 
         // Deleting a day template leaves rest days.
         programDay.HasOne<DayTemplate>().WithMany().HasForeignKey(d => d.DayTemplateId).OnDelete(DeleteBehavior.Cascade);
+
+        var planned = modelBuilder.Entity<PlannedMovement>();
+        planned.HasIndex(p => new { p.OwnerId, p.Weekday, p.DayTemplateId, p.MovementId, p.Repeat }).IsUnique();
+        planned.HasOne<DayTemplate>().WithMany().HasForeignKey(p => p.DayTemplateId).OnDelete(DeleteBehavior.Cascade);
+        planned.HasOne<Movement>().WithMany().HasForeignKey(p => p.MovementId).OnDelete(DeleteBehavior.Restrict);
+        planned.OwnsMany(p => p.Targets, target => target.ToJson()); // Always read and saved with their movement, in order.
     }
 }

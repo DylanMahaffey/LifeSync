@@ -2,10 +2,10 @@ import { Choice } from "@lifesync/shared/Field";
 import { Page } from "@lifesync/shared/Page";
 import type { Errors } from "@lifesync/shared/useForm";
 import { useRef, useState } from "react";
-import { useLoaderData } from "react-router";
+import { Link, useLoaderData } from "react-router";
 import { dayChoices } from "./days";
 import { DayTemplates } from "./DayTemplates";
-import { saveChoice, weekdays, type Program } from "./program";
+import { numbersAddress, saveChoice, weekdays, type Program } from "./program";
 
 /** Where people build their week, out of day templates that they make on the same page. */
 export function ProgramPage() {
@@ -34,10 +34,13 @@ export function ProgramPage() {
       {days.length > 0 && (
         <>
           <h2>Your week</h2>
-          <p>Choose what you do on each day. It is saved right away, and the week repeats until you change it.</p>
+          <p>Choose what you do on each day. It is saved right away, and the week repeats until you change it. Then set the numbers: sets, reps and weights.</p>
           <div className="week-choices">
             {weekdays.map((name, index) => (
-              <Choice key={name} name={name} label={name} error={errors[name]} value={chosen[index] ?? ""} choices={choices} onChange={(dayId) => { void choose(index, name, dayId); }} />
+              <div key={name}>
+                <Choice name={name} label={name} error={errors[name]} value={chosen[index] ?? ""} choices={choices} onChange={(dayId) => { void choose(index, name, dayId); }} />
+                {chosen[index] && <Link to={numbersAddress(index)} aria-label={`Set the numbers for ${name}`}>Set the numbers</Link>}
+              </div>
             ))}
           </div>
           <span className="unseen" aria-live="polite">{news}</span>
