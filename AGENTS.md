@@ -25,7 +25,8 @@ start of the recipe app, and a small sample app. This page says where things are
 | Change which foods can be found, or which come first | [src/Recipes/Foods](src/Recipes/Foods) |
 | Change which macros a recipe has, or what may be typed in | [macros.ts](src/Recipes/web/src/macros.ts) and [RecipeInput.cs](src/Recipes/RecipeInput.cs), both together |
 | Change the tags that everyone gets as suggestions, or how tags are compared | [tags.ts](src/Recipes/web/src/tags.ts) and [TagField.tsx](src/Recipes/web/src/TagField.tsx) |
-| Change how fields suggest things while typing | [SuggestingInput.tsx](src/Recipes/web/src/SuggestingInput.tsx) |
+| Change how fields suggest things while typing | [SuggestingInput.tsx](src/Shared/web/SuggestingInput.tsx), for every app |
+| Change the layout, landing page, form fields or colors of every app | [src/Shared/web](src/Shared/web). [appRoutes.tsx](src/Shared/web/appRoutes.tsx) puts an app's own pages into it |
 | Add a unit | [recipes.ts](src/Recipes/web/src/recipes.ts) and [Recipe.cs](src/Recipes/Data/Recipe.cs), both together |
 | Change the recipe app's server | [src/Recipes/Program.cs](src/Recipes/Program.cs) |
 | Change how the apps sign people in | [SignIn.cs](src/Shared/SignIn.cs), which every app but the sample uses |
@@ -35,15 +36,15 @@ start of the recipe app, and a small sample app. This page says where things are
 | Change what is stored about a recipe | [src/Recipes/Data](src/Recipes/Data), then add a migration as the README shows |
 | See how an app uses the login server | [samples/SampleApp/Program.cs](samples/SampleApp/Program.cs) |
 | Add a unit or integration test | [tests/LoginServer.Tests](tests/LoginServer.Tests) or [tests/Recipes.Tests](tests/Recipes.Tests) |
-| Add a test of a React page | Next to the page in [src/Recipes/web/src](src/Recipes/web/src), named `<Page>.test.tsx` |
+| Add a test of a React page | Next to the page in [src/Recipes/web/src](src/Recipes/web/src) or [src/Shared/web](src/Shared/web), named `<Page>.test.tsx` |
 | Add a browser test | [tests/EndToEnd.Tests](tests/EndToEnd.Tests) |
 | Check that a new page is accessible | Add it to [AccessibilityTests.cs](tests/EndToEnd.Tests/AccessibilityTests.cs) |
 | Try a change without touching real data | [tests/temporary-apps.mjs](tests/temporary-apps.mjs) |
 | Change the checks that run on GitHub | [.github/workflows](.github/workflows) |
-| Add or upgrade a package | [Directory.Packages.props](Directory.Packages.props) for .NET, or [package.json](src/Recipes/web/package.json) for React, after asking (rule 8) |
+| Add or upgrade a package | [Directory.Packages.props](Directory.Packages.props) for .NET, or [package.json](package.json) for React, after asking (rule 8) |
 | See what is planned, and what is being built now | [docs/roadmap.md](docs/roadmap.md) |
 | Find out why something was built this way, or record a big choice | [docs/decisions](docs/decisions/README.md) |
-| Change the code style or lint rules | [.editorconfig](.editorconfig) for C#, or [eslint.config.js](src/Recipes/web/eslint.config.js) for React |
+| Change the code style or lint rules | [.editorconfig](.editorconfig) for C#, or [eslint.config.js](eslint.config.js) for React |
 
 ## Easy to get wrong
 

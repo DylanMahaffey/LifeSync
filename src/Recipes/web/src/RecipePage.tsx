@@ -1,9 +1,9 @@
+import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
+import { Page } from "@lifesync/shared/Page";
 import { useState } from "react";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 import { describeAround, type ShownIngredient } from "./amounts";
 import { describeMacros, isGrams, macroKeys, macroNames } from "./macros";
-import { NotFoundPage } from "./NotFoundPage";
-import { Page } from "./Page";
 import { RecipeFacts } from "./RecipeFacts";
 import { isCalculated, recipeAddress, recipesAddress, type Recipe } from "./recipes";
 import { ScaleForm } from "./ScaleForm";

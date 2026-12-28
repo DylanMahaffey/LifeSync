@@ -1,7 +1,9 @@
+import { AppContext } from "@lifesync/shared/app";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { RecipeForm } from "./RecipeForm";
+import { app } from "./routes";
 
 const server = vi.fn<(address: string, request: RequestInit) => Promise<Response>>();
 
@@ -38,7 +40,9 @@ beforeEach(async () => {
     { id: "suggestions", loader: () => ({ tags: ["Baking", "French", "Savory"], ingredients: ["Chicken stock", "Eggs", "Stock"], recipes, used }), children: [{ path: "/recipes/new", element: <RecipeForm heading="Add a recipe" /> }] },
     { path: "/recipes/ada/soup", element: <p>Saved</p> },
   ];
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/recipes/new"] })} />);
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/recipes/new"] })} />, {
+    wrapper: ({ children }) => <AppContext value={app}>{children}</AppContext>,
+  });
   await screen.findByLabelText("Title");
 });
 

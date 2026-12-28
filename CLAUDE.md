@@ -33,7 +33,7 @@ When unsure, use the higher score. Every plan also says what the proposed change
 Every test passes before anything is committed: unit, integration and end-to-end.
 
     dotnet test --solution Platform.slnx
-    npm test --prefix src/Recipes/web
+    npm test
 
 Docker must be running.
 

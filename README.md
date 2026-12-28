@@ -8,7 +8,7 @@ A central login for several web apps, and later their mobile apps. Back-end serv
 |---|---|
 | `src/LoginServer` | Accounts, profiles and OpenID Connect sign-in (ASP.NET Core Identity + OpenIddict) |
 | `src/Recipes` | The recipe app: a .NET server, with pages written in React and TypeScript in its `web` folder |
-| `src/Shared` | Server code that the apps have in common: signing in, sending their pages, and readable addresses |
+| `src/Shared` | What the apps have in common: signing in, sending their pages and readable addresses. The React parts are in its `web` folder |
 | `samples/SampleApp` | The smallest web app that signs in through the login server |
 | `tests/LoginServer.Tests` | Unit tests, and integration tests that run the server in memory |
 | `tests/Recipes.Tests` | The same for the recipe app's server |
@@ -40,9 +40,9 @@ server's terminal. Data survives restarts; `docker compose down --volumes` delet
 ## Test it
 
     dotnet test --solution Platform.slnx
-    npm test --prefix src/Recipes/web
+    npm test
 
-The second command tests the React pages in a simulated browser, using Vitest. It needs a build first.
+The second command tests the React pages of every app in a simulated browser, using Vitest. It needs a build first.
 
 Docker must be running for the first. Its tests start their own temporary PostgreSQL and never touch your development data.
 
@@ -59,7 +59,7 @@ The rules also reject most dead code: unused private members, parameters, values
 that are never created, and unreachable code. They can't detect public or internal methods that nothing calls.
 
 ESLint checks the React code, including mistakes that need type information, such as a request nobody waits for. Its
-rules are in `src/Recipes/web/eslint.config.js`. In `src/Recipes/web`, after a build:
+rules are in `eslint.config.js`. After a build:
 
     npm run lint
 
@@ -131,7 +131,8 @@ get back to the app after creating an account or resetting a password. Server-si
 mobile apps set `Native: true`
 and have none. Both use the authorization code flow with PKCE. Browser-only apps should sign in through their own
 small server, as the sample does, so tokens never reach the page. An app in this repository gets that server from
-`src/Shared`, as `src/Recipes/Program.cs` shows.
+`src/Shared`, as `src/Recipes/Program.cs` shows, and its layout, landing page and form fields from `src/Shared/web`, as
+`src/Recipes/web/src/routes.tsx` shows.
 
 Microservices validate access tokens with the keys published at `/.well-known/openid-configuration`. The tokens hold
 only the user's ID (`sub`); the username (`preferred_username`), names and email come from `/connect/userinfo`. Before the first API service, define a

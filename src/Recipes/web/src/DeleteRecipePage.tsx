@@ -1,7 +1,7 @@
+import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
+import { Page } from "@lifesync/shared/Page";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useLoaderData, useNavigate } from "react-router";
-import { NotFoundPage } from "./NotFoundPage";
-import { Page } from "./Page";
 import { deleteRecipe, recipeAddress, recipesAddress, type Recipe } from "./recipes";
 
 /** Returns what went wrong, or null when the recipe is gone. */

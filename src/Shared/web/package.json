@@ -1,0 +1,9 @@
+{
+  "name": "@lifesync/shared",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "tsc && eslint . --max-warnings 0",
+    "test": "vitest run"
+  }
+}

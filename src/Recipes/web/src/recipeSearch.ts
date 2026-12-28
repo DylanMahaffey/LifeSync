@@ -1,6 +1,6 @@
+import { hasWords } from "@lifesync/shared/text";
 import type { ListedRecipe } from "./recipes";
 import { addTag, hasTag } from "./tags";
-import { hasWords } from "./text";
 
 /** What someone is looking for. Whatever is empty isn't searched by. */
 export interface RecipeSearch {

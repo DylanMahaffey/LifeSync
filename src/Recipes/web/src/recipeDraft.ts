@@ -1,9 +1,9 @@
+import { hasWords, simplify } from "@lifesync/shared/text";
 import { exactAmount, formatAmount, parseAmount, parseServings, roundToSaved } from "./amounts";
 import { hasMacros, isWeight, noMeasures, parseGrams, roundGrams, weigh, type Food } from "./foods";
 import { isGrams, macroKeys, parseMacro, type Macros } from "./macros";
 import { isCalculated, type Ingredient, type Recipe, type RecipeContent, type RecipeLink, type UsedIngredients } from "./recipes";
 import { addTag, mostTags } from "./tags";
-import { hasWords, simplify } from "./text";
 
 /** One row of a list. The key stays the same when other rows are removed. */
 type Row<T> = T & { key: string };

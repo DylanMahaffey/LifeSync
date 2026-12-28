@@ -1,4 +1,4 @@
-import { Field } from "./Field";
+import { Field } from "@lifesync/shared/Field";
 import { isGrams, macroKeys, macroNames, type Macros } from "./macros";
 import type { Errors } from "./recipeDraft";
 

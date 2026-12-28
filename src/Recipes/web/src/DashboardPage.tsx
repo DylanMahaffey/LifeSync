@@ -1,6 +1,6 @@
+import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
+import { Page } from "@lifesync/shared/Page";
 import { Link, useLoaderData, useSearchParams } from "react-router";
-import { NotFoundPage } from "./NotFoundPage";
-import { Page } from "./Page";
 import { RecipeFacts } from "./RecipeFacts";
 import { recipeAddress, type ListedRecipe } from "./recipes";
 import { findRecipes, readSearch, writeSearch } from "./recipeSearch";

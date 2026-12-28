@@ -1,10 +1,10 @@
+import { getJson } from "@lifesync/shared/server";
+import { distinct } from "@lifesync/shared/text";
+import { findUsername } from "@lifesync/shared/user";
 import { replace, useRouteLoaderData, type LoaderFunctionArgs } from "react-router";
 import type { Food, FoodLabel } from "./foods";
 import type { Macros } from "./macros";
-import { getJson } from "./server";
 import { knownTags } from "./tags";
-import { distinct } from "./text";
-import { findUsername } from "./user";
 
 /** Each unit's name for one, and for more than one. The units are the same as in src/Recipes/Data/Recipe.cs. Change both together. */
 export const units = {

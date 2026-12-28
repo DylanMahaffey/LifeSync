@@ -1,0 +1,31 @@
+<Project>
+  <!--
+    For an app whose pages are written in React, in its web folder. Every build turns them into plain files in wwwroot.
+    All apps share one list of npm packages, at the top of the repository.
+  -->
+  <PropertyGroup>
+    <RepositoryRoot>$(MSBuildThisFileDirectory)../../../</RepositoryRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <WebSource Include="web/**;$(MSBuildThisFileDirectory)**;$(RepositoryRoot)package.json;$(RepositoryRoot)package-lock.json" />
+    <WebSource Remove="web/node_modules/**" />
+    <Content Remove="web/**;wwwroot/**" />
+  </ItemGroup>
+
+  <!-- The shared project installs the packages, so that it happens once when several apps are built at the same time. -->
+  <Target Name="InstallWebPackages">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)../Shared.csproj" Targets="InstallWebPackages" />
+  </Target>
+
+  <Target Name="BuildWeb" DependsOnTargets="InstallWebPackages" Inputs="@(WebSource)" Outputs="wwwroot/index.html">
+    <Exec Command="npm run build" WorkingDirectory="web" />
+  </Target>
+
+  <!-- The built files are listed here because they don't exist yet when the project is first read. -->
+  <Target Name="IncludeWeb" DependsOnTargets="BuildWeb" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <Content Include="wwwroot/**" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

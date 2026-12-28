@@ -1,13 +1,13 @@
+import { Choice, Field } from "@lifesync/shared/Field";
+import { Page } from "@lifesync/shared/Page";
+import { readReasons } from "@lifesync/shared/server";
 import { useRef, useState, type SubmitEvent } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate } from "react-router";
-import { Choice, Field } from "./Field";
 import { IngredientFields } from "./IngredientFields";
 import { MacroFields } from "./MacroFields";
-import { Page } from "./Page";
 import { changeIngredient, checkDraft, draftOf, macroSources, newDraft, newIngredient, newStep, recallFood, type Draft, type Errors } from "./recipeDraft";
 import { recipeAddress, saveRecipe, useSuggestions, type Recipe, type RecipeAddress, type RecipeContent } from "./recipes";
-import { readReasons } from "./server";
 import { TagField } from "./TagField";
 
 const mostRows = 100;

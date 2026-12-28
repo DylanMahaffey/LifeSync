@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef } from "react";
 import { Link, Outlet, useLocation } from "react-router";
+import { useApp } from "./app";
 import { useUser } from "./user";
 
 export function Layout() {
+  const app = useApp();
   const { name } = useUser();
   const { pathname } = useLocation();
   const previousPathname = useRef(pathname);
@@ -22,7 +24,7 @@ export function Layout() {
         <>
           <a className="skip" href="#content">Skip to content</a>
           <header>
-            <Link to="/">LifeSync Recipes</Link>
+            <Link to="/">{app.name}</Link>
             <form method="post" action="/sign-out">
               <span>{name}</span>
               <button className="button secondary">Sign out</button>
