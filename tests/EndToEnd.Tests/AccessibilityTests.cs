@@ -186,12 +186,25 @@ public class AccessibilityTests(Apps apps)
         }
 
         await page.RouteAsync("**/api/program/*", route => route.FulfillAsync(new() { Status = 500 }));
-        await page.GetByLabel("Monday").FocusAsync(); // As for a person. Choosing doesn't do this by itself.
-        await page.GetByLabel("Monday").SelectOptionAsync("Push A");
+        await page.GetByLabel("Monday", new() { Exact = true }).FocusAsync(); // As for a person. Choosing doesn't do this by itself.
+        await page.GetByLabel("Monday", new() { Exact = true }).SelectOptionAsync("Push A");
         await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(1);
         await page.IsAccessibleAsync();
         await page.UnrouteAsync("**/api/program/*");
         await Apps.FillWeekAsync(page, "Push A");
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Set the numbers for Monday" }).ClickAsync();
+        await HasHeadingAsync(page, "Monday: Push A");
+        await page.IsAccessibleAsync();
+        await PressAsync(page, "Time instead of reps for Dips");
+        await PressAsync(page, "Different for each set of Bench Press");
+        await PressAsync(page, "Add a set of Bench Press");
+        await page.GetByLabel("Set 1: weight (lb)").FillAsync("heavy");
+        await PressAsync(page, "Save numbers");
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(1);
+        await page.IsAccessibleAsync(); // With every button and an error.
+        await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
+        await HasHeadingAsync(page, "Your program");
         await page.GetByRole(AriaRole.Link, new() { Name = "Delete Push A" }).ClickAsync();
         await HasHeadingAsync(page, "Delete Push A?");
         await page.IsAccessibleAsync(); // With the warning about the week.

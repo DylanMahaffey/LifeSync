@@ -101,14 +101,31 @@ public class WorkoutsTests(Apps apps)
         await Apps.FitsPhoneAsync(page);
 
         await page.GetByRole(AriaRole.Link, new() { Name = "Change your program" }).ClickAsync();
-        await page.GetByLabel("Sunday").SelectOptionAsync("Push B");
+        foreach (var weekday in Apps.Weekdays)
+        {
+            await page.GetByRole(AriaRole.Link, new() { Name = $"Set the numbers for {weekday}" }).ClickAsync();
+            await page.GetByLabel("Sets").First.FillAsync("3");
+            await page.GetByLabel("Reps from").First.FillAsync("8");
+            await page.GetByLabel("Reps to").First.FillAsync("12");
+            await page.GetByLabel("Weight (lb)").First.FillAsync("62.5");
+            await Apps.FitsPhoneAsync(page);
+            await PressAsync(page, "Save numbers");
+            await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Your program" })).ToBeVisibleAsync();
+        }
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
+        await Expect(page.Locator("[aria-current=date] ol > li")).ToHaveTextAsync(["Bulgarian split squat: 3 sets of 8-12 at 62.5 lb", "Dumbbell Bench Press"]);
+        await Apps.FitsPhoneAsync(page);
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Change your program" }).ClickAsync();
+        await page.GetByLabel("Sunday", new() { Exact = true }).SelectOptionAsync("Push B");
         await Expect(page.GetByText("Saved. Sunday is now Push B.")).ToBeAttachedAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Delete Push B" }).ClickAsync();
         await Expect(page.GetByText("It is in your program on Sunday.")).ToBeVisibleAsync();
         await PressAsync(page, "Delete day template");
         await Expect(page.GetByRole(AriaRole.Heading, new() { Level = 3 })).ToHaveTextAsync(["Push day"]);
-        await Expect(page.GetByLabel("Sunday")).ToHaveValueAsync("");
-        await Expect(page.GetByLabel("Saturday")).Not.ToHaveValueAsync("");
+        await Expect(page.GetByLabel("Sunday", new() { Exact = true })).ToHaveValueAsync("");
+        await Expect(page.GetByLabel("Saturday", new() { Exact = true })).Not.ToHaveValueAsync("");
     }
 
     private static Task PressAsync(IPage page, string button) =>

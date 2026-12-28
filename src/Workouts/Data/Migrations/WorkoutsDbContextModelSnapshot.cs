@@ -88,12 +88,51 @@ namespace Workouts.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<bool>("UsesKilograms")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Username")
                         .IsUnique();
 
                     b.ToTable("People");
+                });
+
+            modelBuilder.Entity("Workouts.Data.PlannedMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DayTemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MovementId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Repeat")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Sets")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Weekday")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DayTemplateId");
+
+                    b.HasIndex("MovementId");
+
+                    b.HasIndex("OwnerId", "Weekday", "DayTemplateId", "MovementId", "Repeat")
+                        .IsUnique();
+
+                    b.ToTable("PlannedMovements");
                 });
 
             modelBuilder.Entity("Workouts.Data.ProgramDay", b =>
@@ -119,6 +158,52 @@ namespace Workouts.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("ProgramDays");
+                });
+
+            modelBuilder.Entity("Workouts.Data.PlannedMovement", b =>
+                {
+                    b.HasOne("Workouts.Data.DayTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("DayTemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Workouts.Data.Movement", null)
+                        .WithMany()
+                        .HasForeignKey("MovementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsMany("Workouts.Data.SetTarget", "Targets", b1 =>
+                        {
+                            b1.Property<Guid>("PlannedMovementId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<bool>("InKilograms");
+
+                            b1.Property<int?>("Reps");
+
+                            b1.Property<int?>("RepsTo");
+
+                            b1.Property<int?>("Seconds");
+
+                            b1.Property<decimal?>("Weight");
+
+                            b1.HasKey("PlannedMovementId", "__synthesizedOrdinal");
+
+                            b1.ToTable("PlannedMovements");
+
+                            b1
+                                .ToJson("Targets")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("PlannedMovementId");
+                        });
+
+                    b.Navigation("Targets");
                 });
 
             modelBuilder.Entity("Workouts.Data.ProgramDay", b =>

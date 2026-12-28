@@ -99,12 +99,15 @@ public sealed class Apps : IAsyncLifetime
         return email;
     }
 
+    public static readonly string[] Weekdays =
+        ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
     /// <summary>Chooses the same day template for the whole week, so that a test doesn't depend on which day it is.</summary>
     public static async Task FillWeekAsync(IPage page, string title)
     {
-        foreach (var weekday in new[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" })
+        foreach (var weekday in Weekdays)
         {
-            await page.GetByLabel(weekday).SelectOptionAsync(title);
+            await page.GetByLabel(weekday, new() { Exact = true }).SelectOptionAsync(title);
         }
     }
 

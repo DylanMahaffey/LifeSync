@@ -17,8 +17,8 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     private static async Task<HttpStatusCode> ChooseAsync(HttpClient http, int weekday, Guid? dayId) =>
         (await http.PutAsJsonAsync($"{Address}/{weekday}", new { dayId })).StatusCode;
 
-    private static async Task<List<ProgramDayDetails>> WeekAsync(HttpClient http) =>
-        (await http.GetFromJsonAsync<List<ProgramDayDetails>>(Address))!;
+    private static async Task<List<(int Weekday, Guid DayId)>> WeekAsync(HttpClient http) =>
+        [.. (await http.GetFromJsonAsync<ProgramDetails>(Address))!.Days.Select(day => (day.Weekday, day.DayId))];
 
     [Fact]
     public async Task The_week_comes_back_as_it_was_chosen()
@@ -31,7 +31,7 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         Assert.Equal(HttpStatusCode.NoContent, await ChooseAsync(http, 1, push));
         Assert.Equal(HttpStatusCode.NoContent, await ChooseAsync(http, 3, push));
         Assert.Equal(HttpStatusCode.NoContent, await ChooseAsync(http, 3, pull)); // Replaces the last choice.
-        Assert.Equal([new(1, push), new(3, pull), new(7, push)], await WeekAsync(http));
+        Assert.Equal([(1, push), (3, pull), (7, push)], await WeekAsync(http));
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
 
         Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"{Address}/1")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"{Address}/1")).StatusCode); // Already one.
-        Assert.Equal([new(2, push)], await WeekAsync(http));
+        Assert.Equal([(2, push)], await WeekAsync(http));
     }
 
     [Fact]
@@ -57,9 +57,9 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         await ChooseAsync(http, 5, push);
 
         Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"/api/days/{push}")).StatusCode);
-        Assert.Equal([new(2, pull)], await WeekAsync(http));
+        Assert.Equal([(2, pull)], await WeekAsync(http));
         Assert.Equal(HttpStatusCode.NotFound, await ChooseAsync(http, 2, push));
-        Assert.Equal([new(2, pull)], await WeekAsync(http));
+        Assert.Equal([(2, pull)], await WeekAsync(http));
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         Assert.Empty(await WeekAsync(grace));
         Assert.Equal(HttpStatusCode.NoContent, await ChooseAsync(grace, 1, pull));
         Assert.Equal(HttpStatusCode.NoContent, (await grace.DeleteAsync($"{Address}/1")).StatusCode);
-        Assert.Equal([new(1, push)], await WeekAsync(ada));
+        Assert.Equal([(1, push)], await WeekAsync(ada));
     }
 
     [Fact]

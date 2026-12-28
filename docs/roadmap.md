@@ -6,8 +6,8 @@ What the three apps do comes first, and how they look comes after that. Until th
 and the WCAG guidelines are enough. See [Styling](#styling).
 
 **Now:** the first version of the [workout app](#workouts). People can sign in, make day templates and
-plan one week that repeats. Sets, reps and weights come next. The recipe app is built, apart from the meal plan for
-the week.
+plan one week that repeats, with sets, reps and weights. Logging comes next. The recipe app is built, apart from the
+meal plan for the week.
 
 **The order:**
 
@@ -75,10 +75,11 @@ It is built in this order, and the details of each step are settled when it star
 2. Share its React code in the same way
 3. An empty workout app that people can sign in to
 4. Day templates, then the program for one week that they are used in. That week is the start page, with today marked.
-5. The rest of programs: sets, reps and weights, then several weeks and saved programs to choose from
-6. Logging
-7. Progression, which needs logs to work from
-8. The dashboard
+5. Sets, reps and weights in the program
+6. Logging. Using the app for real workouts then shows what the rest needs.
+7. The rest of programs: several weeks, and saved programs to choose from
+8. Progression, which needs logs to work from
+9. The dashboard
 
 **Target**
 

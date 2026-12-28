@@ -1,10 +1,10 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { field, heading, open, push, sent, signedIn, signedOut, type } from "./testApp";
+import { field, heading, open, push, savedProgram, sent, signedIn, signedOut, type } from "./testApp";
 
 const legs = { ...push, id: "2", title: "Leg day", movements: ["Squat"] };
 const days = () => Response.json([push, legs]);
-const week = () => Response.json([{ weekday: 1, dayId: "1" }, { weekday: 3, dayId: "2" }, { weekday: 5, dayId: "1" }]);
+const week = savedProgram({ weekday: 1, dayId: "1" }, { weekday: 3, dayId: "2" }, { weekday: 5, dayId: "1" });
 const planned = { "/api/days": days, "/api/program": week };
 
 beforeEach(() => {
@@ -30,6 +30,14 @@ test("starts with this week, and lists the movements of today only", async () =>
   expect(screen.getByRole("link", { name: "Change your program" }).getAttribute("href")).toBe("/program");
 });
 
+test("shows the numbers of today's movements", async () => {
+  const numbers = [{ sets: 3, targets: [{ reps: 8, repsTo: 12, seconds: null, weight: 135, inKilograms: false }] }, { sets: null, targets: [] }, { sets: 2, targets: [] }];
+  open("/", signedIn, { "/api/program": savedProgram({ weekday: 3, dayId: "1", numbers }) });
+
+  const today = (await screen.findByRole("heading", { name: "Today, Wednesday" })).closest("li") as HTMLElement;
+  expect(within(today).getAllByRole("listitem").map(({ textContent }) => textContent)).toEqual(["Bench Press: 3 sets of 8-12 at 135 lb", "Dips", "Pushups: 2 sets"]);
+});
+
 test.each([
   [new Date(2026, 11, 28, 0, 0), "Today, Monday"],
   [new Date(2027, 0, 3, 23, 59), "Today, Sunday"],
@@ -47,7 +55,7 @@ test("marks the new day when a page that was left open is looked at again", asyn
 
   vi.setSystemTime(new Date(2026, 11, 31, 8));
   act(() => { document.dispatchEvent(new Event("visibilitychange")); });
-  expect(screen.getByRole("heading", { name: "Today, Thursday" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Today, Thursday" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Wednesday" })).toBeTruthy();
 });
 
@@ -150,10 +158,11 @@ test("says so when the server can't be reached, and removes the message after th
 
 test.each([
   [week, "It is in your program on Monday and Friday. Those become rest days."],
-  [() => Response.json([{ weekday: 7, dayId: "1" }]), "It is in your program on Sunday. That becomes a rest day."],
+  [savedProgram({ weekday: 7, dayId: "1" }), "It is in your program on Sunday. That becomes a rest day."],
 ])("warns before deleting a day template that is in the week", async (program, warning) => {
   open("/days/1/delete", signedIn, { "/api/program": program });
   await heading("Delete Push A?");
 
   expect(screen.getByText(warning)).toBeTruthy();
+  expect(screen.getByText("Any sets, reps and weights that you set for it are deleted too.")).toBeTruthy();
 });
