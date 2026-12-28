@@ -4,6 +4,7 @@ interface SuggestingInputProps {
   /** From the field that this is in. */
   attributes: { id: string };
   ref?: Ref<HTMLInputElement>;
+  required?: boolean;
   maxLength: number;
   value: string;
   /** What to suggest for a text. */
@@ -17,7 +18,7 @@ interface SuggestingInputProps {
 }
 
 /** A text field with suggestions, which people can ignore. Follows the "combobox" pattern that screen readers know. */
-export function SuggestingInput({ attributes, ref, maxLength, value, suggest, browsable = false, onType, onPick, onEnter }: SuggestingInputProps) {
+export function SuggestingInput({ attributes, ref, required = false, maxLength, value, suggest, browsable = false, onType, onPick, onEnter }: SuggestingInputProps) {
   const [shown, setShown] = useState<"none" | "matches" | "all">("none");
   const [active, setActive] = useState(-1); // The suggestion that Enter would pick, or -1 for what was typed.
   const isTyped = value.trim() !== "";
@@ -74,6 +75,7 @@ export function SuggestingInput({ attributes, ref, maxLength, value, suggest, br
         aria-expanded={suggestions.length > 0}
         aria-controls={suggestions.length > 0 ? listId : undefined}
         aria-activedescendant={suggestions[active] === undefined ? undefined : optionId(active)}
+        required={required}
         maxLength={maxLength}
         value={value}
         onChange={(event) => { show("matches"); onType(event.target.value); }}

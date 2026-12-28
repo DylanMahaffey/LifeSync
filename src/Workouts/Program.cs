@@ -1,5 +1,6 @@
 using LifeSync;
 using Microsoft.EntityFrameworkCore;
+using Workouts;
 using Workouts.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -7,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Workouts")
     ?? throw new InvalidOperationException("ConnectionStrings:Workouts is missing.");
 builder.Services.AddDbContext<WorkoutsDbContext>(db => db.UseNpgsql(connectionString));
+builder.Services.AddValidation(); // Checks what people send against the rules in DayInput.
 builder.AddSignIn("__Host-workouts", (services, id, username, cancellationToken) =>
     services.GetRequiredService<WorkoutsDbContext>().SavePersonAsync(id, username, cancellationToken));
 
@@ -21,7 +23,8 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 
 app.UseReactPages();
 app.MapSignIn();
-app.MapReactPages();
+app.MapDays();
+app.MapReactPages("/days/new", "/days/{id}/edit", "/days/{id}/delete");
 app.Run();
 
 namespace Workouts

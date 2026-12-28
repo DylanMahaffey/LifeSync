@@ -1,7 +1,7 @@
 # Project map
 
 LifeSync is several web apps, and later their mobile apps, that share one login. So far it has the login server, the
-recipe app, an empty workout app, and a small sample app. This page says where things are. [README.md](README.md) says how to run and test them.
+recipe app, the start of the workout app, and a small sample app. This page says where things are. [README.md](README.md) says how to run and test them.
 
 **The working rules are in [CLAUDE.md](CLAUDE.md). Read them before changing anything.**
 
@@ -30,7 +30,11 @@ recipe app, an empty workout app, and a small sample app. This page says where t
 | Change the layout, landing page, form fields or colors of every app | [src/Shared/web](src/Shared/web). [appRoutes.tsx](src/Shared/web/appRoutes.tsx) puts an app's own pages into it |
 | Add a unit | [recipes.ts](src/Recipes/web/src/recipes.ts) and [Recipe.cs](src/Recipes/Data/Recipe.cs), both together |
 | Change what the workout app shows | [src/Workouts/web/src](src/Workouts/web/src). [routes.tsx](src/Workouts/web/src/routes.tsx) says which address shows which page |
-| Change the workout app's server, or what it stores | [src/Workouts/Program.cs](src/Workouts/Program.cs) and [Data](src/Workouts/Data) |
+| Change what a day template asks for, or how it is checked | [DayForm.tsx](src/Workouts/web/src/DayForm.tsx) and [dayDraft.ts](src/Workouts/web/src/dayDraft.ts) |
+| Change which movements are suggested | [movements.ts](src/Workouts/web/src/movements.ts) |
+| Change how day templates are saved or read, and who may do it | [DayEndpoints.cs](src/Workouts/DayEndpoints.cs), with the rules for what is allowed in [DayInput.cs](src/Workouts/DayInput.cs) |
+| Change what the workout app stores | [src/Workouts/Data](src/Workouts/Data), then add a migration as the README shows |
+| Change the workout app's server | [src/Workouts/Program.cs](src/Workouts/Program.cs) |
 | Change the recipe app's server | [src/Recipes/Program.cs](src/Recipes/Program.cs) |
 | Change how the apps sign people in | [SignIn.cs](src/Shared/SignIn.cs), which every app but the sample uses |
 | Change how the apps send their pages, or their security headers | [ReactPages.cs](src/Shared/ReactPages.cs) |
