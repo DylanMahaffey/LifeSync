@@ -8,7 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Workouts")
     ?? throw new InvalidOperationException("ConnectionStrings:Workouts is missing.");
 builder.Services.AddDbContext<WorkoutsDbContext>(db => db.UseNpgsql(connectionString));
-builder.Services.AddValidation(); // Checks what people send against the rules in DayInput and NumbersInput.
+builder.Services.AddValidation(); // Checks what people send against the rules in the files that end in Input.
 builder.AddSignIn("__Host-workouts", (services, id, username, cancellationToken) =>
     services.GetRequiredService<WorkoutsDbContext>().SavePersonAsync(id, username, cancellationToken));
 
@@ -25,7 +25,10 @@ app.UseReactPages();
 app.MapSignIn();
 app.MapDays();
 app.MapProgram();
-app.MapReactPages("/program", "/program/{weekday}", "/days/new", "/days/{id}/edit", "/days/{id}/delete");
+app.MapWorkouts();
+app.MapReactPages(
+    "/program", "/program/{weekday}", "/days/new", "/days/{id}/edit", "/days/{id}/delete",
+    "/workouts", "/workouts/{id}", "/workouts/{id}/log", "/workouts/{id}/edit", "/workouts/{id}/delete");
 app.Run();
 
 namespace Workouts

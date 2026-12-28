@@ -1,0 +1,159 @@
+using System.Security.Claims;
+using System.Text.Json;
+using LifeSync;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Workouts.Data;
+
+namespace Workouts;
+
+/// <summary>Adds, reads, changes and deletes the workouts that someone logged. People only ever reach their own.</summary>
+public static class WorkoutEndpoints
+{
+    private const int LargestRequest = 1024 * 1024;
+
+    public static void MapWorkouts(this IEndpointRouteBuilder app)
+    {
+        var workouts = app.MapGroup("/api/workouts").RequireAuthorization();
+        workouts.MapGet("/", ListAsync);
+        workouts.MapGet("/{id:guid}", GetAsync);
+
+        // Other sites can't send any of these with someone's cookie: two only accept JSON, the other is a DELETE.
+        workouts.MapPost("/", AddAsync).WithMetadata(new RequestSizeLimitAttribute(LargestRequest));
+        workouts.MapPut("/{id:guid}", EditAsync).WithMetadata(new RequestSizeLimitAttribute(LargestRequest));
+        workouts.MapDelete("/{id:guid}", DeleteAsync);
+    }
+
+    /// <summary>The newest day comes first.</summary>
+    private static async Task<Ok<List<WorkoutSummary>>> ListAsync(
+        ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await Own(db, user).OrderByDescending(workout => workout.Date).ThenByDescending(workout => workout.Id)
+            .Select(workout => new WorkoutSummary(workout.Id, workout.Date, workout.Title, workout.IsFinished))
+            .ToListAsync(cancellationToken));
+
+    // Someone else's workout looks the same as one that doesn't exist.
+    private static async Task<Results<Ok<WorkoutDetails>, NotFound>> GetAsync(
+        Guid id, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken) =>
+        await FindAsync(id, user, db, cancellationToken) is { } workout
+            ? TypedResults.Ok(new WorkoutDetails(workout.Id, workout.UpdatedAtUtc, await DescribeAsync(workout, db, cancellationToken)))
+            : TypedResults.NotFound();
+
+    /// <summary>Adds a workout. Someone who begins one while another is still open gets the open one.</summary>
+    private static async Task<Ok<SavedWorkout>> AddAsync(
+        WorkoutInput input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
+    {
+        var workout = new Workout { OwnerId = user.GetId() };
+        db.Add(workout);
+        try
+        {
+            return TypedResults.Ok(await SaveAsync(workout, input, db, cancellationToken));
+        }
+        catch (DbUpdateException failure) when (failure.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return TypedResults.Ok(await Own(db, user).Where(open => !open.IsFinished)
+                .Select(open => new SavedWorkout(open.Id, open.UpdatedAtUtc)).SingleAsync(cancellationToken));
+        }
+    }
+
+    /// <summary>
+    /// Replaces a workout. A conflict means that it was changed somewhere else after this person opened it. When the change
+    /// is already there, it is their own: the answer got lost, and they tried again.
+    /// </summary>
+    private static async Task<Results<Ok<SavedWorkout>, NotFound, Conflict>> EditAsync(
+        Guid id, WorkoutEdit edit, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
+    {
+        var workout = await FindAsync(id, user, db, cancellationToken);
+        if (workout is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (workout.UpdatedAtUtc != edit.UpdatedAtUtc!.Value.UtcDateTime)
+        {
+            var saved = await DescribeAsync(workout, db, cancellationToken);
+            return JsonSerializer.Serialize(saved) == JsonSerializer.Serialize(edit.Workout)
+                ? TypedResults.Ok(new SavedWorkout(workout.Id, workout.UpdatedAtUtc))
+                : TypedResults.Conflict();
+        }
+
+        if (workout.IsFinished && !edit.Workout!.IsFinished!.Value)
+        {
+            return TypedResults.Conflict();
+        }
+
+        try
+        {
+            return TypedResults.Ok(await SaveAsync(workout, edit.Workout!, db, cancellationToken));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return TypedResults.Conflict();
+        }
+    }
+
+    private static async Task<Results<NoContent, NotFound>> DeleteAsync(
+        Guid id, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
+    {
+        var deleted = await Own(db, user).Where(workout => workout.Id == id).ExecuteDeleteAsync(cancellationToken);
+        return deleted == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
+    }
+
+    /// <summary>Saves the workout and its movements together, or neither.</summary>
+    private static async Task<SavedWorkout> SaveAsync(
+        Workout workout, WorkoutInput input, WorkoutsDbContext db, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var movementIds = await db.SaveMovementsAsync(
+            workout.OwnerId, [.. input.Movements!.Select(movement => movement.Name!)], cancellationToken);
+        workout.Date = input.Date!.Value;
+        workout.Title = input.Title!.Trim();
+        workout.IsFinished = input.IsFinished!.Value;
+        workout.Movements.Clear();
+        workout.Movements.AddRange(input.Movements!.Select((movement, position) => new LoggedMovement
+        {
+            Position = position,
+            MovementId = movementIds[position],
+            PlannedSets = movement.Plan!.Sets,
+            Targets = [.. movement.Plan.Targets!.Select(target => target.ToTarget())],
+            Sets = [.. movement.Sets!.Select(set => set.ToTarget())],
+        }));
+
+        // PostgreSQL keeps microseconds. Without rounding, the version in the answer wouldn't be the one that is stored.
+        var now = DateTime.UtcNow;
+        workout.UpdatedAtUtc = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new SavedWorkout(workout.Id, workout.UpdatedAtUtc);
+    }
+
+    private static Task<Workout?> FindAsync(Guid id, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken) =>
+        Own(db, user).Include(workout => workout.Movements.OrderBy(movement => movement.Position))
+            .SingleOrDefaultAsync(workout => workout.Id == id, cancellationToken);
+
+    private static async Task<WorkoutInput> DescribeAsync(Workout workout, WorkoutsDbContext db, CancellationToken cancellationToken)
+    {
+        var ids = workout.Movements.Select(movement => movement.MovementId).ToList();
+        var names = await db.Movements.Where(movement => ids.Contains(movement.Id))
+            .ToDictionaryAsync(movement => movement.Id, movement => movement.Name, cancellationToken);
+        return new WorkoutInput(workout.Date, workout.Title, workout.IsFinished, [.. workout.Movements.Select(movement =>
+            new LoggedMovementInput(
+                names[movement.MovementId],
+                new MovementNumbers(movement.PlannedSets, [.. movement.Targets.Select(TargetNumbers.From)]),
+                [.. movement.Sets.Select(TargetNumbers.From)]))]);
+    }
+
+    private static IQueryable<Workout> Own(WorkoutsDbContext db, ClaimsPrincipal user)
+    {
+        var ownerId = user.GetId();
+        return db.Workouts.Where(workout => workout.OwnerId == ownerId);
+    }
+}
+
+public sealed record WorkoutSummary(Guid Id, DateOnly Date, string Title, bool IsFinished);
+
+public sealed record WorkoutDetails(Guid Id, DateTime UpdatedAtUtc, WorkoutInput Workout);
+
+/// <summary>Has the new version, so that someone can go on logging without reading the workout again.</summary>
+public sealed record SavedWorkout(Guid Id, DateTime UpdatedAtUtc);

@@ -23,6 +23,16 @@ h2 + p { margin-bottom: 1rem; }
 .numbers label { align-self: end; }
 .numbers .row .button { grid-area: 4 / 1 / auto / span 2; justify-self: start; margin: 0 0 1rem; }
 
+.field [type=date] { display: block; max-width: 12rem; }
+.begin { margin: 0 0 1.5rem; }
+.done { flex-basis: 100%; }
+.done a + a { margin-left: .75rem; }
+.log { margin: 1rem 0; }
+.places { display: grid; gap: .5rem; padding: 0; list-style: none; }
+.places li { margin: 0; }
+.places .button { width: 100%; padding: .55rem .8rem; text-align: left; }
+.places [aria-current] { border-width: 4px; }
+
 .links { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
 .movement { margin-bottom: 1rem; }
 .movement .field { flex-basis: 100%; margin-bottom: .5rem; }

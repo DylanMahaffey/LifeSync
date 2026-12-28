@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Workouts.Data;
 
 namespace Workouts;
 
@@ -20,7 +21,7 @@ public sealed record NumbersInput(
     }
 }
 
-/// <summary>The sets of one movement. See <see cref="Data.PlannedMovement"/> for what the number of targets means.</summary>
+/// <summary>The sets of one movement. See <see cref="PlannedMovement"/> for what the number of targets means.</summary>
 public sealed record MovementNumbers(
     [Range(1, MovementNumbers.MostSets)] int? Sets,
     [Required, MaxLength(MovementNumbers.MostSets)] IReadOnlyList<TargetNumbers>? Targets) : IValidatableObject
@@ -43,6 +44,12 @@ public sealed record TargetNumbers(
     [Range(typeof(decimal), "0.01", "9999", ParseLimitsInInvariantCulture = true)] decimal? Weight,
     bool InKilograms) : IValidatableObject
 {
+    public static TargetNumbers From(SetTarget target) =>
+        new(target.Reps, target.RepsTo, target.Seconds, target.Weight, target.InKilograms);
+
+    public SetTarget ToTarget() =>
+        new() { Reps = Reps, RepsTo = RepsTo, Seconds = Seconds, Weight = Weight, InKilograms = InKilograms };
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (Reps is not null && Seconds is not null)

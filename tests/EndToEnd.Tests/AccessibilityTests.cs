@@ -212,6 +212,49 @@ public class AccessibilityTests(Apps apps)
         await HasHeadingAsync(page, "Your workouts");
         await Expect(page.Locator("[aria-current=date] ol")).ToBeVisibleAsync();
         await page.IsAccessibleAsync();
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Log a finished workout" }).ClickAsync();
+        await HasHeadingAsync(page, "Log a finished workout");
+        await PressAsync(page, "Didn't do it: Dips");
+        await page.IsAccessibleAsync(); // With fields for one movement, and words for the other.
+        await PressAsync(page, "Add a set of Bench Press");
+        await PressAsync(page, "Save workout");
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(2);
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
+        await HasHeadingAsync(page, "Your workouts");
+
+        await PressAsync(page, "Begin workout");
+        await HasHeadingAsync(page, "Push A");
+        await page.IsAccessibleAsync();
+        await PressAsync(page, "Set 1 done");
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(1);
+        await page.IsAccessibleAsync();
+        await PressAsync(page, "Finish workout");
+        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("Log at least one set first.");
+        await page.IsAccessibleAsync();
+        await page.GetByLabel("Reps", new() { Exact = true }).FillAsync("8");
+        await PressAsync(page, "Set 1 done");
+        await Expect(page.GetByText("Done: 1 set of 8")).ToBeVisibleAsync();
+        await page.IsAccessibleAsync(); // With every button.
+        await PressAsync(page, "Finish workout");
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Change workout" })).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
+        foreach (var (link, heading) in new[] { ("Change workout", "Change Push A"), ("Delete workout", "Delete Push A?") })
+        {
+            await page.GetByRole(AriaRole.Link, new() { Name = link }).ClickAsync();
+            await HasHeadingAsync(page, heading);
+            await page.IsAccessibleAsync();
+            await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
+            await HasHeadingAsync(page, "Push A");
+        }
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Past workouts" }).ClickAsync();
+        await HasHeadingAsync(page, "Past workouts");
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
+        await HasHeadingAsync(page, "Your workouts"); // With today's workout done.
+        await page.IsAccessibleAsync();
     }
 
     [Fact]

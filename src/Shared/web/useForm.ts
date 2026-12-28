@@ -8,11 +8,11 @@ export type Errors = Partial<Record<string, string>>;
 interface FormOptions<T> {
   /** What is being saved, such as "recipe". The messages use this word. */
   thing: string;
-  /** Returns what to save, or what is wrong with the fields. */
-  check: () => { content: T } | { errors: Errors };
+  /** Returns what to save, or what is wrong with the fields. Gets the value of the button, for a form with more than one. */
+  check: (button: string) => { content: T } | { errors: Errors };
   send: (content: T) => Promise<Response>;
-  /** Goes on with what the server answered. */
-  onSaved: (answer: unknown) => void | Promise<void>;
+  /** Goes on with what the server answered, and what was saved. */
+  onSaved: (answer: unknown, content: T) => void | Promise<void>;
 }
 
 /** Returns what the server answered, or a message about what went wrong. */
@@ -57,7 +57,12 @@ export function useForm<T>({ thing, check, send, onSaved }: FormOptions<T>) {
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    const checked = check();
+    if (saving) {
+      return;
+    }
+
+    const button = event.nativeEvent.submitter;
+    const checked = check(button instanceof HTMLButtonElement ? button.value : "");
     if ("errors" in checked) {
       changeAndFocus(() => { setFailure(""); setErrors(checked.errors); }, "[aria-invalid]");
       return;
@@ -70,7 +75,8 @@ export function useForm<T>({ thing, check, send, onSaved }: FormOptions<T>) {
     if (typeof result === "string") {
       changeAndFocus(() => { setFailure(result); setSaving(false); }, "[role=alert]");
     } else {
-      await onSaved(result.answer);
+      await onSaved(result.answer, checked.content);
+      setSaving(false); // For a form that stays open.
     }
   };
 

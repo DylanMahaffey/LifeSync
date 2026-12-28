@@ -43,6 +43,12 @@ public static class Accessibility
         }
         """;
 
+    // How often Tab is pressed to pass every control. A date takes 4 times: month, day, year and calendar.
+    private const string CountStops = """
+        () => [...document.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea")]
+            .filter(control => control.checkVisibility()).reduce((stops, control) => stops + (control.type === "date" ? 4 : 1), 0)
+        """;
+
     private const string CountControls = """
         () => {
             document.activeElement.blur();
@@ -107,7 +113,8 @@ public static class Accessibility
     private static async Task CheckKeyboardAsync(IPage page, List<string> problems)
     {
         var controls = await page.EvaluateAsync<int>(CountControls);
-        for (var press = 0; press < controls + 2; press++) // Two more, because focus can start or pause outside the page.
+        var stops = await page.EvaluateAsync<int>(CountStops);
+        for (var press = 0; press < stops + 2; press++) // Two more, because focus can start or pause outside the page.
         {
             await page.Keyboard.PressAsync("Tab");
             if (await page.EvaluateAsync<string?>(CheckFocus) is { } problem)
