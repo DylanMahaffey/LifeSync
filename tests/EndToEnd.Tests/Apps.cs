@@ -99,6 +99,15 @@ public sealed class Apps : IAsyncLifetime
         return email;
     }
 
+    /// <summary>Chooses the same day template for the whole week, so that a test doesn't depend on which day it is.</summary>
+    public static async Task FillWeekAsync(IPage page, string title)
+    {
+        foreach (var weekday in new[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" })
+        {
+            await page.GetByLabel(weekday).SelectOptionAsync(title);
+        }
+    }
+
     /// <summary>Fills in the login server's sign-in page.</summary>
     public static async Task SignInAsync(IPage page, string email, string password = Password)
     {

@@ -1,37 +1,12 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { routes } from "./routes";
-
-type Answer = (request?: RequestInit) => Response;
-
-const push = { id: "1", title: "Push A", movements: ["Bench Press", "Dips", "Pushups"], updatedAtUtc: "2026-12-27T10:00:00Z" };
-
-const signedIn = () => Response.json({ name: "Ada Lovelace", username: "ada" });
-const signedOut = () => Response.json({ name: null, username: null });
-
-function open(address: string, me: Answer, answers: Record<string, Answer> = {}) {
-  const all: Record<string, Answer> = { "/api/me": me, "/api/movements": () => Response.json(["Bulgarian split squat"]), "/api/days": () => Response.json([push]), "/api/days/1": () => Response.json(push), ...answers };
-  vi.stubGlobal("fetch", vi.fn((url: string, request?: RequestInit) =>
-    Promise.resolve().then(() => all[url]?.(request) ?? new Response(null, { status: 404 }))));
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [address] })} />);
-}
+import { field, heading, open, press, push, sent, signedIn, signedOut, type } from "./testApp";
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
-const press = (name: string) => { fireEvent.click(screen.getByRole("button", { name })); };
-const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
-const type = (label: string, value: string) => { fireEvent.change(field(label), { target: { value } }); };
 const movements = () => screen.getAllByLabelText<HTMLInputElement>(/^Movement \d+$/).map(({ value }) => value);
-
-/** What was sent with this method: the address, and the content. */
-function sent(method: string) {
-  const call = vi.mocked(fetch).mock.calls.find(([, request]) => request?.method === method);
-  return call && [call[0], JSON.parse(call[1]?.body as string)];
-}
 
 test("asks someone who isn't signed in to sign in or create an account", async () => {
   open("/", signedOut);
@@ -44,16 +19,16 @@ test("asks someone who isn't signed in to sign in or create an account", async (
 });
 
 test("shows someone without day templates how to start", async () => {
-  open("/", signedIn, { "/api/days": () => Response.json([]) });
+  open("/program", signedIn, { "/api/days": () => Response.json([]) });
 
-  await heading("Your workouts");
+  await heading("Your program");
   expect(screen.getByText(/You don't have any day templates yet/)).toBeTruthy();
   expect(screen.getByRole("link", { name: "Create a day template" }).getAttribute("href")).toBe("/days/new");
-  expect(document.title).toBe("Your workouts - LifeSync Workouts");
+  expect(document.title).toBe("Your program - LifeSync Workouts");
 });
 
 test("lists each day template with its movements in order", async () => {
-  open("/", signedIn);
+  open("/program", signedIn);
 
   const list = await screen.findByRole("heading", { level: 3, name: "Push A" });
   const items = within(list.closest("li") as HTMLElement).getAllByRole("listitem");
@@ -74,7 +49,7 @@ test("saves a new day template without its empty rows", async () => {
   type("Movement 3", " My own machine ");
   press("Save day template");
 
-  await heading("Your workouts");
+  await heading("Your program");
   expect(sent("POST")).toEqual(["/api/days", { title: "Leg day", movements: ["Bulgarian split squat", "My own machine"] }]);
 });
 
@@ -138,7 +113,7 @@ test("moves movements up and down, keeps focus on a button that is left, and say
 });
 
 test("saves an edited day template as the version that was opened", async () => {
-  open("/", signedIn, { "/api/days/1": () => Response.json(push) });
+  open("/program", signedIn, { "/api/days/1": () => Response.json(push) });
   fireEvent.click(await screen.findByRole("link", { name: "Edit Push A" }));
   await heading("Edit Push A");
 
@@ -148,7 +123,7 @@ test("saves an edited day template as the version that was opened", async () => 
   expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull(); // One is always left.
   press("Save day template");
 
-  await heading("Your workouts");
+  await heading("Your program");
   expect(sent("PUT")).toEqual(["/api/days/1", { updatedAtUtc: push.updatedAtUtc, day: { title: "Push A", movements: ["Bench Press"] } }]);
 });
 
@@ -178,7 +153,7 @@ test("copies the movements of another day into a new one, and saves it as a new 
 
   press("Remove movement 2");
   press("Save day template");
-  await heading("Your workouts");
+  await heading("Your program");
   expect(sent("POST")).toEqual(["/api/days", { title: "Push B", movements: ["Bench Press", "Pushups"] }]);
 });
 
@@ -213,12 +188,12 @@ test.each(["/days/2/edit", "/days/2/delete"])("shows that %s doesn't exist", asy
 });
 
 test("asks before deleting a day template", async () => {
-  open("/", signedIn, { "/api/days/1": (request) => request ? new Response(null, { status: 204 }) : Response.json(push) });
+  open("/program", signedIn, { "/api/days/1": (request) => request ? new Response(null, { status: 204 }) : Response.json(push) });
   fireEvent.click(await screen.findByRole("link", { name: "Delete Push A" }));
   await heading("Delete Push A?");
   expect(vi.mocked(fetch).mock.calls.some(([, request]) => request !== undefined)).toBe(false);
 
   press("Delete day template");
-  await heading("Your workouts");
+  await heading("Your program");
   expect(vi.mocked(fetch).mock.calls.filter(([, request]) => request?.method === "DELETE").map(([address]) => address)).toEqual(["/api/days/1"]);
 });

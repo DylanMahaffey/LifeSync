@@ -7,6 +7,7 @@ public class WorkoutsDbContext(DbContextOptions<WorkoutsDbContext> options) : Db
     public DbSet<Person> People => Set<Person>();
     public DbSet<Movement> Movements => Set<Movement>();
     public DbSet<DayTemplate> Days => Set<DayTemplate>();
+    public DbSet<ProgramDay> ProgramDays => Set<ProgramDay>();
 
     /// <summary>Remembers the username that the login server gave, each time someone signs in.</summary>
     public Task SavePersonAsync(Guid id, string username, CancellationToken cancellationToken) =>
@@ -38,6 +39,18 @@ public class WorkoutsDbContext(DbContextOptions<WorkoutsDbContext> options) : Db
         return [.. names.Select(name => ids[MakeKey(name.Trim())])];
     }
 
+    /// <summary>
+    /// Puts one of the person's own day templates on a day of the week, in place of what was there. False when they have no
+    /// such template. Locks it while saving, so that it can't be deleted halfway.
+    /// </summary>
+    public async Task<bool> SaveProgramDayAsync(Guid ownerId, int weekday, Guid dayId, CancellationToken cancellationToken) =>
+        await Database.ExecuteSqlAsync($"""
+            INSERT INTO "ProgramDays" ("Id", "OwnerId", "Weekday", "DayTemplateId")
+            SELECT {Guid.CreateVersion7()}, {ownerId}, {weekday}, "Id" FROM "Days"
+            WHERE "Id" = {dayId} AND "OwnerId" = {ownerId} FOR KEY SHARE
+            ON CONFLICT ("OwnerId", "Weekday") DO UPDATE SET "DayTemplateId" = EXCLUDED."DayTemplateId"
+            """, cancellationToken) == 1;
+
     private static string MakeKey(string name) => name.Normalize().ToLowerInvariant();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -57,5 +70,11 @@ public class WorkoutsDbContext(DbContextOptions<WorkoutsDbContext> options) : Db
         day.HasIndex(d => d.OwnerId);
         day.Property(d => d.Title).HasMaxLength(DayInput.TitleLength);
         day.Property(d => d.UpdatedAtUtc).IsConcurrencyToken(); // Refuses an edit of a version that has changed since.
+
+        var programDay = modelBuilder.Entity<ProgramDay>();
+        programDay.HasIndex(d => new { d.OwnerId, d.Weekday }).IsUnique();
+
+        // Deleting a day template leaves rest days.
+        programDay.HasOne<DayTemplate>().WithMany().HasForeignKey(d => d.DayTemplateId).OnDelete(DeleteBehavior.Cascade);
     }
 }

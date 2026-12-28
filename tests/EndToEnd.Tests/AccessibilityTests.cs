@@ -137,6 +137,9 @@ public class AccessibilityTests(Apps apps)
         await HasHeadingAsync(page, "Your workouts");
         await page.IsAccessibleAsync();
 
+        await page.GetByRole(AriaRole.Link, new() { Name = "Create a program" }).ClickAsync();
+        await HasHeadingAsync(page, "Your program");
+        await page.IsAccessibleAsync(); // Without day templates.
         await page.GetByRole(AriaRole.Link, new() { Name = "Create a day template" }).ClickAsync();
         await HasHeadingAsync(page, "Create a day template");
         await page.IsAccessibleAsync();
@@ -152,7 +155,7 @@ public class AccessibilityTests(Apps apps)
         await page.GetByLabel("Movement 1").FillAsync("Bench Press");
         await page.Keyboard.PressAsync("Tab"); // Closes the suggestions, which cover the button.
         await PressAsync(page, "Save day template");
-        await HasHeadingAsync(page, "Your workouts"); // With a day template in the list.
+        await HasHeadingAsync(page, "Your program"); // With a day template in the list.
         await page.IsAccessibleAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Edit Push A" }).ClickAsync();
         await HasHeadingAsync(page, "Edit Push A");
@@ -166,7 +169,7 @@ public class AccessibilityTests(Apps apps)
         await page.IsAccessibleAsync();
         await page.UnrouteAsync("**/api/days/*");
         await PressAsync(page, "Save day template");
-        await HasHeadingAsync(page, "Your workouts");
+        await HasHeadingAsync(page, "Your program");
 
         foreach (var (link, heading) in new[]
         {
@@ -179,8 +182,23 @@ public class AccessibilityTests(Apps apps)
             await HasHeadingAsync(page, heading);
             await page.IsAccessibleAsync();
             await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
-            await HasHeadingAsync(page, "Your workouts");
+            await HasHeadingAsync(page, "Your program");
         }
+
+        await page.RouteAsync("**/api/program/*", route => route.FulfillAsync(new() { Status = 500 }));
+        await page.GetByLabel("Monday").FocusAsync(); // As for a person. Choosing doesn't do this by itself.
+        await page.GetByLabel("Monday").SelectOptionAsync("Push A");
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(1);
+        await page.IsAccessibleAsync();
+        await page.UnrouteAsync("**/api/program/*");
+        await Apps.FillWeekAsync(page, "Push A");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Delete Push A" }).ClickAsync();
+        await HasHeadingAsync(page, "Delete Push A?");
+        await page.IsAccessibleAsync(); // With the warning about the week.
+        await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
+        await HasHeadingAsync(page, "Your workouts");
+        await Expect(page.Locator("[aria-current=date] ol")).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
     }
 
     [Fact]

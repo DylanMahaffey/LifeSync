@@ -95,6 +95,40 @@ namespace Workouts.Data.Migrations
 
                     b.ToTable("People");
                 });
+
+            modelBuilder.Entity("Workouts.Data.ProgramDay", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DayTemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Weekday")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DayTemplateId");
+
+                    b.HasIndex("OwnerId", "Weekday")
+                        .IsUnique();
+
+                    b.ToTable("ProgramDays");
+                });
+
+            modelBuilder.Entity("Workouts.Data.ProgramDay", b =>
+                {
+                    b.HasOne("Workouts.Data.DayTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("DayTemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
 #pragma warning restore 612, 618
         }
     }

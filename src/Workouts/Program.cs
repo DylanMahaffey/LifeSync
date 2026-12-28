@@ -24,7 +24,8 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 app.UseReactPages();
 app.MapSignIn();
 app.MapDays();
-app.MapReactPages("/days/new", "/days/{id}/edit", "/days/{id}/delete");
+app.MapProgram();
+app.MapReactPages("/program", "/days/new", "/days/{id}/edit", "/days/{id}/delete");
 app.Run();
 
 namespace Workouts

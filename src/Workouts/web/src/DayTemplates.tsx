@@ -1,6 +1,11 @@
 import { Link } from "react-router";
 import type { Day } from "./days";
 
+/** Movements in the order in which they are done. */
+export function MovementList({ names }: { names: string[] }) {
+  return <ol>{names.map((name, index) => <li key={index}>{name}</li>)}</ol>;
+}
+
 /** The person's workout days, with what they can do with each. */
 export function DayTemplates({ days }: { days: Day[] }) {
   return (
@@ -12,7 +17,7 @@ export function DayTemplates({ days }: { days: Day[] }) {
           {days.map(({ id, title, movements }) => (
             <li key={id}>
               <h3>{title}</h3>
-              <ol>{movements.map((name, index) => <li key={index}>{name}</li>)}</ol>
+              <MovementList names={movements} />
               <div className="links">
                 <Link to={`/days/${id}/edit`} aria-label={`Edit ${title}`}>Edit</Link>
                 <Link to={`/days/${id}/delete`} aria-label={`Delete ${title}`}>Delete</Link>

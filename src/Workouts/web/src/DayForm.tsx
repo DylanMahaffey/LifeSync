@@ -6,7 +6,7 @@ import { useForm } from "@lifesync/shared/useForm";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { checkDraft, moveRow, movementsOf, newMovement, type Draft } from "./dayDraft";
-import { longestMovement, longestTitle, mostMovements, saveDay, useMovements, type Day } from "./days";
+import { dayChoices, longestMovement, longestTitle, mostMovements, saveDay, useMovements, type Day } from "./days";
 import { suggestMovements } from "./movements";
 
 interface DayFormProps {
@@ -29,7 +29,7 @@ export function DayForm({ heading, saved, others = [] }: DayFormProps) {
     thing: "day template",
     check: () => checkDraft(draft),
     send: (day) => saveDay(day, opened),
-    onSaved: () => navigate("/", { replace: true }), // So that Back doesn't lead to the form.
+    onSaved: () => navigate("/program", { replace: true }), // So that Back doesn't lead to the form.
   });
   const { title, movements } = draft;
 
@@ -70,7 +70,7 @@ export function DayForm({ heading, saved, others = [] }: DayFormProps) {
   return (
     <FormPage heading={heading} {...page}>
       {others.length > 0 && (
-        <Choice name="copy" label="Copy from another day" hint="Fills in its movements, for you to change." error={undefined} value={copied} choices={{ "": "Don't copy", ...Object.fromEntries(others.map(({ id, title: name }) => [id, name])) }} onChange={copyFrom} />
+        <Choice name="copy" label="Copy from another day" hint="Fills in its movements, for you to change." error={undefined} value={copied} choices={dayChoices("Don't copy", others)} onChange={copyFrom} />
       )}
       <Field name="title" label="Title" error={errors["title"]}>
         {(attributes) => (
@@ -107,7 +107,7 @@ export function DayForm({ heading, saved, others = [] }: DayFormProps) {
 
       <div className="actions">
         <button className="button" disabled={saving}>{saving ? "Saving…" : "Save day template"}</button>
-        <Link to="/" replace>Cancel</Link>
+        <Link to="/program" replace>Cancel</Link>
       </div>
     </FormPage>
   );

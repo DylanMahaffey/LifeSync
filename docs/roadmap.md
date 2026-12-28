@@ -5,8 +5,9 @@ What LifeSync is meant to become, and what is being built now. Work goes one pie
 What the three apps do comes first, and how they look comes after that. Until then, the automatic accessibility tests
 and the WCAG guidelines are enough. See [Styling](#styling).
 
-**Now:** the first version of the [workout app](#workouts). People can sign in and make day templates. The program for
-the week comes next. The recipe app is built, apart from the meal plan for the week.
+**Now:** the first version of the [workout app](#workouts). People can sign in, make day templates and
+plan one week that repeats. Sets, reps and weights come next. The recipe app is built, apart from the meal plan for
+the week.
 
 **The order:**
 
