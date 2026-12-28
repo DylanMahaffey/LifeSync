@@ -136,6 +136,51 @@ public class AccessibilityTests(Apps apps)
         await Apps.SignInAsync(page, email);
         await HasHeadingAsync(page, "Your workouts");
         await page.IsAccessibleAsync();
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Create a day template" }).ClickAsync();
+        await HasHeadingAsync(page, "Create a day template");
+        await page.IsAccessibleAsync();
+        await page.GetByLabel("Movement 1").FillAsync("bench press");
+        await page.Keyboard.PressAsync("ArrowDown");
+        await Expect(page.GetByRole(AriaRole.Option, new() { Selected = true })).ToBeVisibleAsync();
+        await page.IsAccessibleAsync(); // With suggestions.
+        await page.GetByLabel("Movement 1").FillAsync("");
+        await PressAsync(page, "Save day template");
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(2);
+        await page.IsAccessibleAsync();
+        await page.GetByLabel("Title").FillAsync("Push A");
+        await page.GetByLabel("Movement 1").FillAsync("Bench Press");
+        await page.Keyboard.PressAsync("Tab"); // Closes the suggestions, which cover the button.
+        await PressAsync(page, "Save day template");
+        await HasHeadingAsync(page, "Your workouts"); // With a day template in the list.
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Edit Push A" }).ClickAsync();
+        await HasHeadingAsync(page, "Edit Push A");
+        await PressAsync(page, "Add a movement");
+        await page.GetByLabel("Movement 2", new() { Exact = true }).FillAsync("Dips");
+        await page.Keyboard.PressAsync("Enter"); // Adds another one.
+        await page.IsAccessibleAsync(); // With every button for a movement.
+        await page.RouteAsync("**/api/days/*", route => route.FulfillAsync(new() { Status = 500 }));
+        await PressAsync(page, "Save day template");
+        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("wasn't saved");
+        await page.IsAccessibleAsync();
+        await page.UnrouteAsync("**/api/days/*");
+        await PressAsync(page, "Save day template");
+        await HasHeadingAsync(page, "Your workouts");
+
+        foreach (var (link, heading) in new[]
+        {
+            ("Edit Push A", "Edit Push A"),
+            ("Create a day template", "Create a day template"),
+            ("Delete Push A", "Delete Push A?"),
+        })
+        {
+            await page.GetByRole(AriaRole.Link, new() { Name = link }).ClickAsync();
+            await HasHeadingAsync(page, heading);
+            await page.IsAccessibleAsync();
+            await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
+            await HasHeadingAsync(page, "Your workouts");
+        }
     }
 
     [Fact]

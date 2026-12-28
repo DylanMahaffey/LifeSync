@@ -38,7 +38,7 @@ function Results({ recipes, address }: { recipes: ListedRecipe[]; address: URLSe
     <>
       <p role="status">{summary}</p>
       {found.length > 0 && (
-        <ul className="recipes">
+        <ul className="cards">
           {found.map((recipe) => (
             <li key={recipe.id}>
               <h2><Link to={recipeAddress(recipe)}>{recipe.title}</Link></h2>

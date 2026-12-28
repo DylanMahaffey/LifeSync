@@ -15,6 +15,7 @@ The big technical choices, why they were made, and what they cost. Read the matc
 | [9](0009-usda-food-data.md) | Keep a copy of the USDA's food data in the recipe app |
 | [10](0010-shared-code.md) | Share the code that every app needs |
 | [11](0011-one-package-list.md) | Use one list of npm packages for every React app |
+| [12](0012-movement-list.md) | Keep a copy of the Free Exercise DB's names in the workout app |
 
 Add a record when a choice would be hard to reverse, or when someone is likely to ask "why not something else?". Copy
 the headings from an existing one. Don't rewrite an old record when the choice changes: add a new one, and mark the

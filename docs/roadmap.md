@@ -5,8 +5,8 @@ What LifeSync is meant to become, and what is being built now. Work goes one pie
 What the three apps do comes first, and how they look comes after that. Until then, the automatic accessibility tests
 and the WCAG guidelines are enough. See [Styling](#styling).
 
-**Now:** the first version of the [workout app](#workouts), of which people can only sign in so far. Templates come next.
-The recipe app is built, apart from the meal plan for the week.
+**Now:** the first version of the [workout app](#workouts). People can sign in and make day templates. The program for
+the week comes next. The recipe app is built, apart from the meal plan for the week.
 
 **The order:**
 
@@ -54,11 +54,12 @@ The recipe app is built, apart from the meal plan for the week.
 **First version**
 
 - **Templates** for workout days, such as "Push A". A template has a title and a list of movements, but no sets, reps or
-  weights. People can make as many as they like.
+  weights. People can make as many as they like. Movements are suggested from a list of 897, stretches included, and
+  people can type their own.
 - **Programs**, which work like a week calendar. Each day is a rest day or gets a template, which fills in the day's
   title and movements. The sets, the reps or time, and the weights are set in the program. A program has one week or
   more, and starts over after the last one until it is changed.
-- **Variants:** start a template or a program from a copy of another one.
+- **Copies:** a new template or program can start as a copy of another one.
 - **Progression**, chosen for the whole program or for one movement:
   - Keep it the same.
   - Follow the weeks as written. The weight goes up when the program starts over, if the targets were reached.
@@ -72,8 +73,8 @@ It is built in this order, and the details of each step are settled when it star
 1. Share the recipe app's server code that every app needs
 2. Share its React code in the same way
 3. An empty workout app that people can sign in to
-4. Templates
-5. Programs: first the calendar, then the sets, reps and weights
+4. Day templates, then the program for one week that they are used in. That week is the start page, with today marked.
+5. The rest of programs: sets, reps and weights, then several weeks and saved programs to choose from
 6. Logging
 7. Progression, which needs logs to work from
 8. The dashboard
@@ -82,6 +83,8 @@ It is built in this order, and the details of each step are settled when it star
 
 - Log the week's fatigue and get a suggested change, from simple rules and not AI
 - Count the week's sets for each muscle
+- Rename or remove a movement of your own
+- Something of its own for stretches
 - Track body weight and BMI
 - Set a goal: lose weight, maintain physique or gain muscle
 - Log without an internet connection

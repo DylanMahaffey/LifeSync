@@ -1,6 +1,6 @@
-import { getJson } from "@lifesync/shared/server";
+import { getJson, sendJson } from "@lifesync/shared/server";
 import { distinct } from "@lifesync/shared/text";
-import { findUsername } from "@lifesync/shared/user";
+import { findUsername, getOwnJson } from "@lifesync/shared/user";
 import { replace, useRouteLoaderData, type LoaderFunctionArgs } from "react-router";
 import type { Food, FoodLabel } from "./foods";
 import type { Macros } from "./macros";
@@ -117,9 +117,9 @@ export function openStartPage({ context }: LoaderFunctionArgs) {
 }
 
 /** Null when there is nothing to show at the address: it is someone else's, or nobody is signed in. */
-async function load({ context, params }: LoaderFunctionArgs) {
+function load({ context, params }: LoaderFunctionArgs) {
   const parts = [params["username"], params["slug"]].filter((part) => part !== undefined);
-  return findUsername(context) === null ? null : getJson(`/api/recipes/${parts.map(encodeURIComponent).join("/")}`);
+  return getOwnJson(context, `/api/recipes/${parts.map(encodeURIComponent).join("/")}`);
 }
 
 export const loadRecipes = async (args: LoaderFunctionArgs) => (await load(args)) as ListedRecipe[] | null;
@@ -164,14 +164,11 @@ export async function openRecipe(args: LoaderFunctionArgs) {
   return recipe && recipeAddress(recipe) !== recipeAddress({ username, slug }) ? replace(recipeAddress(recipe)) : recipe;
 }
 
-const send = (method: string, address: string, content: unknown) =>
-  fetch(address, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(content) });
-
 /** Adds a recipe, or replaces the version that was opened for editing. */
 export function saveRecipe(recipe: RecipeContent, opened?: Recipe) {
   return opened
-    ? send("PUT", `/api/recipes/${opened.id}`, { updatedAtUtc: opened.updatedAtUtc, recipe })
-    : send("POST", "/api/recipes", recipe);
+    ? sendJson("PUT", `/api/recipes/${opened.id}`, { updatedAtUtc: opened.updatedAtUtc, recipe })
+    : sendJson("POST", "/api/recipes", recipe);
 }
 
 export const deleteRecipe = (id: string) => fetch(`/api/recipes/${id}`, { method: "DELETE" });

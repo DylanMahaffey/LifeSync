@@ -54,4 +54,54 @@ public class WorkoutsTests(Apps apps)
         await SignInLink(page).ClickAsync();
         await Expect(Dashboard(page)).ToBeVisibleAsync();
     }
+
+    [Fact]
+    public async Task Someone_can_build_day_templates_on_a_phone()
+    {
+        var page = await apps.NewPageAsync(phone: true);
+        var email = await apps.RegisterAsync(page);
+        await page.GotoAsync($"{apps.WorkoutsUrl}/sign-in");
+        await Apps.SignInAsync(page, email);
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Create a day template" }).ClickAsync();
+        await page.GetByLabel("Title").FillAsync("Push A");
+        await page.GetByLabel("Movement 1", new() { Exact = true }).FillAsync("dumbbell bench press");
+        await page.GetByRole(AriaRole.Option, new() { Name = "Dumbbell Bench Press", Exact = true }).ClickAsync();
+        await PressAsync(page, "Add a movement");
+        await page.Keyboard.TypeAsync("Bulgarian split squat"); // Not in the app's list.
+        await PressAsync(page, "Move up movement 2");
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Move down movement 1" })).ToBeFocusedAsync();
+        await Apps.FitsPhoneAsync(page);
+        await PressAsync(page, "Save day template");
+        await Expect(Movements(page, "Push A")).ToHaveTextAsync(["Bulgarian split squat", "Dumbbell Bench Press"]);
+        await Apps.FitsPhoneAsync(page);
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Create a day template" }).ClickAsync();
+        await page.GetByLabel("Copy from another day").SelectOptionAsync("Push A");
+        await Apps.FitsPhoneAsync(page);
+        await page.GetByLabel("Title").FillAsync("Push B");
+        await page.GetByLabel("Movement 2", new() { Exact = true }).FillAsync("bulgarian");
+        await page.GetByRole(AriaRole.Option, new() { Name = "Bulgarian split squat" }).ClickAsync(); // Suggested now.
+        await PressAsync(page, "Remove movement 1");
+        await PressAsync(page, "Save day template");
+        await Expect(Movements(page, "Push B")).ToHaveTextAsync(["Bulgarian split squat"]);
+        await Expect(Movements(page, "Push A")).ToHaveCountAsync(2); // The original stays as it was.
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Edit Push A" }).ClickAsync();
+        await page.GetByLabel("Title").FillAsync("Push day");
+        await PressAsync(page, "Save day template");
+        await Expect(Movements(page, "Push day")).ToHaveCountAsync(2);
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Delete Push B" }).ClickAsync();
+        await PressAsync(page, "Delete day template");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Level = 3 })).ToHaveTextAsync(["Push day"]);
+    }
+
+    private static Task PressAsync(IPage page, string button) =>
+        page.GetByRole(AriaRole.Button, new() { Name = button, Exact = true }).ClickAsync();
+
+    /// <summary>What the start page lists for a day template.</summary>
+    private static ILocator Movements(IPage page, string title) =>
+        page.Locator(".cards > li").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = title, Exact = true }) })
+            .GetByRole(AriaRole.Listitem);
 }

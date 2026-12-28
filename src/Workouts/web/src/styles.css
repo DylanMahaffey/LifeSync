@@ -1,0 +1,17 @@
+@import "@lifesync/shared/styles.css";
+
+.cards ol { margin: .5rem 0; padding-left: 1.75rem; }
+.cards ol li { margin: 0; }
+h2 + p { margin-bottom: 1rem; }
+.links { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+.movement { margin-bottom: 1rem; }
+.movement .field { flex-basis: 100%; margin-bottom: .5rem; }
+.moves { display: flex; flex-wrap: wrap; gap: .5rem; }
+.moves .button { padding: .55rem .6rem; }
+
+/* Beside the field instead of under it. The space on top is for the field's label. */
+@media (min-width: 48rem) {
+  .movement { flex-wrap: nowrap; }
+  .movement .field { margin-bottom: 0; }
+  .moves { flex: none; margin-top: 2.05rem; }
+}

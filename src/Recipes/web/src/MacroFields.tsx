@@ -1,6 +1,6 @@
 import { Field } from "@lifesync/shared/Field";
+import type { Errors } from "@lifesync/shared/useForm";
 import { isGrams, macroKeys, macroNames, type Macros } from "./macros";
-import type { Errors } from "./recipeDraft";
 
 interface MacroFieldsProps {
   /** What the fields' names start with, when the page has more than one set. */

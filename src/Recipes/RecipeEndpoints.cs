@@ -99,7 +99,7 @@ public static class RecipeEndpoints
     private static async Task<Results<Created<SavedRecipe>, ValidationProblem>> AddAsync(
         RecipeInput input, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
     {
-        var recipe = input.ToRecipe(OwnerId(user));
+        var recipe = input.ToRecipe(user.GetId());
         db.Add(recipe);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (await db.FindLinkProblemAsync(recipe, cancellationToken) is { } problem)
@@ -170,18 +170,16 @@ public static class RecipeEndpoints
     private static async Task<Person?> FindSelfAsync(
         string username, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
     {
-        var (ownerId, normalized) = (OwnerId(user), username.ToLowerInvariant());
+        var (ownerId, normalized) = (user.GetId(), username.ToLowerInvariant());
         return await db.People.AsNoTracking()
             .SingleOrDefaultAsync(person => person.Username == normalized && person.Id == ownerId, cancellationToken);
     }
 
     private static IQueryable<Recipe> Own(IQueryable<Recipe> recipes, ClaimsPrincipal user)
     {
-        var ownerId = OwnerId(user);
+        var ownerId = user.GetId();
         return recipes.Where(recipe => recipe.OwnerId == ownerId);
     }
-
-    private static Guid OwnerId(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue("sub")!);
 
     private static string Username(ClaimsPrincipal user) => user.FindFirstValue("preferred_username")!;
 }

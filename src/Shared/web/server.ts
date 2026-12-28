@@ -17,3 +17,7 @@ export async function getJson(address: string): Promise<unknown> {
 
   return response.json();
 }
+
+/** Sends data to the app's own server. Only the server's answer says whether it was accepted. */
+export const sendJson = (method: "POST" | "PUT", address: string, content: unknown) =>
+  fetch(address, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(content) });
