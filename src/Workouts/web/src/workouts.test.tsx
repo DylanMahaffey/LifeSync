@@ -62,6 +62,7 @@ test("goes on with an open workout instead of beginning another one", async () =
   await heading("Your workouts");
 
   expect(screen.queryByRole("button", { name: "Begin workout" })).toBeNull();
+  expect(screen.queryByRole("link", { name: /^Begin/ })).toBeNull();
   expect(screen.getByRole("link", { name: "Continue Push A" }).getAttribute("href")).toBe("/workouts/9/log");
 });
 
@@ -73,11 +74,12 @@ test("shows that today's workout is done", async () => {
   expect(screen.getByRole("link", { name: "Push A" }).getAttribute("href")).toBe("/workouts/9");
 });
 
-test("only offers to log a workout when there is one", async () => {
+test("only offers to begin today's workout when there is one", async () => {
   open("/", signedIn, { ...program, "/api/program": savedProgram({ weekday: 1, dayId: "2" }) });
   await heading("Your workouts");
   expect(screen.queryByRole("button", { name: "Begin workout" })).toBeNull(); // Today is a rest day.
   expect(screen.getByRole("link", { name: "Log a finished workout" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Begin a workout" }).getAttribute("href")).toBe("/workouts/begin");
 });
 
 test("saves each set, and suggests the same for the next one", async () => {
@@ -271,6 +273,106 @@ test("stays at a typed set that couldn't be saved", async () => {
   expect(field("Reps").value).toBe("9");
 });
 
+test("begins another day template with its numbers from the program", async () => {
+  open("/workouts/begin", signedIn, { ...stored(begun), "/api/workouts": (request) => Response.json(request ? { id: "9", updatedAtUtc: "first" } : []) });
+  await heading("Begin a workout");
+  press("Begin Leg day");
+
+  await heading("Push A");
+  expect(sent("POST")?.[1]).toEqual({ date: "2026-12-30", title: "Leg day", isFinished: false, movements: [{ name: "Squat", plan: dips, sets: [] }] });
+});
+
+test("begins an empty workout, and asks for its first movement", async () => {
+  const empty = { ...begun, title: "Workout", movements: [] };
+  open("/workouts/begin", signedIn, { ...stored(empty), "/api/workouts": (request) => Response.json(request ? { id: "9", updatedAtUtc: "first" } : []) });
+  await heading("Begin a workout");
+  press("Begin an empty workout");
+  await heading("Workout");
+  expect(sent("POST")?.[1]).toEqual(empty);
+  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+
+  press("Add movement");
+  expect(document.activeElement).toBe(field("Movement to add"));
+  expect(screen.getByText("Enter a movement.")).toBeTruthy();
+  type("Movement to add", " Rowing ");
+  press("Add movement");
+  await screen.findByText("Rowing is added.");
+  expect(lastSent().workout.movements).toEqual([{ name: "Rowing", plan: none, sets: [] }]);
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Rowing" }));
+});
+
+test("leads to the open workout instead of beginning another one", async () => {
+  open("/workouts/begin", signedIn, stored(begun));
+  await heading("Begin a workout");
+
+  expect(screen.getByRole("link", { name: "Continue Push A" }).getAttribute("href")).toBe("/workouts/9/log");
+  expect(screen.queryByRole("button", { name: /^Begin/ })).toBeNull();
+});
+
+test("swaps a movement that has no sets yet, and keeps its planned reps", async () => {
+  open("/workouts/9/log", signedIn, stored(begun));
+  await heading("Push A");
+  press("Swap movement");
+  expect(document.activeElement).toBe(field("Movement instead of Bench Press"));
+  press("Cancel");
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Bench Press" }));
+  press("Swap movement");
+  type("Movement instead of Bench Press", "Machine Press");
+  press("Swap movement");
+
+  await screen.findByText("Bench Press is swapped for Machine Press.");
+  expect(lastSent().workout.movements).toEqual([{ name: "Machine Press", plan: { sets: 3, targets: [{ ...set(8), repsTo: 12 }] }, sets: [] }, ...begun.movements.slice(1)]);
+  expect([field("Reps").value, field("Weight (lb)").value]).toEqual(["8", ""]);
+});
+
+test("keeps the sets that were done before a swap, also one that was only typed", async () => {
+  open("/workouts/9/log", signedIn, stored(begun));
+  await heading("Push A");
+  type("Reps", "9");
+  press("Swap movement");
+  await screen.findByText("Set 1 of Bench Press is saved.");
+  expect(screen.getByText("The sets of Bench Press that you did stay.")).toBeTruthy();
+  type("Movement instead of Bench Press", "Machine Press");
+  press("Swap movement");
+
+  await screen.findByText("Bench Press is swapped for Machine Press.");
+  expect(lastSent().workout.movements).toMatchObject([{ name: "Bench Press", sets: [set(9, 135)] }, { name: "Machine Press", plan: { sets: 2 }, sets: [] }, { name: "Dips" }, { name: "Pushups" }]);
+});
+
+test("adds a movement after the current one", async () => {
+  open("/workouts/9/log", signedIn, stored(begun));
+  await heading("Push A");
+  press("Add a movement");
+  press("Add movement");
+  expect(document.title).toContain("Error: ");
+  press("Cancel");
+  expect(document.title).not.toContain("Error: ");
+  press("Add a movement");
+  type("Movement to add", "Rowing");
+  press("Add movement");
+
+  await screen.findByText("Rowing is added.");
+  expect(lastSent().workout.movements.map(({ name }) => name)).toEqual(["Bench Press", "Rowing", "Dips", "Pushups"]);
+});
+
+test("shows what was done last time, and fills in what the plan leaves open", async () => {
+  const lastTimes = [{ name: "pushups", date: "2026-12-21", sets: [set(15, 20), set(12, 20)] }, { name: "Dips", date: "2026-12-23", sets: [set(9, 25)] }, { name: "Bench Press", date: "2026-12-23", sets: [set(5, 100)] }];
+  open("/workouts/9/log", signedIn, { ...stored(begun), "/api/workouts/last": () => Response.json(lastTimes) });
+  await heading("Push A");
+  expect(screen.getByText("Last time, Dec 23, 2026: 1 set of 5 at 100 lb")).toBeTruthy();
+  const filled = () => [field("Reps").value, field("Weight (lb)").value];
+  expect(filled()).toEqual(["8", "135"]);
+  press("Next movement");
+  expect(filled()).toEqual(["10", "25"]);
+  press("Next movement");
+  expect(screen.getByText("Last time, Dec 21, 2026: 15 reps at 20 lb, 12 reps at 20 lb")).toBeTruthy();
+  expect(filled()).toEqual(["15", "20"]);
+  press("Finish workout"); // Nobody typed these numbers, so they aren't logged.
+
+  await waitFor(() => { expect(sent("PUT")).toBeDefined(); });
+  expect(lastSent().workout.movements.every(({ sets }) => sets.length === 0)).toBe(true);
+});
+
 test("doesn't log more sets for a finished workout", async () => {
   open("/workouts/9/log", signedIn, stored(finished));
 
@@ -299,6 +401,67 @@ test("logs a workout afterwards, with only what the plan left open to fill in", 
   ] }]);
 });
 
+test("logs another workout than the program says", async () => {
+  open("/workouts/new", signedIn, stored(finished));
+  await heading("Log a finished workout");
+  press("Choose another workout");
+  expect(document.activeElement).toBe(field("Workout"));
+  type("Workout", "2");
+  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Leg day");
+  type("Date", "2026-12-29"); // Keeps the choice.
+  press("Save workout");
+
+  await heading("Push A");
+  expect(sent("POST")?.[1]).toEqual({ date: "2026-12-29", title: "Leg day", isFinished: true, movements: [{ name: "Squat", plan: dips, sets: [set(10), set(10)] }] });
+});
+
+test("logs an empty workout afterwards, also without a program", async () => {
+  open("/workouts/new", signedIn, { ...stored(finished), "/api/days": () => Response.json([]), "/api/program": savedProgram() });
+  await heading("Log a finished workout");
+  expect(screen.queryByLabelText("Workout")).toBeNull(); // There is nothing to choose from.
+  type("Set 1: reps", "5");
+  press("Save workout");
+  expect(document.activeElement).toBe(field("Movement"));
+  expect(screen.getByText("Enter a movement.")).toBeTruthy();
+
+  type("Movement", " Rowing ");
+  press("Add a movement");
+  expect(document.activeElement).toBe(screen.getAllByLabelText("Movement")[1]);
+  press("Remove the new movement");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add a movement" }));
+  press("Save workout");
+  await heading("Push A");
+  expect(sent("POST")?.[1]).toEqual({ date: "2026-12-30", title: "Workout", isFinished: true, movements: [{ name: "Rowing", plan: none, sets: [set(5)] }] });
+});
+
+test("swaps a movement afterwards, without the weights that were planned for the other one", async () => {
+  open("/workouts/new", signedIn, stored(finished));
+  await heading("Log a finished workout");
+  press("Swap Bench Press");
+  expect(document.activeElement).toBe(field("Movement instead of Bench Press"));
+  press("Keep Bench Press");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Swap Bench Press" }));
+  expect(group("Bench Press").getByLabelText<HTMLInputElement>("Set 1: weight (lb)").value).toBe("135");
+
+  press("Swap Bench Press");
+  type("Movement instead of Bench Press", "Machine Press");
+  press("Didn't do it: Pushups");
+  press("Save workout");
+  await heading("Push A");
+  expect((sent("POST")?.[1] as WorkoutContent).movements[0]).toEqual({ name: "Machine Press", plan: { sets: 3, targets: [{ ...set(8), repsTo: 12 }] }, sets: [set(8), set(8), set(8)] });
+});
+
+test("keeps the weights when the movement of a logged workout is corrected", async () => {
+  open("/workouts/9/edit", signedIn, stored({ ...finished, movements: [{ name: "Dips", plan: dips, sets: [set(10, 25)] }] }));
+  await heading("Change Push A");
+  press("Swap Dips");
+  type("Movement instead of Dips", "Pushups");
+  press("Save workout");
+
+  await waitFor(() => { expect(sent("PUT")).toBeDefined(); });
+  expect(lastSent().workout.movements).toEqual([{ name: "Pushups", plan: dips, sets: [set(10, 25)] }]);
+});
+
 test("shows the plan of another date, and keeps what was typed for the first one", async () => {
   open("/workouts/new", signedIn, stored(finished));
   await heading("Log a finished workout");
@@ -306,10 +469,10 @@ test("shows the plan of another date, and keeps what was typed for the first one
   type("Date", "2026-12-28");
   expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Leg day");
   type("Date", "2026-12-29");
-  expect(screen.getByText("That is a rest day in your program. Choose another date.")).toBeTruthy();
+  expect(screen.getByText("Your program has no workout on that day.")).toBeTruthy();
   press("Save workout");
-  expect(document.activeElement).toBe(field("Date"));
-  expect(screen.getByText("Choose a day that has a workout.")).toBeTruthy();
+  expect(document.activeElement).toBe(field("Workout"));
+  expect(document.getElementById("workout-error")?.textContent).toBe("Choose a workout.");
 
   type("Date", "2026-12-23");
   expect(group("Bench Press").getByLabelText<HTMLInputElement>("Set 1: reps").value).toBe("12");

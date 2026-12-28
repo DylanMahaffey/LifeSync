@@ -10,6 +10,7 @@ public class WorkoutsDbContext(DbContextOptions<WorkoutsDbContext> options) : Db
     public DbSet<ProgramDay> ProgramDays => Set<ProgramDay>();
     public DbSet<PlannedMovement> PlannedMovements => Set<PlannedMovement>();
     public DbSet<Workout> Workouts => Set<Workout>();
+    public DbSet<LoggedMovement> LoggedMovements => Set<LoggedMovement>();
 
     /// <summary>Remembers the username that the login server gave, each time someone signs in.</summary>
     public Task SavePersonAsync(Guid id, string username, CancellationToken cancellationToken) =>
@@ -93,7 +94,6 @@ public class WorkoutsDbContext(DbContextOptions<WorkoutsDbContext> options) : Db
         workout.HasMany(w => w.Movements).WithOne().HasForeignKey(m => m.WorkoutId).OnDelete(DeleteBehavior.Cascade);
 
         var logged = modelBuilder.Entity<LoggedMovement>();
-        logged.ToTable("LoggedMovements");
         logged.HasOne<Movement>().WithMany().HasForeignKey(m => m.MovementId).OnDelete(DeleteBehavior.Restrict);
         logged.OwnsMany(m => m.Targets, target => target.ToJson());
         logged.OwnsMany(m => m.Sets, set => set.ToJson());

@@ -1,10 +1,10 @@
 import { Page } from "@lifesync/shared/Page";
-import { useForm } from "@lifesync/shared/useForm";
-import { Link, useLoaderData, useNavigate } from "react-router";
+import { Link, useLoaderData } from "react-router";
+import { useBegin } from "./BeginPage";
 import { MovementList } from "./DayTemplates";
 import { describeNumbers } from "./numbers";
 import { useToday, weekdays } from "./program";
-import { addWorkout, planWorkout, writeDate, type loadStart, type SavedWorkout, type WorkoutContent } from "./workouts";
+import { planWorkout, writeDate, type loadStart, type WorkoutContent } from "./workouts";
 
 /** This week, with today's movements and their numbers. A week of only rest days counts as having no program yet. */
 export function DashboardPage() {
@@ -16,7 +16,7 @@ export function DashboardPage() {
   const hasProgram = planned.some(Boolean);
   const open = workouts.find(({ isFinished }) => !isFinished);
   const done = workouts.filter((workout) => workout.isFinished && workout.date === date);
-  const workout = planWorkout(program, today, date);
+  const workout = done.length === 0 ? planWorkout(program, week[today] ?? "", today, date) : null;
 
   /** Such as "Dips: 3 sets of 8". Only the name when nothing was filled in for it. */
   const describe = (name: string, index: number) => {
@@ -27,7 +27,7 @@ export function DashboardPage() {
   return (
     <Page heading="Your workouts">
       {open ? <div className="begin"><Link className="button" to={`/workouts/${open.id}/log`}>Continue {open.title}</Link></div>
-        : workout && done.length === 0 && <BeginButton workout={workout} />}
+        : workout && <BeginButton workout={workout} />}
       {hasProgram ? (
         <ol className="cards week">
           {planned.map((day, index) => {
@@ -44,8 +44,10 @@ export function DashboardPage() {
         </ol>
       ) : <p>You don't have a program yet. It says what you do on each day of the week.</p>}
       <div className="actions">
-        {hasProgram && <Link className="button secondary" to="/workouts/new">Log a finished workout</Link>}
-        <Link className={hasProgram ? "button secondary" : "button"} to="/program">{hasProgram ? "Change your program" : "Create a program"}</Link>
+        {!hasProgram && <Link className="button" to="/program">Create a program</Link>}
+        {!open && <Link className="button secondary" to="/workouts/begin">{workout ? "Begin a different workout" : "Begin a workout"}</Link>}
+        <Link className="button secondary" to="/workouts/new">Log a finished workout</Link>
+        {hasProgram && <Link className="button secondary" to="/program">Change your program</Link>}
         {workouts.length > 0 && <Link to="/workouts">Past workouts</Link>}
       </div>
     </Page>
@@ -53,13 +55,7 @@ export function DashboardPage() {
 }
 
 function BeginButton({ workout }: { workout: WorkoutContent }) {
-  const navigate = useNavigate();
-  const { page: { form, failure, onSubmit }, saving } = useForm({
-    thing: "workout",
-    check: () => ({ content: workout }),
-    send: addWorkout,
-    onSaved: (answer) => navigate(`/workouts/${(answer as SavedWorkout).id}/log`),
-  });
+  const { page: { form, failure, onSubmit }, saving } = useBegin(() => workout);
   return (
     <form ref={form} className="begin" onSubmit={onSubmit}>
       {failure && <p className="validation-summary-errors" role="alert" tabIndex={-1}>{failure}</p>}

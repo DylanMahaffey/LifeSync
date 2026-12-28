@@ -18,6 +18,7 @@ public static class WorkoutEndpoints
     {
         var workouts = app.MapGroup("/api/workouts").RequireAuthorization();
         workouts.MapGet("/", ListAsync);
+        workouts.MapGet("/last", ListLastAsync);
         workouts.MapGet("/{id:guid}", GetAsync);
 
         // Other sites can't send any of these with someone's cookie: two only accept JSON, the other is a DELETE.
@@ -32,6 +33,25 @@ public static class WorkoutEndpoints
         TypedResults.Ok(await Own(db, user).OrderByDescending(workout => workout.Date).ThenByDescending(workout => workout.Id)
             .Select(workout => new WorkoutSummary(workout.Id, workout.Date, workout.Title, workout.IsFinished))
             .ToListAsync(cancellationToken));
+
+    /// <summary>What the person did the last time, for each movement that is in a finished workout.</summary>
+    private static async Task<Ok<List<LastTime>>> ListLastAsync(
+        ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
+    {
+        var ownerId = user.GetId();
+        var last = db.LoggedMovements.FromSql($"""
+            SELECT DISTINCT ON (logged."MovementId") logged.*
+            FROM "LoggedMovements" AS logged JOIN "Workouts" AS workout ON workout."Id" = logged."WorkoutId"
+            WHERE workout."OwnerId" = {ownerId} AND workout."IsFinished" AND jsonb_array_length(logged."Sets") > 0
+            ORDER BY logged."MovementId", workout."Date" DESC, workout."Id" DESC, logged."Position"
+            """).AsNoTracking();
+        var found = await (
+            from logged in last
+            join workout in db.Workouts on logged.WorkoutId equals workout.Id
+            join movement in db.Movements on logged.MovementId equals movement.Id
+            select new { movement.Name, workout.Date, logged.Sets }).ToListAsync(cancellationToken);
+        return TypedResults.Ok(found.ConvertAll(time => new LastTime(time.Name, time.Date, [.. time.Sets.Select(TargetNumbers.From)])));
+    }
 
     // Someone else's workout looks the same as one that doesn't exist.
     private static async Task<Results<Ok<WorkoutDetails>, NotFound>> GetAsync(
@@ -152,6 +172,9 @@ public static class WorkoutEndpoints
 }
 
 public sealed record WorkoutSummary(Guid Id, DateOnly Date, string Title, bool IsFinished);
+
+/// <summary>The sets of a movement in the newest workout that has any.</summary>
+public sealed record LastTime(string Name, DateOnly Date, IReadOnlyList<TargetNumbers> Sets);
 
 public sealed record WorkoutDetails(Guid Id, DateTime UpdatedAtUtc, WorkoutInput Workout);
 

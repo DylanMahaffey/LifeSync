@@ -1,13 +1,12 @@
 import { Choice, Field } from "@lifesync/shared/Field";
 import { FormPage } from "@lifesync/shared/FormPage";
 import { changeRow, withoutRow } from "@lifesync/shared/rows";
-import { SuggestingInput } from "@lifesync/shared/SuggestingInput";
 import { useForm } from "@lifesync/shared/useForm";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { checkDraft, moveRow, movementsOf, newMovement, type Draft } from "./dayDraft";
-import { dayChoices, longestMovement, longestTitle, mostMovements, saveDay, useMovements, type Day } from "./days";
-import { suggestMovements } from "./movements";
+import { dayChoices, longestTitle, mostMovements, saveDay, type Day } from "./days";
+import { MovementField } from "./MovementField";
 
 interface DayFormProps {
   heading: string;
@@ -23,7 +22,6 @@ export function DayForm({ heading, saved, others = [] }: DayFormProps) {
   const [copied, setCopied] = useState(""); // The ID of the day that was copied.
   const [beforeCopy, setBeforeCopy] = useState(draft.movements);
   const [news, setNews] = useState(""); // Tells people who can't see it what happened to the movements.
-  const known = useMovements();
   const navigate = useNavigate();
   const { page, errors, saving, changeAndFocus } = useForm({
     thing: "day template",
@@ -85,11 +83,7 @@ export function DayForm({ heading, saved, others = [] }: DayFormProps) {
         const rename = (typed: string) => { changeMovements(changeRow(movements, key, { name: typed })); };
         return (
           <div key={key} className="row movement">
-            <Field name={`movement-${key}`} label={`Movement ${number}`} error={errors[`movement-${key}`]}>
-              {(attributes) => (
-                <SuggestingInput attributes={attributes} required={movements.length === 1} maxLength={longestMovement} value={name} suggest={(typed) => suggestMovements(typed, known)} onType={rename} onPick={rename} onEnter={() => { addMovement(index + 1); }} />
-              )}
-            </Field>
+            <MovementField movement={{ key, name }} label={`Movement ${number}`} required={movements.length === 1} errors={errors} onChange={rename} onEnter={() => { addMovement(index + 1); }} />
             <div className="moves">
               {index > 0 && <button type="button" id={`up-${key}`} className="button secondary" aria-label={`Move up movement ${number}`} onClick={() => { move(key, -1); }}>Move up</button>}
               {index < movements.length - 1 && <button type="button" id={`down-${key}`} className="button secondary" aria-label={`Move down movement ${number}`} onClick={() => { move(key, 1); }}>Move down</button>}

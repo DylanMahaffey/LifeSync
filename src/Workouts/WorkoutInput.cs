@@ -2,12 +2,14 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Workouts;
 
-/// <summary>A whole workout, as it is sent and read. The limits are far above what a real workout needs.</summary>
+/// <summary>
+/// A whole workout, as it is sent and read. One that is still open can start without any movements. The limits are far above what a real workout needs.
+/// </summary>
 public sealed record WorkoutInput(
     [Required] DateOnly? Date,
     [Required, StringLength(DayInput.TitleLength)] string? Title,
     [Required] bool? IsFinished,
-    [Required, MinLength(1), MaxLength(DayInput.MostMovements)] IReadOnlyList<LoggedMovementInput>? Movements) : IValidatableObject
+    [Required, MaxLength(DayInput.MostMovements)] IReadOnlyList<LoggedMovementInput>? Movements) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {

@@ -1,17 +1,16 @@
 import { expect, test } from "vitest";
-import { checkSets, describeSets, draftLogged, draftPlanned, suggestSet } from "./logging";
-import type { Numbers, Target } from "./numbers";
-import { describeDate, weekdayOf, writeDate } from "./workouts";
+import { checkSets, describeSets, draftLogged, draftPlanned, isTimed, planSwap, suggestSet } from "./logging";
+import { noNumbers, type Numbers, type Target } from "./numbers";
+import { describeDate, planWorkout, weekdayOf, writeDate } from "./workouts";
 
 const target = (changes: Partial<Target> = {}): Target => ({ reps: null, repsTo: null, seconds: null, weight: null, inKilograms: false, ...changes });
 const planned = (plan: Numbers) => draftPlanned({ name: "Dips", plan, sets: [] });
-const nothing: Numbers = { sets: null, targets: [] };
 
 test("suggests the plan first, with the lowest number of a range, and then what was done last", () => {
   const plan = { sets: 3, targets: [target({ reps: 8, repsTo: 12, weight: 135 })] };
   expect(suggestSet(plan, [])).toEqual(target({ reps: 8, weight: 135 }));
   expect(suggestSet(plan, [target({ reps: 11, weight: 140 })])).toEqual(target({ reps: 11, weight: 140 }));
-  expect(suggestSet(nothing, [])).toEqual(target());
+  expect(suggestSet(noNumbers, [])).toEqual(target());
 });
 
 test("suggests each set's own numbers, and the last ones for an extra set", () => {
@@ -19,6 +18,39 @@ test("suggests each set's own numbers, and the last ones for an extra set", () =
   const [first, second] = plan.targets as [Target, Target];
   expect(suggestSet(plan, [target({ reps: 7, weight: 135 })])).toEqual(second);
   expect(suggestSet(plan, [first, target({ reps: 5, weight: 145 })])).toEqual(target({ reps: 5, weight: 145 }));
+});
+
+test("fills in what the plan leaves out from the last time, but not over what was just done", () => {
+  const last = [target({ seconds: 60, weight: 20, inKilograms: true }), target({ seconds: 45 })];
+  expect(suggestSet(noNumbers, [], last)).toEqual(last[0]);
+  expect(isTimed({ name: "Plank", plan: noNumbers, sets: [] }, last)).toBe(true);
+  expect(suggestSet(noNumbers, [target({ seconds: 30 })], last)).toEqual(target({ seconds: 30 }));
+
+  const each = { sets: 2, targets: [target({ reps: 8, weight: 135 }), target({ reps: 6 })] };
+  expect(suggestSet(each, [target({ reps: 8, weight: 135 })], last)).toEqual(target({ reps: 6 }));
+});
+
+test("plans the sets that are left for a swap, without weights", () => {
+  const done = target({ reps: 8, weight: 135 });
+  const each = { sets: 3, targets: [done, target({ reps: 6, weight: 145 }), target({ reps: 4, weight: 155 })] };
+  const swap = (plan: Numbers, count: number) => planSwap({ name: "Dips", plan, sets: Array.from({ length: count }, () => done) });
+  expect(swap(each, 0)).toEqual({ sets: 3, targets: [target({ reps: 8 }), target({ reps: 6 }), target({ reps: 4 })] });
+  expect(swap(each, 1)).toEqual({ sets: 2, targets: [target({ reps: 6 }), target({ reps: 4 })] });
+  expect(swap(each, 3)).toEqual({ sets: 1, targets: [] });
+  expect(swap({ sets: 3, targets: [done] }, 2)).toEqual({ sets: 1, targets: [target({ reps: 8 })] });
+  expect(swap(noNumbers, 2)).toEqual(noNumbers);
+});
+
+test("takes the numbers of a template from the last day that has it", () => {
+  const numbers = (sets: number) => [{ sets, targets: [] }];
+  const program = {
+    days: [{ id: "a", title: "Push A", movements: ["Dips"], updatedAtUtc: "" }, { id: "b", title: "Pull A", movements: ["Rowing"], updatedAtUtc: "" }],
+    week: ["a", "", "a", "", "", "", ""], numbers: [numbers(1), [], numbers(3), [], [], [], []], usesKilograms: false,
+  };
+  const setsOn = (weekday: number) => planWorkout(program, "a", weekday, "")?.movements[0]?.plan.sets;
+  expect([0, 1, 2, 6].map(setsOn)).toEqual([1, 1, 3, 3]);
+  expect(planWorkout(program, "b", 0, "")?.movements).toEqual([{ name: "Rowing", plan: noNumbers, sets: [] }]);
+  expect(planWorkout(program, "", 1, "")).toBeNull(); // A rest day.
 });
 
 test("fills in a finished workout as it was planned", () => {
@@ -34,7 +66,7 @@ test("fills in a finished workout as it was planned", () => {
 });
 
 test.each<[string, Numbers, number]>([
-  ["nothing", nothing, 1],
+  ["nothing", noNumbers, 1],
   ["only the sets", { sets: 3, targets: [] }, 3],
   ["no number of sets", { sets: null, targets: [target({ reps: 8 })] }, 1],
   ["a range", { sets: 2, targets: [target({ reps: 8, repsTo: 12 })] }, 2],
@@ -46,14 +78,14 @@ test.each<[string, Numbers, number]>([
 });
 
 test("needs reps or a time for each set, but no weight", () => {
-  const draft = draftLogged({ name: "Dips", plan: nothing, sets: [target({ reps: 8 }), target({ weight: 135 })] });
+  const draft = draftLogged({ name: "Dips", plan: noNumbers, sets: [target({ reps: 8 }), target({ weight: 135 })] });
   const [, second] = draft.targets;
   expect(checkSets([draft])).toEqual({ errors: { [`reps-${second?.key ?? ""}`]: "Enter how many reps you did." } });
   expect(checkSets([{ ...draft, isTimed: true }])).toMatchObject({ errors: { [`time-${second?.key ?? ""}`]: "Enter how long you did it." } });
 });
 
 test("names every problem at once", () => {
-  const draft = draftLogged({ name: "Dips", plan: nothing, sets: [target({ reps: 8 }), target()] });
+  const draft = draftLogged({ name: "Dips", plan: noNumbers, sets: [target({ reps: 8 }), target()] });
   const [first, second] = draft.targets as [typeof draft.targets[number], typeof draft.targets[number]];
   expect(checkSets([{ ...draft, targets: [{ ...first, reps: "many" }, second] }])).toEqual({ errors: {
     [`reps-${first.key}`]: "Enter a whole number from 1 to 1000.",
@@ -62,7 +94,7 @@ test("names every problem at once", () => {
 });
 
 test("accepts a movement that was skipped", () => {
-  expect(checkSets([draftLogged({ name: "Dips", plan: nothing, sets: [] })])).toEqual({ content: [[]] });
+  expect(checkSets([draftLogged({ name: "Dips", plan: noNumbers, sets: [] })])).toEqual({ content: [[]] });
 });
 
 test.each<[Target[], string]>([

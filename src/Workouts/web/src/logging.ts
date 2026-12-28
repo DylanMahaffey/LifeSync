@@ -1,6 +1,6 @@
 import { newRow } from "@lifesync/shared/rows";
 import type { Errors } from "@lifesync/shared/useForm";
-import { checkNumbers, describeNumbers, draftSet, type MovementDraft, type Numbers, type Target } from "./numbers";
+import { checkNumbers, describeNumbers, draftSet, noNumbers, type MovementDraft, type Numbers, type Target } from "./numbers";
 import type { LoggedMovement } from "./workouts";
 
 const nothing: Target = { reps: null, repsTo: null, seconds: null, weight: null, inKilograms: false };
@@ -8,10 +8,23 @@ const nothing: Target = { reps: null, repsTo: null, seconds: null, weight: null,
 /** How many sets were planned. Null when the plan doesn't say. */
 export const countPlanned = ({ sets, targets }: Numbers) => (targets.length > 1 ? targets.length : sets);
 
-/** What to fill in for the next set: its own plan, or else the same as the last one. A range starts at its lowest number. */
-export function suggestSet(plan: Numbers, done: Target[]): Target {
+/**
+ * What to fill in for the next set: its own plan, or else the same as the last one. A range starts at its lowest number.
+ * What the plan leaves out comes from the first set of the last time, if that is given.
+ */
+export function suggestSet(plan: Numbers, done: Target[], lastTime: Target[] = []): Target {
   const planned = plan.targets.length > 1 ? plan.targets[done.length] : done.at(-1) ?? plan.targets[0];
-  return { ...(planned ?? done.at(-1) ?? nothing), repsTo: null };
+  const before = done.at(-1) ?? lastTime[0];
+  const suggested = { ...(planned ?? before ?? nothing), repsTo: null };
+  return before && plan.targets.every(({ weight }) => weight === null)
+    ? { ...suggested, weight: before.weight, inKilograms: before.inKilograms } : suggested;
+}
+
+/** The plan for a movement that is done instead: the sets that are left. Without weights, because those differ. */
+export function planSwap({ plan, sets }: LoggedMovement): Numbers {
+  const count = countPlanned(plan);
+  const left = plan.targets.length > 1 ? plan.targets.slice(sets.length) : plan.targets;
+  return { sets: count && Math.max(count - sets.length, 1), targets: left.map((target) => ({ ...target, weight: null })) };
 }
 
 /** Every set of the plan, as if it went as planned. */
@@ -33,10 +46,15 @@ export type LogDraft = MovementDraft & {
   plan: Numbers;
   /** Whether the fields show, and not only what they say. */
   isOpen: boolean;
+  /** Whether it was added here, and wasn't planned. */
+  isNew: boolean;
+  /** What it was before it was swapped. */
+  before: LogDraft | null;
 };
 
-/** Whether the sets are counted in time. The plan says so when there are none yet. */
-export const isTimed = ({ plan, sets }: LoggedMovement) => (sets.length > 0 ? sets : plan.targets).some(({ seconds }) => seconds !== null);
+/** Whether the sets are counted in time. The plan says so when there are none yet, or else the last time. */
+export const isTimed = ({ plan, sets }: LoggedMovement, lastTime: Target[] = []) =>
+  ([sets, plan.targets, lastTime].find(({ length }) => length > 0) ?? []).some(({ seconds }) => seconds !== null);
 
 /** Opens a movement to change what was logged. */
 export const draftLogged = (movement: LoggedMovement): LogDraft => ({
@@ -46,11 +64,23 @@ export const draftLogged = (movement: LoggedMovement): LogDraft => ({
   targets: movement.sets.map(draftSet),
   plan: movement.plan,
   isOpen: false,
+  isNew: false,
+  before: null,
 });
 
 /** Fills in a movement as planned. Its fields only show when the plan leaves something open. */
 export const draftPlanned = (movement: LoggedMovement): LogDraft =>
   ({ ...draftLogged({ ...movement, sets: planSets(movement.plan) }), isOpen: !isExact(movement.plan) });
+
+/** A movement to fill in that wasn't planned. */
+export const draftNew = (): LogDraft => ({ ...draftPlanned({ name: "", plan: noNumbers, sets: [] }), isNew: true });
+
+/** Asks which movement was done instead. The numbers stay, but planned weights were meant for the other movement. */
+export function draftSwap(movement: LogDraft, keepsWeights: boolean): LogDraft {
+  const plan = planSwap({ name: "", plan: movement.plan, sets: [] });
+  const targets = movement.targets.length > 0 ? movement.targets : [draftSet(suggestSet(plan, []))];
+  return { ...movement, name: "", plan, targets: keepsWeights ? targets : targets.map((target) => ({ ...target, weight: "" })), isOpen: true, before: movement };
+}
 
 /** Returns the sets that were done for each movement, or what is wrong with them. Each needs its reps or its time. */
 export function checkSets(movements: MovementDraft[]): { content: Target[][] } | { errors: Errors } {

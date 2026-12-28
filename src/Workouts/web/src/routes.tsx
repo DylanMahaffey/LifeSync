@@ -1,4 +1,5 @@
 import { appRoutes } from "@lifesync/shared/appRoutes";
+import { BeginPage } from "./BeginPage";
 import { DashboardPage } from "./DashboardPage";
 import { AddDayPage, DeleteDayPage, EditDayPage } from "./dayPages";
 import { loadDay, loadDays, loadMovements } from "./days";
@@ -20,18 +21,19 @@ export const routes = appRoutes(app, [
   { path: "program", loader: loadProgram, Component: ProgramPage },
   { path: "program/:weekday", loader: loadProgram, Component: NumbersPage },
   {
-    id: "movements", // Loads what the form suggests.
+    id: "movements", // Loads what the forms suggest.
     loader: loadMovements,
     children: [
       { path: "days/new", loader: loadDays, Component: AddDayPage },
       { path: "days/:id/edit", loader: loadDay, Component: EditDayPage },
+      { path: "workouts/new", loader: loadProgram, Component: AddWorkoutPage },
+      { path: "workouts/:id/log", loader: loadOpenWorkout, Component: LogPage },
+      { path: "workouts/:id/edit", loader: loadWorkout, Component: EditWorkoutPage },
     ],
   },
   { path: "days/:id/delete", loader: loadDayInWeek, Component: DeleteDayPage },
   { path: "workouts", loader: loadWorkouts, Component: WorkoutsPage },
-  { path: "workouts/new", loader: loadProgram, Component: AddWorkoutPage },
+  { path: "workouts/begin", loader: loadStart, Component: BeginPage },
   { path: "workouts/:id", loader: loadWorkout, Component: WorkoutPage },
-  { path: "workouts/:id/log", loader: loadOpenWorkout, Component: LogPage },
-  { path: "workouts/:id/edit", loader: loadWorkout, Component: EditWorkoutPage },
   { path: "workouts/:id/delete", loader: loadWorkout, Component: DeleteWorkoutPage },
 ]);
