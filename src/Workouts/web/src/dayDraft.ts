@@ -1,6 +1,6 @@
 import { newRow, type Row } from "@lifesync/shared/rows";
 import type { Errors } from "@lifesync/shared/useForm";
-import { longestTitle, type Day, type DayContent } from "./days";
+import type { Day, DayContent } from "./days";
 
 /** A day as it is being typed, before it is checked. */
 export interface Draft {
@@ -10,15 +10,7 @@ export interface Draft {
 
 export const newMovement = (name = "") => newRow({ name });
 
-export const newDraft = (): Draft => ({ title: "", movements: [newMovement()] });
-
-export const draftOf = ({ title, movements }: Day): Draft => ({ title, movements: movements.map(newMovement) });
-
-/** A copy with a title of its own, so that people can tell the two apart. */
-export function draftVariant(original: Day): Draft {
-  const ending = " (variant)";
-  return { ...draftOf(original), title: original.title.slice(0, longestTitle - ending.length) + ending };
-}
+export const movementsOf = ({ movements }: Day) => movements.map((name) => newMovement(name));
 
 /** Moves a row up or down by one place. */
 export function moveRow<T extends { key: string }>(rows: T[], key: string, step: 1 | -1) {

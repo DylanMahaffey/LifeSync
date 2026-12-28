@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { routes } from "./routes";
@@ -165,26 +165,48 @@ test.each([
   expect(field("Title").value).toBe("Push B");
 });
 
-test("starts a variant as a copy, and saves it as a new day template", async () => {
-  open("/", signedIn, { "/api/days": (request) => request?.method === "POST" ? Response.json({ id: "2" }, { status: 201 }) : Response.json([push]) });
-  fireEvent.click(await screen.findByRole("link", { name: "Create a variant of Push A" }));
-  await heading("Create a variant of Push A");
-  expect(field("Title").value).toBe("Push A (variant)");
+test("copies the movements of another day into a new one, and saves it as a new day template", async () => {
+  open("/days/new", signedIn, { "/api/days": (request) => request?.method === "POST" ? Response.json({ id: "2" }, { status: 201 }) : Response.json([push]) });
+  await heading("Create a day template");
+  type("Title", "Push B");
+
+  type("Copy from another day", "1");
   expect(movements()).toEqual(push.movements);
+  expect(field("Title").value).toBe("Push B");
+  expect(screen.getByText("The movements of Push A are filled in.")).toBeTruthy();
   expect(sent("POST")).toBeUndefined();
 
+  press("Remove movement 2");
   press("Save day template");
   await heading("Your workouts");
-  expect(sent("POST")).toEqual(["/api/days", { title: "Push A (variant)", movements: push.movements }]);
+  expect(sent("POST")).toEqual(["/api/days", { title: "Push B", movements: ["Bench Press", "Pushups"] }]);
 });
 
-test("keeps the title of a variant short enough to save", async () => {
-  open("/days/new?from=1", signedIn, { "/api/days/1": () => Response.json({ ...push, title: "x".repeat(100) }) });
+test("brings back what was typed when another day is no longer copied", async () => {
+  const pull = { ...push, id: "2", title: "Pull A", movements: ["Pullups"] };
+  open("/days/new", signedIn, { "/api/days": () => Response.json([push, pull]) });
+  await heading("Create a day template");
+  type("Movement 1", "Flyes");
 
-  expect((await screen.findByLabelText<HTMLInputElement>("Title")).value).toBe(`${"x".repeat(90)} (variant)`);
+  type("Copy from another day", "1");
+  type("Copy from another day", "2");
+  expect(movements()).toEqual(["Pullups"]);
+  type("Copy from another day", "");
+  expect(movements()).toEqual(["Flyes"]);
 });
 
-test.each(["/days/2/edit", "/days/2/delete", "/days/new?from=2"])("shows that %s doesn't exist", async (address) => {
+test("only offers to copy when there is another day, and not while editing", async () => {
+  open("/days/new", signedIn, { "/api/days": () => Response.json([]) });
+  await heading("Create a day template");
+  expect(screen.queryByLabelText("Copy from another day")).toBeNull();
+  cleanup();
+
+  open("/days/1/edit", signedIn);
+  await heading("Edit Push A");
+  expect(screen.queryByLabelText("Copy from another day")).toBeNull();
+});
+
+test.each(["/days/2/edit", "/days/2/delete"])("shows that %s doesn't exist", async (address) => {
   open(address, signedIn);
 
   await heading("Page not found");

@@ -29,12 +29,6 @@ export const loadDays = async ({ context }: LoaderFunctionArgs) => (await getOwn
 export const loadDay = async ({ context, params }: LoaderFunctionArgs) =>
   (await getOwnJson(context, address(params["id"] ?? ""))) as Day | null;
 
-/** The day to start a new one from, as in /days/new?from=<ID>. Undefined when it starts empty. */
-export async function loadOriginal({ context, request }: LoaderFunctionArgs) {
-  const id = new URL(request.url).searchParams.get("from");
-  return id === null ? undefined : (await getOwnJson(context, address(id))) as Day | null;
-}
-
 /** Only the app's own list if the person's movements can't be loaded, so that the form still opens. */
 export async function loadMovements({ context }: LoaderFunctionArgs) {
   const used = await getOwnJson(context, "/api/movements").catch(() => null);

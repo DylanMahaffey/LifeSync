@@ -59,7 +59,7 @@ the week comes next. The recipe app is built, apart from the meal plan for the w
 - **Programs**, which work like a week calendar. Each day is a rest day or gets a template, which fills in the day's
   title and movements. The sets, the reps or time, and the weights are set in the program. A program has one week or
   more, and starts over after the last one until it is changed.
-- **Variants:** start a template or a program from a copy of another one.
+- **Copies:** a new template or program can start as a copy of another one.
 - **Progression**, chosen for the whole program or for one movement:
   - Keep it the same.
   - Follow the weeks as written. The weight goes up when the program starts over, if the targets were reached.

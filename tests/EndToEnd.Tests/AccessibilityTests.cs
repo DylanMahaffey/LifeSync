@@ -171,7 +171,7 @@ public class AccessibilityTests(Apps apps)
         foreach (var (link, heading) in new[]
         {
             ("Edit Push A", "Edit Push A"),
-            ("Create a variant of Push A", "Create a variant of Push A"),
+            ("Create a day template", "Create a day template"),
             ("Delete Push A", "Delete Push A?"),
         })
         {

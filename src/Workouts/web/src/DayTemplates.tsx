@@ -15,7 +15,6 @@ export function DayTemplates({ days }: { days: Day[] }) {
               <ol>{movements.map((name, index) => <li key={index}>{name}</li>)}</ol>
               <div className="links">
                 <Link to={`/days/${id}/edit`} aria-label={`Edit ${title}`}>Edit</Link>
-                <Link to={`/days/new?from=${id}`} aria-label={`Create a variant of ${title}`}>Create a variant</Link>
                 <Link to={`/days/${id}/delete`} aria-label={`Delete ${title}`}>Delete</Link>
               </div>
             </li>

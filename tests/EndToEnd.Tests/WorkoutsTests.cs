@@ -76,7 +76,9 @@ public class WorkoutsTests(Apps apps)
         await Expect(Movements(page, "Push A")).ToHaveTextAsync(["Bulgarian split squat", "Dumbbell Bench Press"]);
         await Apps.FitsPhoneAsync(page);
 
-        await page.GetByRole(AriaRole.Link, new() { Name = "Create a variant of Push A" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Create a day template" }).ClickAsync();
+        await page.GetByLabel("Copy from another day").SelectOptionAsync("Push A");
+        await Apps.FitsPhoneAsync(page);
         await page.GetByLabel("Title").FillAsync("Push B");
         await page.GetByLabel("Movement 2", new() { Exact = true }).FillAsync("bulgarian");
         await page.GetByRole(AriaRole.Option, new() { Name = "Bulgarian split squat" }).ClickAsync(); // Suggested now.

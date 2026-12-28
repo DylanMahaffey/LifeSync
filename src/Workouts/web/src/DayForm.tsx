@@ -1,26 +1,28 @@
-import { Field } from "@lifesync/shared/Field";
+import { Choice, Field } from "@lifesync/shared/Field";
 import { FormPage } from "@lifesync/shared/FormPage";
 import { changeRow, withoutRow } from "@lifesync/shared/rows";
 import { SuggestingInput } from "@lifesync/shared/SuggestingInput";
 import { useForm } from "@lifesync/shared/useForm";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { checkDraft, moveRow, newMovement, type Draft } from "./dayDraft";
+import { checkDraft, moveRow, movementsOf, newMovement, type Draft } from "./dayDraft";
 import { longestMovement, longestTitle, mostMovements, saveDay, useMovements, type Day } from "./days";
 import { suggestMovements } from "./movements";
 
 interface DayFormProps {
   heading: string;
-  /** What the form starts with. */
-  start: () => Draft;
   /** The day to edit. Leave out to add a new one. */
   saved?: Day;
+  /** The days that a new one can copy its movements from. */
+  others?: Day[];
 }
 
-export function DayForm({ heading, start, saved }: DayFormProps) {
+export function DayForm({ heading, saved, others = [] }: DayFormProps) {
   const [opened] = useState(saved); // Stays the version that is being edited, even if a newer one is loaded.
-  const [draft, setDraft] = useState(start);
-  const [news, setNews] = useState(""); // Tells people who can't see it where a movement went.
+  const [draft, setDraft] = useState<Draft>(() => ({ title: saved?.title ?? "", movements: saved ? movementsOf(saved) : [newMovement()] }));
+  const [copied, setCopied] = useState(""); // The ID of the day that was copied.
+  const [beforeCopy, setBeforeCopy] = useState(draft.movements);
+  const [news, setNews] = useState(""); // Tells people who can't see it what happened to the movements.
   const known = useMovements();
   const navigate = useNavigate();
   const { page, errors, saving, changeAndFocus } = useForm({
@@ -32,6 +34,18 @@ export function DayForm({ heading, start, saved }: DayFormProps) {
   const { title, movements } = draft;
 
   const changeMovements = (changed: Draft["movements"]) => { setDraft({ ...draft, movements: changed }); };
+
+  /** Fills in the movements of another day. Choosing no day brings back what was there before. */
+  const copyFrom = (id: string) => {
+    const day = others.find((other) => other.id === id);
+    if (copied === "") {
+      setBeforeCopy(movements);
+    }
+
+    setCopied(id);
+    changeMovements(day ? movementsOf(day) : beforeCopy);
+    setNews(day ? `The movements of ${day.title} are filled in.` : "The movements are back to what they were before.");
+  };
 
   /** Adds an empty row at this place, for the person to go on in. */
   const addMovement = (index: number) => {
@@ -55,6 +69,9 @@ export function DayForm({ heading, start, saved }: DayFormProps) {
 
   return (
     <FormPage heading={heading} {...page}>
+      {others.length > 0 && (
+        <Choice name="copy" label="Copy from another day" hint="Fills in its movements, for you to change." error={undefined} value={copied} choices={{ "": "Don't copy", ...Object.fromEntries(others.map(({ id, title: name }) => [id, name])) }} onChange={copyFrom} />
+      )}
       <Field name="title" label="Title" error={errors["title"]}>
         {(attributes) => (
           <input {...attributes} required maxLength={longestTitle} value={title} onChange={(event) => { setDraft({ ...draft, title: event.target.value }); }} />
