@@ -21,7 +21,8 @@ header .button { padding: .35rem 1rem; }
 header + main { max-width: 60rem; padding: 2.5rem 1.5rem; text-align: left; }
 .skip { position: absolute; top: -10rem; left: .5rem; padding: .5rem 1rem; background: #fff; }
 .skip:focus { top: .5rem; }
-:focus-visible { outline: 3px solid #b45f06; outline-offset: 2px; }
+/* The second one is for the calendar button inside a date field, which hides the outline of the field itself. */
+:focus-visible, input[type=date]:focus-within { outline: 3px solid #b45f06; outline-offset: 2px; }
 h2 { margin: 2rem 0 .75rem; font-size: 1.35rem; line-height: 1.3; }
 main > p + p { margin-top: 1rem; }
 main li { margin-bottom: .5rem; }

@@ -33,6 +33,9 @@ recipe app, the start of the workout app, and a small sample app. This page says
 | Change what a day template asks for, or how it is checked | [DayForm.tsx](src/Workouts/web/src/DayForm.tsx) and [dayDraft.ts](src/Workouts/web/src/dayDraft.ts) |
 | Change the week, or what the start page shows | [ProgramPage.tsx](src/Workouts/web/src/ProgramPage.tsx), [DashboardPage.tsx](src/Workouts/web/src/DashboardPage.tsx) and [program.ts](src/Workouts/web/src/program.ts), with [ProgramEndpoints.cs](src/Workouts/ProgramEndpoints.cs) on the server |
 | Change how sets, reps and weights are filled in, checked or shown | [NumbersPage.tsx](src/Workouts/web/src/NumbersPage.tsx) and [numbers.ts](src/Workouts/web/src/numbers.ts), with the limits in [NumbersInput.cs](src/Workouts/NumbersInput.cs) |
+| Change how a workout is logged set by set | [LogPage.tsx](src/Workouts/web/src/LogPage.tsx), with what it fills in for the next set in [logging.ts](src/Workouts/web/src/logging.ts) |
+| Change how a finished workout is logged, corrected or shown | [WorkoutForm.tsx](src/Workouts/web/src/WorkoutForm.tsx) and [workoutPages.tsx](src/Workouts/web/src/workoutPages.tsx) |
+| Change how logged workouts are saved or read, and who may do it | [WorkoutEndpoints.cs](src/Workouts/WorkoutEndpoints.cs), with the rules for what is allowed in [WorkoutInput.cs](src/Workouts/WorkoutInput.cs) |
 | Change which movements are suggested | [movements.ts](src/Workouts/web/src/movements.ts) |
 | Change how day templates are saved or read, and who may do it | [DayEndpoints.cs](src/Workouts/DayEndpoints.cs), with the rules for what is allowed in [DayInput.cs](src/Workouts/DayInput.cs) |
 | Change what the workout app stores | [src/Workouts/Data](src/Workouts/Data), then add a migration as the README shows |

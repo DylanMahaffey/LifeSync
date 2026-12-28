@@ -128,6 +128,69 @@ public class WorkoutsTests(Apps apps)
         await Expect(page.GetByLabel("Saturday", new() { Exact = true })).Not.ToHaveValueAsync("");
     }
 
+    [Fact]
+    public async Task Someone_can_log_a_workout_during_it_or_afterwards_on_a_phone()
+    {
+        var page = await apps.NewPageAsync(phone: true);
+        var email = await apps.RegisterAsync(page);
+        await page.GotoAsync($"{apps.WorkoutsUrl}/sign-in");
+        await Apps.SignInAsync(page, email);
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
+        await page.GotoAsync($"{apps.WorkoutsUrl}/days/new");
+        await page.GetByLabel("Title").FillAsync("Push A");
+        await page.GetByLabel("Movement 1", new() { Exact = true }).FillAsync("Test Press");
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.TypeAsync("Test Dips");
+        await PressAsync(page, "Save day template");
+        await Apps.FillWeekAsync(page, "Push A");
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
+        await PressAsync(page, "Begin workout");
+        await page.GetByLabel("Reps", new() { Exact = true }).FillAsync("8");
+        await page.GetByLabel("Weight (lb)").FillAsync("62.5");
+        await Apps.FitsPhoneAsync(page);
+        await PressAsync(page, "Set 1 done");
+        await Expect(page.GetByText("Done: 1 set of 8 at 62.5 lb")).ToBeVisibleAsync();
+        await PressAsync(page, "Set 2 done"); // The same again.
+        await Expect(page.GetByText("Done: 2 sets of 8 at 62.5 lb")).ToBeVisibleAsync();
+
+        // Closing the page loses nothing.
+        await page.GotoAsync(apps.WorkoutsUrl);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Continue Push A" }).ClickAsync();
+        await Expect(page.GetByText("Done: 2 sets of 8 at 62.5 lb")).ToBeVisibleAsync();
+        await PressAsync(page, "Finish workout");
+        await Expect(Logged(page)).ToHaveTextAsync(["Test Press: 2 sets of 8 at 62.5 lb", "Test Dips: Not done"]);
+        await Apps.FitsPhoneAsync(page);
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Change workout" }).ClickAsync();
+        await PressAsync(page, "Change Test Dips");
+        await page.Keyboard.TypeAsync("12");
+        await Apps.FitsPhoneAsync(page);
+        await PressAsync(page, "Save workout");
+        await Expect(Logged(page)).ToHaveTextAsync(["Test Press: 2 sets of 8 at 62.5 lb", "Test Dips: 1 set of 12"]);
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
+        await Expect(page.Locator(".done")).ToHaveTextAsync("Done: Push A");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Log a finished workout" }).ClickAsync();
+        await page.GetByLabel("Date", new() { Exact = true }).FillAsync("2026-01-05");
+        await page.GetByLabel("Set 1: reps").First.FillAsync("5");
+        await PressAsync(page, "Didn't do it: Test Dips");
+        await Apps.FitsPhoneAsync(page);
+        await PressAsync(page, "Save workout");
+        await Expect(page.GetByText("Monday, January 5, 2026")).ToBeVisibleAsync();
+        await Expect(Logged(page)).ToHaveTextAsync(["Test Press: 1 set of 5", "Test Dips: Not done"]);
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Delete workout" }).ClickAsync();
+        await PressAsync(page, "Delete workout");
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Past workouts" }).ClickAsync();
+        await Expect(page.Locator(".cards > li")).ToHaveCountAsync(1);
+        await Apps.FitsPhoneAsync(page);
+    }
+
+    /// <summary>What the page of a workout says for each movement.</summary>
+    private static ILocator Logged(IPage page) => page.Locator("main ol > li");
+
     private static Task PressAsync(IPage page, string button) =>
         page.GetByRole(AriaRole.Button, new() { Name = button, Exact = true }).ClickAsync();
 

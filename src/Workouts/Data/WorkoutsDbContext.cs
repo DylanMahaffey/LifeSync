@@ -9,6 +9,7 @@ public class WorkoutsDbContext(DbContextOptions<WorkoutsDbContext> options) : Db
     public DbSet<DayTemplate> Days => Set<DayTemplate>();
     public DbSet<ProgramDay> ProgramDays => Set<ProgramDay>();
     public DbSet<PlannedMovement> PlannedMovements => Set<PlannedMovement>();
+    public DbSet<Workout> Workouts => Set<Workout>();
 
     /// <summary>Remembers the username that the login server gave, each time someone signs in.</summary>
     public Task SavePersonAsync(Guid id, string username, CancellationToken cancellationToken) =>
@@ -83,5 +84,18 @@ public class WorkoutsDbContext(DbContextOptions<WorkoutsDbContext> options) : Db
         planned.HasOne<DayTemplate>().WithMany().HasForeignKey(p => p.DayTemplateId).OnDelete(DeleteBehavior.Cascade);
         planned.HasOne<Movement>().WithMany().HasForeignKey(p => p.MovementId).OnDelete(DeleteBehavior.Restrict);
         planned.OwnsMany(p => p.Targets, target => target.ToJson()); // Always read and saved with their movement, in order.
+
+        var workout = modelBuilder.Entity<Workout>();
+        workout.HasIndex(w => new { w.OwnerId, w.Date });
+        workout.HasIndex(w => w.OwnerId).IsUnique().HasFilter("NOT \"IsFinished\""); // One open workout for each person.
+        workout.Property(w => w.Title).HasMaxLength(DayInput.TitleLength);
+        workout.Property(w => w.UpdatedAtUtc).IsConcurrencyToken(); // Refuses a change to a version that has changed since.
+        workout.HasMany(w => w.Movements).WithOne().HasForeignKey(m => m.WorkoutId).OnDelete(DeleteBehavior.Cascade);
+
+        var logged = modelBuilder.Entity<LoggedMovement>();
+        logged.ToTable("LoggedMovements");
+        logged.HasOne<Movement>().WithMany().HasForeignKey(m => m.MovementId).OnDelete(DeleteBehavior.Restrict);
+        logged.OwnsMany(m => m.Targets, target => target.ToJson());
+        logged.OwnsMany(m => m.Sets, set => set.ToJson());
     }
 }

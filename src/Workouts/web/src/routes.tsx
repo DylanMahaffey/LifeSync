@@ -2,9 +2,12 @@ import { appRoutes } from "@lifesync/shared/appRoutes";
 import { DashboardPage } from "./DashboardPage";
 import { AddDayPage, DeleteDayPage, EditDayPage } from "./dayPages";
 import { loadDay, loadDays, loadMovements } from "./days";
+import { LogPage } from "./LogPage";
 import { NumbersPage } from "./NumbersPage";
 import { loadDayInWeek, loadProgram } from "./program";
 import { ProgramPage } from "./ProgramPage";
+import { AddWorkoutPage, DeleteWorkoutPage, EditWorkoutPage, WorkoutPage, WorkoutsPage } from "./workoutPages";
+import { loadOpenWorkout, loadStart, loadWorkout, loadWorkouts } from "./workouts";
 
 const app = {
   name: "LifeSync Workouts",
@@ -13,7 +16,7 @@ const app = {
 
 // List each new address in src/Workouts/Program.cs too, or the server answers that it doesn't exist.
 export const routes = appRoutes(app, [
-  { index: true, loader: loadProgram, Component: DashboardPage },
+  { index: true, loader: loadStart, Component: DashboardPage },
   { path: "program", loader: loadProgram, Component: ProgramPage },
   { path: "program/:weekday", loader: loadProgram, Component: NumbersPage },
   {
@@ -25,4 +28,10 @@ export const routes = appRoutes(app, [
     ],
   },
   { path: "days/:id/delete", loader: loadDayInWeek, Component: DeleteDayPage },
+  { path: "workouts", loader: loadWorkouts, Component: WorkoutsPage },
+  { path: "workouts/new", loader: loadProgram, Component: AddWorkoutPage },
+  { path: "workouts/:id", loader: loadWorkout, Component: WorkoutPage },
+  { path: "workouts/:id/log", loader: loadOpenWorkout, Component: LogPage },
+  { path: "workouts/:id/edit", loader: loadWorkout, Component: EditWorkoutPage },
+  { path: "workouts/:id/delete", loader: loadWorkout, Component: DeleteWorkoutPage },
 ]);

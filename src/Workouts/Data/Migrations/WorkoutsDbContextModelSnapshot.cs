@@ -52,6 +52,33 @@ namespace Workouts.Data.Migrations
                     b.ToTable("Days");
                 });
 
+            modelBuilder.Entity("Workouts.Data.LoggedMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MovementId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("PlannedSets")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("WorkoutId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MovementId");
+
+                    b.HasIndex("WorkoutId");
+
+                    b.ToTable("LoggedMovements", (string)null);
+                });
+
             modelBuilder.Entity("Workouts.Data.Movement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -160,6 +187,118 @@ namespace Workouts.Data.Migrations
                     b.ToTable("ProgramDays");
                 });
 
+            modelBuilder.Entity("Workouts.Data.Workout", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsFinished")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId")
+                        .IsUnique()
+                        .HasFilter("NOT \"IsFinished\"");
+
+                    b.HasIndex("OwnerId", "Date");
+
+                    b.ToTable("Workouts");
+                });
+
+            modelBuilder.Entity("Workouts.Data.LoggedMovement", b =>
+                {
+                    b.HasOne("Workouts.Data.Movement", null)
+                        .WithMany()
+                        .HasForeignKey("MovementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Workouts.Data.Workout", null)
+                        .WithMany("Movements")
+                        .HasForeignKey("WorkoutId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.OwnsMany("Workouts.Data.SetTarget", "Sets", b1 =>
+                        {
+                            b1.Property<Guid>("LoggedMovementId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<bool>("InKilograms");
+
+                            b1.Property<int?>("Reps");
+
+                            b1.Property<int?>("RepsTo");
+
+                            b1.Property<int?>("Seconds");
+
+                            b1.Property<decimal?>("Weight");
+
+                            b1.HasKey("LoggedMovementId", "__synthesizedOrdinal");
+
+                            b1.ToTable("LoggedMovements");
+
+                            b1
+                                .ToJson("Sets")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("LoggedMovementId");
+                        });
+
+                    b.OwnsMany("Workouts.Data.SetTarget", "Targets", b1 =>
+                        {
+                            b1.Property<Guid>("LoggedMovementId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<bool>("InKilograms");
+
+                            b1.Property<int?>("Reps");
+
+                            b1.Property<int?>("RepsTo");
+
+                            b1.Property<int?>("Seconds");
+
+                            b1.Property<decimal?>("Weight");
+
+                            b1.HasKey("LoggedMovementId", "__synthesizedOrdinal");
+
+                            b1.ToTable("LoggedMovements");
+
+                            b1
+                                .ToJson("Targets")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("LoggedMovementId");
+                        });
+
+                    b.Navigation("Sets");
+
+                    b.Navigation("Targets");
+                });
+
             modelBuilder.Entity("Workouts.Data.PlannedMovement", b =>
                 {
                     b.HasOne("Workouts.Data.DayTemplate", null)
@@ -213,6 +352,11 @@ namespace Workouts.Data.Migrations
                         .HasForeignKey("DayTemplateId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Workouts.Data.Workout", b =>
+                {
+                    b.Navigation("Movements");
                 });
 #pragma warning restore 612, 618
         }

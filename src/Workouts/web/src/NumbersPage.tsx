@@ -6,8 +6,9 @@ import { useForm } from "@lifesync/shared/useForm";
 import { useState } from "react";
 import { Link, useLoaderData, useNavigate, useParams } from "react-router";
 import type { Day } from "./days";
-import { addSet, checkNumbers, draftNumbers, mostSets, showWeight, togglePerSet, unitOf, type MovementDraft, type Numbers } from "./numbers";
+import { addSet, checkNumbers, draftNumbers, mostSets, togglePerSet, type MovementDraft, type Numbers } from "./numbers";
 import { numbersAddress, saveNumbers, weekdays, type Program } from "./program";
+import { TargetFields, TimeButton } from "./TargetFields";
 
 /** The sets, reps and weights for one day of the week. A rest day has none. */
 export function NumbersPage() {
@@ -75,16 +76,11 @@ interface MovementFieldsProps {
 /** One line for every set. Time, and numbers for each set, only show when someone asks for them. */
 function MovementFields({ movement, usesKilograms, errors, onChange, onChangeAndFocus }: MovementFieldsProps) {
   const { key, name, sets, isTimed, isPerSet, targets } = movement;
-  const amounts = isTimed
-    ? [{ part: "time", label: "time (seconds or 1:30)" }] as const
-    : [{ part: "reps", label: "reps from" }, { part: "repsTo", label: "reps to" }] as const;
   return (
     <fieldset className="numbers">
       <legend>{name}</legend>
       {targets.map((target, index) => {
         const number = String(index + 1);
-        const label = (what: string) => (isPerSet ? `Set ${number}: ${what}` : what.replace(/^./, (first) => first.toUpperCase()));
-        const change = (changes: Partial<typeof target>) => { onChange({ targets: changeRow(targets, target.key, changes) }); };
         return (
           <div key={target.key} className="row">
             {!isPerSet && (
@@ -92,14 +88,15 @@ function MovementFields({ movement, usesKilograms, errors, onChange, onChangeAnd
                 {(attributes) => <input {...attributes} inputMode="numeric" value={sets} onChange={(event) => { onChange({ sets: event.target.value }); }} />}
               </Field>
             )}
-            {amounts.map(({ part, label: what }) => (
-              <Field key={part} name={`${part}-${target.key}`} label={label(what)} error={errors[`${part}-${target.key}`]}>
-                {(attributes) => <input {...attributes} inputMode={isTimed ? "text" : "numeric"} value={target[part]} onChange={(event) => { change({ [part]: event.target.value }); }} />}
-              </Field>
-            ))}
-            <Field name={`weight-${target.key}`} label={label(`weight (${unitOf(usesKilograms)})`)} error={errors[`weight-${target.key}`]}>
-              {(attributes) => <input {...attributes} inputMode="decimal" value={showWeight(target, usesKilograms)} onChange={(event) => { change({ weight: event.target.value, inKilograms: usesKilograms }); }} />}
-            </Field>
+            <TargetFields
+              target={target}
+              isTimed={isTimed}
+              hasRange
+              set={isPerSet ? `Set ${number}` : undefined}
+              usesKilograms={usesKilograms}
+              errors={errors}
+              onChange={(changes) => { onChange({ targets: changeRow(targets, target.key, changes) }); }}
+            />
             {isPerSet && targets.length > 1 && (
               <button type="button" className="button secondary" aria-label={`Remove set ${number} of ${name}`} onClick={() => {
                 onChangeAndFocus({ targets: withoutRow(targets, target.key) }, `#add-set-${key}`);
@@ -112,10 +109,10 @@ function MovementFields({ movement, usesKilograms, errors, onChange, onChangeAnd
         {isPerSet && (
           <button type="button" id={`add-set-${key}`} className="button secondary" aria-label={`Add a set of ${name}`} disabled={targets.length >= mostSets} onClick={() => {
             const added = addSet(movement);
-            onChangeAndFocus(added, `[name="${amounts[0].part}-${added.targets.at(-1)?.key ?? ""}"]`);
+            onChangeAndFocus(added, `[name="${isTimed ? "time" : "reps"}-${added.targets.at(-1)?.key ?? ""}"]`);
           }}>Add a set</button>
         )}
-        <button type="button" className="button secondary" aria-label={`${isTimed ? "Reps instead of time" : "Time instead of reps"} for ${name}`} onClick={() => { onChange({ isTimed: !isTimed }); }}>{isTimed ? "Reps instead of time" : "Time instead of reps"}</button>
+        <TimeButton name={name} isTimed={isTimed} onChange={(timed) => { onChange({ isTimed: timed }); }} />
         <button type="button" className="button secondary" aria-label={`${isPerSet ? "Same for every set" : "Different for each set"} of ${name}`} onClick={() => { onChange(togglePerSet(movement)); }}>{isPerSet ? "Same for every set" : "Different for each set"}</button>
       </div>
     </fieldset>

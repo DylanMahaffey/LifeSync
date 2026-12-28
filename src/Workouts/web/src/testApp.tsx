@@ -17,7 +17,7 @@ export const savedProgram = (...days: { weekday: number; dayId: string; numbers?
 
 /** Opens the app at an address, with what its server answers. */
 export function open(address: string, me: Answer, answers: Record<string, Answer> = {}) {
-  const all: Record<string, Answer> = { "/api/me": me, "/api/movements": () => Response.json(["Bulgarian split squat"]), "/api/days": () => Response.json([push]), "/api/program": savedProgram(), "/api/days/1": () => Response.json(push), ...answers };
+  const all: Record<string, Answer> = { "/api/me": me, "/api/movements": () => Response.json(["Bulgarian split squat"]), "/api/days": () => Response.json([push]), "/api/program": savedProgram(), "/api/workouts": () => Response.json([]), "/api/days/1": () => Response.json(push), ...answers };
   vi.stubGlobal("fetch", vi.fn((url: string, request?: RequestInit) =>
     Promise.resolve().then(() => all[url]?.(request) ?? new Response(null, { status: 404 }))));
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [address] })} />);

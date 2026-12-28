@@ -5,9 +5,9 @@ What LifeSync is meant to become, and what is being built now. Work goes one pie
 What the three apps do comes first, and how they look comes after that. Until then, the automatic accessibility tests
 and the WCAG guidelines are enough. See [Styling](#styling).
 
-**Now:** the first version of the [workout app](#workouts). People can sign in, make day templates and
-plan one week that repeats, with sets, reps and weights. Logging comes next. The recipe app is built, apart from the
-meal plan for the week.
+**Now:** the first version of the [workout app](#workouts). People can sign in, make day templates,
+plan one week that repeats, with sets, reps and weights, and log their workouts. Changing a workout while logging it
+comes next. The recipe app is built, apart from the meal plan for the week.
 
 **The order:**
 
@@ -65,7 +65,8 @@ meal plan for the week.
   - Keep it the same.
   - Follow the weeks as written. The weight goes up when the program starts over, if the targets were reached.
   - Progress from the results: add reps up to a limit, then add weight and start again with fewer reps.
-- **Logging** what was really done, one set at a time. The program suggests, and the log is what counts: any movement can
+- **Logging** what was really done, one set at a time, or all at once afterwards for people who don't want their phone
+  out while they train. The program suggests, and the log is what counts: any movement can
   be swapped, skipped or added, and the whole day can be replaced. That doesn't change the program.
 - **A dashboard** with today's workout, this week, progress on one movement, and recent workouts
 
@@ -76,7 +77,9 @@ It is built in this order, and the details of each step are settled when it star
 3. An empty workout app that people can sign in to
 4. Day templates, then the program for one week that they are used in. That week is the start page, with today marked.
 5. Sets, reps and weights in the program
-6. Logging. Using the app for real workouts then shows what the rest needs.
+6. Logging: first the workout that was planned, during it or afterwards. Then swapping and adding movements, doing
+   another day or an empty workout, and seeing what was done last time. Using the app for real workouts then shows what
+   the rest needs.
 7. The rest of programs: several weeks, and saved programs to choose from
 8. Progression, which needs logs to work from
 9. The dashboard

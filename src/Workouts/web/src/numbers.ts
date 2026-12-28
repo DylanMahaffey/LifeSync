@@ -56,7 +56,7 @@ const writeTime = (seconds: number) =>
   (seconds < 60 ? String(seconds) : `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, "0")}`);
 
 /** A set as it is being typed. */
-interface TargetDraft {
+export interface TargetDraft {
   reps: string;
   repsTo: string;
   time: string;
@@ -79,16 +79,17 @@ const newTarget = (): Row<TargetDraft> => newRow({ reps: "", repsTo: "", time: "
 
 const text = (value: number | null) => String(value ?? "");
 
+export const draftSet = ({ reps, repsTo, seconds, weight, inKilograms }: Target): Row<TargetDraft> =>
+  newRow({ reps: text(reps), repsTo: text(repsTo), time: seconds === null ? "" : writeTime(seconds), weight: text(weight), inKilograms });
+
 export const draftNumbers = ({ movements }: Day, numbers: Numbers[]): MovementDraft[] => movements.map((name, index) => {
   const { sets, targets } = numbers[index] ?? { sets: null, targets: [] };
-  const typed = targets.map(({ reps, repsTo, seconds, weight, inKilograms }) =>
-    newRow({ reps: text(reps), repsTo: text(repsTo), time: seconds === null ? "" : writeTime(seconds), weight: text(weight), inKilograms }));
   return newRow({
     name,
     sets: text(sets),
     isTimed: targets.some(({ seconds }) => seconds !== null),
     isPerSet: targets.length > 1,
-    targets: typed.length > 0 ? typed : [newTarget()],
+    targets: targets.length > 0 ? targets.map(draftSet) : [newTarget()],
   });
 });
 

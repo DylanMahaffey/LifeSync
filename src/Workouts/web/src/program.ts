@@ -28,7 +28,7 @@ export const numbersAddress = (index: number) => `/program/${weekdays[index]?.to
 
 let lastSave: Promise<unknown> = Promise.resolve();
 
-async function loadWeek(context: LoaderFunctionArgs["context"]) {
+export async function loadWeek(context: LoaderFunctionArgs["context"]) {
   await lastSave; // So that a page that opens right after a choice shows it.
   const saved = (await getOwnJson(context, "/api/program")) as SavedProgram | null;
   const chosen = weekdays.map((_, index) => saved?.days.find(({ weekday }) => weekday === index + 1));

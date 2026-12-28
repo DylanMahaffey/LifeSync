@@ -87,14 +87,7 @@ public static class ProgramEndpoints
             MovementId = movement.Id,
             Repeat = movement.Repeat,
             Sets = numbers.Sets,
-            Targets = [.. numbers.Targets!.Select(target => new SetTarget
-            {
-                Reps = target.Reps,
-                RepsTo = target.RepsTo,
-                Seconds = target.Seconds,
-                Weight = target.Weight,
-                InKilograms = target.InKilograms,
-            })],
+            Targets = [.. numbers.Targets!.Select(target => target.ToTarget())],
         }).Where(movement => movement.Sets is not null || movement.Targets.Count > 0));
         await db.SaveChangesAsync(cancellationToken);
         await db.People.Where(person => person.Id == ownerId).ExecuteUpdateAsync(
@@ -108,7 +101,7 @@ public static class ProgramEndpoints
         movementIds.Select((id, index) => (id, movementIds.Take(index).Count(earlier => earlier == id)));
 
     private static MovementNumbers Describe(PlannedMovement? planned) => new(planned?.Sets,
-        [.. (planned?.Targets ?? []).Select(target => new TargetNumbers(target.Reps, target.RepsTo, target.Seconds, target.Weight, target.InKilograms))]);
+        [.. (planned?.Targets ?? []).Select(TargetNumbers.From)]);
 
     private static IQueryable<ProgramDay> Own(WorkoutsDbContext db, ClaimsPrincipal user)
     {
