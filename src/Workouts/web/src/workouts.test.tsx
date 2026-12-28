@@ -25,7 +25,7 @@ function stored(workout: WorkoutContent, answer: () => Response = () => Response
 }
 
 /** The last thing that was sent. */
-const lastSent = () => JSON.parse(vi.mocked(fetch).mock.calls.at(-1)?.[1]?.body as string) as { updatedAtUtc: string; workout: WorkoutContent };
+const lastSent = () => JSON.parse(vi.mocked(fetch).mock.calls.findLast(([, request]) => request?.body)?.[1]?.body as string) as { updatedAtUtc: string; workout: WorkoutContent };
 const group = (name: string) => within(screen.getByRole("group", { name }));
 
 beforeEach(() => {
@@ -210,6 +210,65 @@ test("finishes a workout, and shows what was done", async () => {
   expect(await screen.findByText("Wednesday, December 30, 2026")).toBeTruthy();
   expect(sent("PUT")?.[1]).toEqual({ updatedAtUtc: "later", workout: finished });
   expect(within(screen.getByRole("main")).getAllByRole("listitem").map(({ textContent }) => textContent)).toEqual(["Bench Press: Not done", "Dips: 2 sets of 10", "Pushups: Not done"]);
+});
+
+test("saves a typed set when the workout is finished without pressing its button", async () => {
+  open("/workouts/9/log", signedIn, stored(begun));
+  await heading("Push A");
+  type("Reps", "9");
+  press("Finish workout");
+
+  await waitFor(() => { expect(sent("PUT")).toBeDefined(); });
+  expect(sent("PUT")?.[1]).toMatchObject({ workout: { isFinished: true, movements: [{ sets: [set(9, 135)] }, { sets: [] }, { sets: [] }] } });
+});
+
+test.each(["Next movement", "Dips: 0 of 2 sets"])("saves a typed set before going on with '%s'", async (button) => {
+  open("/workouts/9/log", signedIn, stored(begun));
+  await heading("Push A");
+  type("Weight (lb)", "140");
+  press(button);
+
+  await screen.findByText("Set 1 of Bench Press is saved.");
+  expect(lastSent().workout).toMatchObject({ isFinished: false, movements: [{ sets: [set(8, 140)] }, { sets: [] }, { sets: [] }] });
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Dips" }));
+  expect(field("Reps").value).toBe("10");
+});
+
+test("doesn't log numbers that nobody typed", async () => {
+  open("/workouts/9/log", signedIn, stored({ ...begun, movements: [{ name: "Bench Press", plan: bench, sets: [set(8, 135), set(80, 135)] }, ...begun.movements.slice(1)] }));
+  await heading("Push A");
+  press("Undo last set");
+  await screen.findByText("Set 2 was removed.");
+  press("Next movement"); // The set that was taken back isn't logged again.
+  expect(screen.getByRole("button", { name: "Bench Press: 1 of 3 sets" })).toBeTruthy();
+  type("Reps", ""); // Emptied, so there is nothing to log.
+  press("Finish workout");
+
+  await waitFor(() => { expect(lastSent().workout.isFinished).toBe(true); });
+  expect(lastSent().workout.movements.map(({ sets }) => sets)).toEqual([[set(8, 135)], [], []]);
+});
+
+test.each(["Finish workout", "Next movement"])("stays at a typed set that can't be read on '%s'", async (button) => {
+  open("/workouts/9/log", signedIn, stored({ ...begun, movements: begun.movements.slice(1) }));
+  await heading("Push A");
+  type("Reps", "");
+  type("Weight (lb)", "25");
+  press(button);
+
+  expect(document.activeElement).toBe(field("Reps"));
+  expect(screen.getByText("Enter how many reps you did.")).toBeTruthy();
+  expect(sent("PUT")).toBeUndefined();
+});
+
+test("stays at a typed set that couldn't be saved", async () => {
+  open("/workouts/9/log", signedIn, stored(begun, () => new Response(null, { status: 500 })));
+  await heading("Push A");
+  type("Reps", "9");
+  press("Next movement");
+
+  expect((await screen.findByRole("alert")).textContent).toContain("wasn't saved");
+  expect(screen.getAllByRole("heading", { level: 2 })[0]?.textContent).toBe("Bench Press");
+  expect(field("Reps").value).toBe("9");
 });
 
 test("doesn't log more sets for a finished workout", async () => {

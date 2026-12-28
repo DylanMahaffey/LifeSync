@@ -158,8 +158,9 @@ public class WorkoutsTests(Apps apps)
         await page.GotoAsync(apps.WorkoutsUrl);
         await page.GetByRole(AriaRole.Link, new() { Name = "Continue Push A" }).ClickAsync();
         await Expect(page.GetByText("Done: 2 sets of 8 at 62.5 lb")).ToBeVisibleAsync();
-        await PressAsync(page, "Finish workout");
-        await Expect(Logged(page)).ToHaveTextAsync(["Test Press: 2 sets of 8 at 62.5 lb", "Test Dips: Not done"]);
+        await page.GetByLabel("Reps", new() { Exact = true }).FillAsync("6");
+        await PressAsync(page, "Finish workout"); // Also saves the set that was only typed.
+        await Expect(Logged(page)).ToHaveTextAsync(["Test Press: 8 reps at 62.5 lb, 8 reps at 62.5 lb, 6 reps at 62.5 lb", "Test Dips: Not done"]);
         await Apps.FitsPhoneAsync(page);
 
         await page.GetByRole(AriaRole.Link, new() { Name = "Change workout" }).ClickAsync();
@@ -167,7 +168,7 @@ public class WorkoutsTests(Apps apps)
         await page.Keyboard.TypeAsync("12");
         await Apps.FitsPhoneAsync(page);
         await PressAsync(page, "Save workout");
-        await Expect(Logged(page)).ToHaveTextAsync(["Test Press: 2 sets of 8 at 62.5 lb", "Test Dips: 1 set of 12"]);
+        await Expect(Logged(page)).ToHaveTextAsync(["Test Press: 8 reps at 62.5 lb, 8 reps at 62.5 lb, 6 reps at 62.5 lb", "Test Dips: 1 set of 12"]);
 
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
         await Expect(page.Locator(".done")).ToHaveTextAsync("Done: Push A");
