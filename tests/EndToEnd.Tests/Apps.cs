@@ -28,16 +28,17 @@ public sealed class Apps : IAsyncLifetime
 
     private readonly X509Certificate2 _certificate = CreateCertificate();
     private readonly string _loginDatabase = LoginServer.Tests.TestDatabase.NewConnectionString();
-    private readonly string _recipesDatabase = LoginServer.Tests.TestDatabase.NewConnectionString();
     private LoginApp? _login;
     private SampleWebApp? _sample;
     private RecipesApp? _recipes;
+    private WorkoutsApp? _workouts;
     private IPlaywright? _playwright;
     private IBrowser? _browser;
 
     public string LoginUrl { get; } = $"https://localhost:{FreePort()}";
     public string SampleUrl { get; } = $"https://localhost:{FreePort()}";
     public string RecipesUrl { get; } = $"https://localhost:{FreePort()}";
+    public string WorkoutsUrl { get; } = $"https://localhost:{FreePort()}";
     public Mailbox Mailbox { get; } = new();
 
     public async ValueTask InitializeAsync()
@@ -45,6 +46,7 @@ public sealed class Apps : IAsyncLifetime
         Start(_login = new LoginApp(this), LoginUrl);
         Start(_sample = new SampleWebApp(this), SampleUrl);
         Start(_recipes = new RecipesApp(this), RecipesUrl);
+        Start(_workouts = new WorkoutsApp(this), WorkoutsUrl);
 
         _playwright = await Playwright.CreateAsync();
         _browser = await _playwright.Chromium.LaunchAsync(new()
@@ -128,6 +130,7 @@ public sealed class Apps : IAsyncLifetime
     {
         if (_browser is not null) await _browser.DisposeAsync();
         _playwright?.Dispose();
+        if (_workouts is not null) await _workouts.DisposeAsync();
         if (_recipes is not null) await _recipes.DisposeAsync();
         if (_sample is not null) await _sample.DisposeAsync();
         if (_login is not null) await _login.DisposeAsync();
@@ -171,6 +174,7 @@ public sealed class Apps : IAsyncLifetime
             builder.UseSetting("LoginServer:AccountPostsPerMinute", "10000");
             AddClient(builder, 0, "sample-app", apps.SampleUrl, "/me");
             AddClient(builder, 1, "recipes", apps.RecipesUrl, "/sign-in");
+            AddClient(builder, 2, "workouts", apps.WorkoutsUrl, "/sign-in");
             builder.ConfigureTestServices(services => services.AddSingleton<IEmailTransport>(apps.Mailbox));
         }
 
@@ -188,14 +192,20 @@ public sealed class Apps : IAsyncLifetime
 
     private sealed class SampleWebApp(Apps apps) : ClientApp<SampleApp.AppMarker>(apps, "sample-app");
 
-    private sealed class RecipesApp(Apps apps) : ClientApp<Recipes.AppMarker>(apps, "recipes")
+    private sealed class RecipesApp(Apps apps) : AppWithDatabase<Recipes.AppMarker>(apps, "recipes", "Recipes");
+
+    private sealed class WorkoutsApp(Apps apps) : AppWithDatabase<Workouts.AppMarker>(apps, "workouts", "Workouts");
+
+    /// <summary>An app with its own empty database.</summary>
+    private abstract class AppWithDatabase<T>(Apps apps, string clientId, string connectionName) : ClientApp<T>(apps, clientId)
+        where T : class
     {
-        private readonly string _connectionString = apps._recipesDatabase;
+        private readonly string _connectionString = LoginServer.Tests.TestDatabase.NewConnectionString();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             base.ConfigureWebHost(builder);
-            builder.UseSetting("ConnectionStrings:Recipes", _connectionString);
+            builder.UseSetting($"ConnectionStrings:{connectionName}", _connectionString);
         }
     }
 

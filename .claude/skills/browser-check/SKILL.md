@@ -13,8 +13,9 @@ confusing wording, broken layout, dead ends.
 
        node tests/temporary-apps.mjs
 
-2. In the browser, start at https://localhost:7211 (recipes) or https://localhost:7111 (sample app) and do what the change affects from start to finish. Make up a
-   name, a password and an address ending in `@example.test`. Emails, with their links, are printed in the terminal.
+2. In the browser, start at https://localhost:7211 (recipes), https://localhost:7311 (workouts) or
+   https://localhost:7111 (sample app) and do what the change affects from start to finish. Make up a name,
+   a password and an address ending in `@example.test`. Emails, with their links, are printed in the terminal.
 3. Then try to break it: leave fields empty, enter wrong values, go back, reload, and open a link twice.
 4. Go through each changed page with the keyboard only, including its errors. Check that you can always see where you
    are, and that nothing traps you (rule 14 in `CLAUDE.md`).

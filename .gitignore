@@ -484,8 +484,9 @@ $RECYCLE.BIN/
 # Certificates
 *.pfx
 
-# Pages built from src/Recipes/web
+# Pages built from the web folder of each app
 src/Recipes/wwwroot/
+src/Workouts/wwwroot/
 
 # Lighthouse reports
 .lighthouseci/

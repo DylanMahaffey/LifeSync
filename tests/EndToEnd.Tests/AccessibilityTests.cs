@@ -124,6 +124,21 @@ public class AccessibilityTests(Apps apps)
     }
 
     [Fact]
+    public async Task Workout_pages_are_accessible()
+    {
+        var page = await apps.NewPageAsync();
+        await page.GotoAsync(apps.WorkoutsUrl);
+        await HasHeadingAsync(page, "LifeSync Workouts");
+        await page.IsAccessibleAsync();
+
+        var email = await apps.RegisterAsync(page);
+        await page.GotoAsync($"{apps.WorkoutsUrl}/sign-in");
+        await Apps.SignInAsync(page, email);
+        await HasHeadingAsync(page, "Your workouts");
+        await page.IsAccessibleAsync();
+    }
+
+    [Fact]
     public async Task Recipe_pages_are_accessible()
     {
         var page = await apps.NewPageAsync();

@@ -1,7 +1,7 @@
 # Project map
 
 LifeSync is several web apps, and later their mobile apps, that share one login. So far it has the login server, the
-start of the recipe app, and a small sample app. This page says where things are. [README.md](README.md) says how to run and test them.
+recipe app, an empty workout app, and a small sample app. This page says where things are. [README.md](README.md) says how to run and test them.
 
 **The working rules are in [CLAUDE.md](CLAUDE.md). Read them before changing anything.**
 
@@ -28,6 +28,8 @@ start of the recipe app, and a small sample app. This page says where things are
 | Change how fields suggest things while typing | [SuggestingInput.tsx](src/Shared/web/SuggestingInput.tsx), for every app |
 | Change the layout, landing page, form fields or colors of every app | [src/Shared/web](src/Shared/web). [appRoutes.tsx](src/Shared/web/appRoutes.tsx) puts an app's own pages into it |
 | Add a unit | [recipes.ts](src/Recipes/web/src/recipes.ts) and [Recipe.cs](src/Recipes/Data/Recipe.cs), both together |
+| Change what the workout app shows | [src/Workouts/web/src](src/Workouts/web/src). [routes.tsx](src/Workouts/web/src/routes.tsx) says which address shows which page |
+| Change the workout app's server, or what it stores | [src/Workouts/Program.cs](src/Workouts/Program.cs) and [Data](src/Workouts/Data) |
 | Change the recipe app's server | [src/Recipes/Program.cs](src/Recipes/Program.cs) |
 | Change how the apps sign people in | [SignIn.cs](src/Shared/SignIn.cs), which every app but the sample uses |
 | Change how the apps send their pages, or their security headers | [ReactPages.cs](src/Shared/ReactPages.cs) |
@@ -35,8 +37,8 @@ start of the recipe app, and a small sample app. This page says where things are
 | Change how a recipe's web address is made from its title | [Slugs.cs](src/Shared/Slugs.cs), and [RecipeAddresses.cs](src/Recipes/RecipeAddresses.cs) for repeated titles |
 | Change what is stored about a recipe | [src/Recipes/Data](src/Recipes/Data), then add a migration as the README shows |
 | See how an app uses the login server | [samples/SampleApp/Program.cs](samples/SampleApp/Program.cs) |
-| Add a unit or integration test | [tests/LoginServer.Tests](tests/LoginServer.Tests) or [tests/Recipes.Tests](tests/Recipes.Tests) |
-| Add a test of a React page | Next to the page in [src/Recipes/web/src](src/Recipes/web/src) or [src/Shared/web](src/Shared/web), named `<Page>.test.tsx` |
+| Add a unit or integration test | [tests/LoginServer.Tests](tests/LoginServer.Tests), [tests/Recipes.Tests](tests/Recipes.Tests) or [tests/Workouts.Tests](tests/Workouts.Tests). [AppFactory.cs](tests/Recipes.Tests/AppFactory.cs) runs an app for its tests |
+| Add a test of a React page | Next to the page, in the app's `web/src` folder or in [src/Shared/web](src/Shared/web), named `<Page>.test.tsx` |
 | Add a browser test | [tests/EndToEnd.Tests](tests/EndToEnd.Tests) |
 | Check that a new page is accessible | Add it to [AccessibilityTests.cs](tests/EndToEnd.Tests/AccessibilityTests.cs) |
 | Try a change without touching real data | [tests/temporary-apps.mjs](tests/temporary-apps.mjs) |
@@ -54,8 +56,8 @@ start of the recipe app, and a small sample app. This page says where things are
   [decision 10](docs/decisions/0010-shared-code.md).
 - Every stored item gets a version 7 UUID as its ID, never a counted number or a fully random UUID. See
   [decision 7](docs/decisions/0007-version-7-ids.md).
-- `src/Recipes/wwwroot` is made by the build. Change `src/Recipes/web` instead.
-- Each new address in the recipe app's `routes.tsx` must also be listed in `src/Recipes/Program.cs`.
+- The `wwwroot` folder of the recipe and workout apps is made by the build. Change their `web` folder instead.
+- Each new address in an app's `routes.tsx` must also be listed in its `Program.cs`.
 - Tests use a real PostgreSQL in Docker, so Docker must be running.
 - Emails are printed in the login server's terminal during development, never sent.
 

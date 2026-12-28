@@ -5,7 +5,7 @@ What LifeSync is meant to become, and what is being built now. Work goes one pie
 What the three apps do comes first, and how they look comes after that. Until then, the automatic accessibility tests
 and the WCAG guidelines are enough. See [Styling](#styling).
 
-**Now:** the first version of the [workout app](#workouts), starting with the code that it shares with the recipe app.
+**Now:** the first version of the [workout app](#workouts), of which people can only sign in so far. Templates come next.
 The recipe app is built, apart from the meal plan for the week.
 
 **The order:**
@@ -122,6 +122,6 @@ Starts when all three apps do what their first versions should. This is also whe
 - **Before real users:** a way for people to delete their account and their data in every app.
 - **Before running more than one copy of an app** behind a load balancer:
   - Share the keys that protect sign-in cookies between all copies, or people are signed out at random. The login server
-    has a setting for where its keys are kept. The recipe app needs one too.
+    has a setting for where its keys are kept. The other apps need one too.
   - Count rate limits in one shared place. Each copy counts by itself now, so three copies allow three times the tries.
   - Keep waiting emails in a database. They are in memory now, so they are lost if that copy stops.
