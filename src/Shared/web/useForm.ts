@@ -1,6 +1,6 @@
 import { useRef, useState, type SubmitEvent } from "react";
 import { flushSync } from "react-dom";
-import { readReasons } from "./server";
+import { readReason } from "./server";
 
 /** Messages by the name of the field they are about. */
 export type Errors = Partial<Record<string, string>>;
@@ -35,8 +35,7 @@ async function save(thing: string, send: () => Promise<Response>): Promise<{ ans
       return `You've been signed out. Sign in again in another tab, then save the ${thing} here.`;
     }
 
-    const reasons = response.status === 400 ? await readReasons(response) : [];
-    return `The ${thing} wasn't saved. ${reasons.length > 0 ? reasons.join(" ") : "Try again in a moment."}`;
+    return `The ${thing} wasn't saved. ${await readReason(response)}`;
   } catch {
     return `The ${thing} wasn't saved, because the server can't be reached. Check your connection and try again.`;
   }

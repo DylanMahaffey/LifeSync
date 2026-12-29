@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { Page } from "./Page";
+import { readReason } from "./server";
 
 interface DeletePageProps {
   /** What is being deleted, such as "recipe". The messages use this word. */
@@ -25,7 +26,7 @@ async function remove(thing: string, send: () => Promise<Response>) {
 
     return response.status === 401
       ? `You've been signed out. Sign in again in another tab, then delete the ${thing} here.`
-      : `The ${thing} wasn't deleted. Try again in a moment.`;
+      : `The ${thing} wasn't deleted. ${await readReason(response)}`;
   } catch {
     return `The ${thing} wasn't deleted, because the server can't be reached. Check your connection and try again.`;
   }

@@ -1,7 +1,7 @@
-/** The reasons that the server gives for refusing what was sent. Empty when it doesn't give any that can be read. */
-export async function readReasons(response: Response) {
-  const answer = (await response.json().catch(() => null)) as { errors?: Record<string, string[]> } | null;
-  return Object.values(answer?.errors ?? {}).flat();
+/** Why the server refused something, in its own words. Or else what to do, when it gives no reason that can be read. */
+export async function readReason(response: Response) {
+  const answer = (response.status === 400 ? await response.json().catch(() => null) : null) as { errors?: Record<string, string[]> } | null;
+  return Object.values(answer?.errors ?? {}).flat().join(" ") || "Try again in a moment.";
 }
 
 /** Reads data from the app's own server. Null when nothing is found at the address. */
