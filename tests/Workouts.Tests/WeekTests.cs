@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Workouts.Data;
 
 namespace Workouts.Tests;
 
@@ -109,10 +112,14 @@ public class WeekTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     {
         var http = app.SignedIn();
         var only = Assert.Single(await WeekIdsAsync(http));
-        Assert.Equal(HttpStatusCode.Conflict, await DeleteAsync(http, only));
+        var refused = await http.DeleteAsync($"{Programs.Address}/weeks/{only}?today={Today:O}");
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("A program needs at least one week.", await refused.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         await AddAsync(http, ProgramEndpoints.MostWeeks - 1);
-        Assert.Equal(HttpStatusCode.Conflict, (await AddAsync(http, Today)).StatusCode);
+        refused = await AddAsync(http, Today);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("A program can have up to 52 weeks.", await refused.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal(ProgramEndpoints.MostWeeks, (await WeekIdsAsync(http)).Count);
     }
 
@@ -148,6 +155,57 @@ public class WeekTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
                 http.PutAsJsonAsync($"{Programs.Address}/weeks/{weekId}/1/numbers", numbers));
             Assert.All(responses, response => Assert.True(response.IsSuccessStatusCode, $"{response.RequestMessage}: {response.StatusCode}"));
         }
+    }
+
+    [Fact]
+    public async Task A_week_and_a_day_template_in_it_can_be_deleted_at_the_same_time()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var http = app.SignedIn();
+        await AddAsync(http, 1);
+        var weekId = (await WeekIdsAsync(http))[0];
+        var added = await http.PostAsJsonAsync("/api/days", new JsonObject { ["title"] = "Push", ["movements"] = new JsonArray("Dips") });
+        var day = (await http.GetFromJsonAsync<DayDetails>(added.Headers.Location))!;
+        var monday = await http.DayAddressAsync(1);
+        await http.PutAsJsonAsync(monday, new { dayId = day.Id });
+        var numbers = new { dayUpdatedAtUtc = day.UpdatedAtUtc, usesKilograms = true, movements = new[] { new MovementNumbers(3, []) } };
+        (await http.PutAsJsonAsync($"{monday}/numbers", numbers)).EnsureSuccessStatusCode();
+
+        // Both need these numbers. Holding on to them until both are waiting makes sure that they overlap.
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WorkoutsDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "PlannedMovements" WHERE "WeekId" = {weekId} FOR UPDATE""", cancellationToken);
+        var deletesWeek = DeleteAsync(http, weekId);
+        await WaitForAsync(1);
+        var deletesDay = http.DeleteAsync($"/api/days/{day.Id}");
+        await WaitForAsync(2);
+        await transaction.CommitAsync(cancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, await deletesWeek);
+        Assert.Equal(HttpStatusCode.NoContent, (await deletesDay).StatusCode);
+    }
+
+    /// <summary>Waits until this many requests are held up by what another one has locked.</summary>
+    private async Task WaitForAsync(int requests)
+    {
+        using var scope = app.Services.CreateScope(); // Its own connection, because a transaction keeps seeing the same activity.
+        var db = scope.ServiceProvider.GetRequiredService<WorkoutsDbContext>();
+        for (var tries = 0; tries < 100; tries++)
+        {
+            var waiting = await db.Database.SqlQuery<int>($"""
+                SELECT count(*)::int AS "Value" FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                """).SingleAsync(TestContext.Current.CancellationToken);
+            if (waiting == requests)
+            {
+                return;
+            }
+
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Fail($"There were never {requests} requests waiting.");
     }
 
     [Fact]

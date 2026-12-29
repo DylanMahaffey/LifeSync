@@ -27,7 +27,7 @@ test("starts with this week, and lists the movements of today only", async () =>
   expect(screen.getByRole("heading", { name: "Today, Wednesday" }).closest("li")?.getAttribute("aria-current")).toBe("date");
   expect(screen.getByText("Squat")).toBeTruthy();
   expect(screen.queryByText("Dips")).toBeNull();
-  expect(screen.getByRole("link", { name: "Change your program" }).getAttribute("href")).toBe("/program");
+  expect(screen.getByRole("link", { name: "Change your program" }).getAttribute("href")).toBe("/program/w1");
 });
 
 test("shows the numbers of today's movements", async () => {
@@ -63,7 +63,7 @@ test("offers to create a program when there is none", async () => {
   open("/", signedIn);
   await heading("Your workouts");
 
-  expect(screen.getByRole("link", { name: "Create a program" }).getAttribute("href")).toBe("/program");
+  expect(screen.getByRole("link", { name: "Create a program" }).getAttribute("href")).toBe("/program/w1");
   expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
 });
 
@@ -99,7 +99,7 @@ test("saves a choice right away, and a rest day too", async () => {
 
 test("saves quick choices one after the other, and shows them on the start page", async () => {
   const answers: (() => void)[] = [];
-  open("/program", signedIn, planned);
+  open("/program/w1", signedIn, planned);
   await heading("Your program");
   const usual = vi.mocked(fetch).getMockImplementation();
   vi.mocked(fetch).mockImplementation((address, request) => address === "/api/program/weeks/w1/2"

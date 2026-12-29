@@ -111,9 +111,9 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
 
     [Theory]
     [InlineData("/program")]
-    [InlineData("/program/2")]
-    [InlineData("/program/2/monday")]
-    [InlineData("/program/2/delete")]
+    [InlineData("/program/019b6a3e-7c00-7000-8000-000000000001")]
+    [InlineData("/program/019b6a3e-7c00-7000-8000-000000000001/monday")]
+    [InlineData("/program/019b6a3e-7c00-7000-8000-000000000001/delete")]
     public async Task Every_page_has_an_address(string address) =>
         Assert.Equal(HttpStatusCode.OK, (await app.SignedOut().GetAsync(address)).StatusCode);
 }

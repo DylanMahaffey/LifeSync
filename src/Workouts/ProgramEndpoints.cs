@@ -45,19 +45,18 @@ public static class ProgramEndpoints
             [.. weeks.Select(week => Describe(week, templates))]));
     }
 
-    /// <summary>Adds a copy of the last week, with its numbers. A conflict means that there are enough weeks.</summary>
-    private static async Task<Results<Ok<SavedWeek>, Conflict>> AddWeekAsync(
+    /// <summary>Adds a copy of the last week, with its numbers.</summary>
+    private static async Task<Results<Ok<SavedWeek>, ValidationProblem>> AddWeekAsync(
         TodayInput input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var (person, weekIds) = await LockWeeksAsync(db, user.GetId(), cancellationToken);
         if (weekIds.Count >= MostWeeks)
         {
-            return TypedResults.Conflict();
+            return Refuse($"A program can have up to {MostWeeks} weeks.");
         }
 
-        // Locked, so that no day template can be deleted while the days that have it are copied.
-        await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Days" WHERE "OwnerId" = {person.Id} FOR KEY SHARE""", cancellationToken);
+        await KeepTemplatesAsync(db, person, cancellationToken);
         var lastId = weekIds[^1];
         var last = await db.ProgramWeeks.AsNoTracking().Include(week => week.Days).Include(week => week.Movements)
             .AsSplitQuery().SingleAsync(week => week.Id == lastId, cancellationToken);
@@ -82,11 +81,8 @@ public static class ProgramEndpoints
         return TypedResults.Ok(new SavedWeek(added.Id));
     }
 
-    /// <summary>
-    /// The current week stays the same. When it is the one that goes, the one after it takes its place. A conflict means
-    /// that it is the only week.
-    /// </summary>
-    private static async Task<Results<NoContent, NotFound, Conflict>> DeleteWeekAsync(
+    /// <summary>The current week stays the same. When it is the one that goes, the one after it takes its place.</summary>
+    private static async Task<Results<NoContent, NotFound, ValidationProblem>> DeleteWeekAsync(
         Guid weekId, [CloseToNow] DateOnly today, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -99,8 +95,10 @@ public static class ProgramEndpoints
 
         if (weekIds.Count == 1)
         {
-            return TypedResults.Conflict();
+            return Refuse("A program needs at least one week.");
         }
+
+        await KeepTemplatesAsync(db, person, cancellationToken);
 
         var current = FindCurrent(person, weekIds.Count, today);
         StartSoThat(person, index < current ? current - 1 : current, today);
@@ -220,6 +218,16 @@ public static class ProgramEndpoints
             .SingleAsync(cancellationToken);
         return (person, await OwnInOrder(db, ownerId).Select(week => week.Id).ToListAsync(cancellationToken));
     }
+
+    /// <summary>
+    /// Locks the person's day templates, so that none can be deleted until this is done. Deleting one also deletes days and
+    /// numbers, which would get in the way of copying or deleting those of a week.
+    /// </summary>
+    private static Task<int> KeepTemplatesAsync(WorkoutsDbContext db, Person person, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Days" WHERE "OwnerId" = {person.Id} FOR KEY SHARE""", cancellationToken);
+
+    private static ValidationProblem Refuse(string reason) =>
+        TypedResults.ValidationProblem(new Dictionary<string, string[]> { [nameof(ProgramDetails.Weeks)] = [reason] });
 
     /// <summary>The place of the week that this date is in, from 0. findPlace in web/src/program.ts counts the same way.</summary>
     private static int FindCurrent(Person person, int weeks, DateOnly today)

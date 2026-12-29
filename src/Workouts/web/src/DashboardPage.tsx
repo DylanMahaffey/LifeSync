@@ -4,7 +4,7 @@ import { useBegin } from "./BeginPage";
 import { useToday } from "./dates";
 import { MovementList } from "./DayTemplates";
 import { describeNumbers } from "./numbers";
-import { findDay, findPlace, weekdays, weekOf } from "./program";
+import { findDay, findPlace, weekAddress, weekdays, weekOf } from "./program";
 import { planWorkout, type loadStart, type WorkoutContent } from "./workouts";
 
 /** This week, with today's movements and their numbers. A program of only rest days counts as having no program yet. */
@@ -14,8 +14,10 @@ export function DashboardPage() {
   const date = useToday();
   const place = findPlace(program, date);
   const today = findDay(program, place);
-  const planned = weeks[weekOf(place)]?.days.map(({ dayId }) => days.find(({ id }) => id === dayId)) ?? [];
-  const hasProgram = weeks.some((week) => week.days.some(({ dayId }) => dayId !== ""));
+  const week = weeks[weekOf(place)];
+  const planned = week?.days.map(({ dayId }) => days.find(({ id }) => id === dayId)) ?? [];
+  const programAddress = week ? weekAddress(week.id) : "/program";
+  const hasProgram = weeks.some(({ days: each }) => each.some(({ dayId }) => dayId !== ""));
   const open = workouts.find(({ isFinished }) => !isFinished);
   const done = workouts.filter((workout) => workout.isFinished && workout.date === date);
   const workout = done.length === 0 ? planWorkout(program, today?.dayId ?? "", date) : null;
@@ -47,10 +49,10 @@ export function DashboardPage() {
         </ol>
       ) : <p>You don't have a program yet. It says what you do on each day of the week.</p>}
       <div className="actions">
-        {!hasProgram && <Link className="button" to="/program">Create a program</Link>}
+        {!hasProgram && <Link className="button" to={programAddress}>Create a program</Link>}
         {!open && <Link className="button secondary" to="/workouts/begin">{workout ? "Begin a different workout" : "Begin a workout"}</Link>}
         <Link className="button secondary" to="/workouts/new">Log a finished workout</Link>
-        {hasProgram && <Link className="button secondary" to="/program">Change your program</Link>}
+        {hasProgram && <Link className="button secondary" to={programAddress}>Change your program</Link>}
         {workouts.length > 0 && <Link to="/workouts">Past workouts</Link>}
       </div>
     </Page>

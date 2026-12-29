@@ -31,7 +31,7 @@ export function NumbersPage() {
       day={day}
       numbers={planned.numbers}
       startsInKilograms={program.usesKilograms}
-      back={weekAddress(index)}
+      back={weekAddress(week.id)}
       send={(...content) => saveNumbers(week.id, weekday, ...content)}
     />
   );

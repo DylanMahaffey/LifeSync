@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { field, heading, open, press, push, savedProgram, savedWeeks, sent, signedIn, type } from "./testApp";
 
@@ -79,7 +79,7 @@ test("shows one week at a time, first the current one", async () => {
 test("adds a week after the choices before it are saved, and opens it", async () => {
   const saved: string[] = [];
   let finishChoice = () => { /* Set when the choice is sent. */ };
-  open("/program/1", signedIn, { ...program, "/api/program": () => savedWeeks("2026-12-21", ...weeks, ...(saved.includes("add") ? [[]] : []))(), "/api/program/weeks": () => {
+  open("/program/w1", signedIn, { ...program, "/api/program": () => savedWeeks("2026-12-21", ...weeks, ...(saved.includes("add") ? [[]] : []))(), "/api/program/weeks": () => {
     saved.push("add");
     return Response.json({ id: "w4" });
   } });
@@ -103,7 +103,7 @@ test("adds a week after the choices before it are saved, and opens it", async ()
 
 test("makes another week the current one, and says so", async () => {
   let start = "2026-12-21";
-  open("/program/3", signedIn, { ...program, "/api/program": () => savedWeeks(start, ...weeks)(), "/api/program/current": () => {
+  open("/program/w3", signedIn, { ...program, "/api/program": () => savedWeeks(start, ...weeks)(), "/api/program/current": () => {
     start = "2026-12-14";
     return Response.json({ id: "w3" });
   } });
@@ -125,6 +125,68 @@ test("says so when a week can't be added", async () => {
   expect(document.title).toContain("Error: ");
 });
 
+test("opens the new week when another tab changed the weeks in the meantime", async () => {
+  let ids = ["a"];
+  open("/program", signedIn, {
+    "/api/program": () => Response.json({ usesKilograms: false, start: "2026-12-28", weeks: ids.map((id) => ({ id, days: [] })) }),
+    "/api/program/weeks": () => {
+      ids = ["a", "other", "new"];
+      return Response.json({ id: "new" });
+    },
+  });
+  await heading("Your program");
+  press("Add a week");
+
+  await heading("Your program: week 3");
+});
+
+test("deletes the week that was on the page, also when another tab changed the weeks in the meantime", async () => {
+  let ids = ["a", "b", "c", "d"];
+  open("/program/c", signedIn, { "/api/program": () => Response.json({ usesKilograms: false, start: "2026-12-28", weeks: ids.map((id) => ({ id, days: [] })) }), "/api/program/weeks/c?today=2026-12-30": () => new Response(null, { status: 204 }) });
+  await heading("Your program: week 3");
+  ids = ["b", "c", "d"];
+  fireEvent.click(screen.getByRole("link", { name: "Delete week 3" }));
+
+  await heading("Delete week 2?"); // The same week, which is now in another place.
+  press("Delete week");
+  await heading("Your program: week 1");
+  expect(vi.mocked(fetch).mock.calls).toContainEqual(["/api/program/weeks/c?today=2026-12-30", { method: "DELETE" }]);
+});
+
+test("doesn't open the numbers of another week when the one on the page is gone", async () => {
+  let weeksNow = weeks;
+  open("/program/0", signedIn, { ...program, "/api/program": () => Response.json({ usesKilograms: false, start: "2026-12-21", weeks: weeksNow.map((days) => ({ id: String(weeks.indexOf(days)), days: days.map(({ dayId }) => ({ weekday: 1, dayId, numbers: [] })) })) }) });
+  await heading("Your program: week 1");
+  weeksNow = weeks.slice(1);
+  fireEvent.click(screen.getByRole("link", { name: "Set the numbers for Monday" }));
+
+  await heading("Page not found");
+});
+
+test("says why a week can't be deleted or added", async () => {
+  const refuse = (reason: string) => () => Response.json({ errors: { weeks: [reason] } }, { status: 400 });
+  open("/program/w3", signedIn, { ...program, "/api/program/weeks": refuse("No more weeks."), "/api/program/weeks/w3?today=2026-12-30": refuse("Not the last one.") });
+  await heading("Your program: week 3");
+  press("Add a week");
+  expect((await screen.findByRole("alert")).textContent).toBe("The week wasn't saved. No more weeks.");
+
+  fireEvent.click(screen.getByRole("link", { name: "Delete week 3" }));
+  await heading("Delete week 3?");
+  press("Delete week");
+  expect((await screen.findByRole("alert")).textContent).toBe("The week wasn't deleted. Not the last one.");
+});
+
+test("keeps the week that was left open when the next one starts, and marks the new current week", async () => {
+  open("/program", signedIn, program);
+  await screen.findByRole("heading", { name: "Week 2 of 3, the current week" });
+
+  vi.setSystemTime(new Date(2027, 0, 4, 8));
+  act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+  expect(await screen.findByRole("link", { name: "Week 3 (now)" })).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your program: week 2");
+  expect(screen.getByRole("button", { name: "Make this the current week" })).toBeTruthy();
+});
+
 test("offers no more weeks than the server allows", async () => {
   open("/program", signedIn, { "/api/program": savedWeeks("2026-12-28", ...Array.from({ length: 52 }, () => [])) });
   await heading("Your program: week 1");
@@ -133,11 +195,11 @@ test("offers no more weeks than the server allows", async () => {
 });
 
 test("deletes a week", async () => {
-  open("/program/3", signedIn, { ...program, "/api/program/weeks/w3?today=2026-12-30": () => new Response(null, { status: 204 }) });
+  open("/program/w3", signedIn, { ...program, "/api/program/weeks/w3?today=2026-12-30": () => new Response(null, { status: 204 }) });
   await heading("Your program: week 3");
   fireEvent.click(screen.getByRole("link", { name: "Delete week 3" }));
   await heading("Delete week 3?");
-  expect(screen.getByRole("link", { name: "Cancel" }).getAttribute("href")).toBe("/program/3");
+  expect(screen.getByRole("link", { name: "Cancel" }).getAttribute("href")).toBe("/program/w3");
   press("Delete week");
 
   await heading("Your program: week 2");
@@ -145,17 +207,33 @@ test("deletes a week", async () => {
 });
 
 test("has no page to delete the only week", async () => {
-  open("/program/1/delete", signedIn);
+  open("/program/w1/delete", signedIn);
   await heading("Page not found");
 });
 
-test.each(["/program/0", "/program/4", "/program/02", "/program/monday", "/program/4/delete"])("shows that %s doesn't exist", async (address) => {
-  open(address, signedIn, program);
+test("has no page to delete a week that doesn't exist", async () => {
+  open("/program/w4/delete", signedIn, program);
   await heading("Page not found");
+});
+
+test.each(["/program", "/program/w4", "/program/monday"])("opens the current week at %s, and takes its place for Back", async (address) => {
+  const router = open(address, signedIn, program);
+  await heading("Your program: week 2");
+
+  expect([router.state.location.pathname, router.state.historyAction]).toEqual(["/program/w2", "REPLACE"]);
+});
+
+test("goes back from the program to the start page", async () => {
+  const router = open("/", signedIn, program);
+  fireEvent.click(await screen.findByRole("link", { name: "Change your program" }));
+  await heading("Your program: week 2");
+
+  await act(() => router.navigate(-1));
+  await heading("Your workouts");
 });
 
 test("saves the numbers of a day in the week that was open, and goes back to it", async () => {
-  open("/program/3", signedIn, { ...program, "/api/program/weeks/w3/3/numbers": () => Response.json({ id: "2" }) });
+  open("/program/w3", signedIn, { ...program, "/api/program/weeks/w3/3/numbers": () => Response.json({ id: "2" }) });
   fireEvent.click(await screen.findByRole("link", { name: "Set the numbers for Wednesday" }));
   await heading("Wednesday of week 3: Leg day");
   type("Sets", "4");
@@ -166,7 +244,7 @@ test("saves the numbers of a day in the week that was open, and goes back to it"
 });
 
 test("goes back to the same week after changing the day templates", async () => {
-  open("/program/3", signedIn, program);
+  open("/program/w3", signedIn, program);
   for (const [link, page] of [["Create a day template", "Create a day template"], ["Edit Push A", "Edit Push A"], ["Delete Push A", "Delete Push A?"]] as const) {
     fireEvent.click(await screen.findByRole("link", { name: link }));
     await heading(page);

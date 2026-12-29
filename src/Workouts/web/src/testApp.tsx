@@ -25,7 +25,9 @@ export function open(address: string, me: Answer, answers: Record<string, Answer
   const all: Record<string, Answer> = { "/api/me": me, "/api/movements": () => Response.json(["Bulgarian split squat"]), "/api/days": () => Response.json([push]), "/api/program": savedProgram(), "/api/workouts": () => Response.json([]), "/api/days/1": () => Response.json(push), ...answers };
   vi.stubGlobal("fetch", vi.fn((url: string, request?: RequestInit) =>
     Promise.resolve().then(() => all[url]?.(request) ?? new Response(null, { status: 404 }))));
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [address] })} />);
+  const router = createMemoryRouter(routes, { initialEntries: [address] });
+  render(<RouterProvider router={router} />);
+  return router;
 }
 
 export const heading = (name: string) => screen.findByRole("heading", { level: 1, name });

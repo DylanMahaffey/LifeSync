@@ -4,16 +4,19 @@ import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
 import { Page } from "@lifesync/shared/Page";
 import { useForm, type Errors } from "@lifesync/shared/useForm";
 import { useRef, useState } from "react";
-import { Link, useLoaderData, useNavigate, useRevalidator } from "react-router";
+import { Link, Navigate, useLoaderData, useNavigate, useRevalidator } from "react-router";
 import { dayChoices } from "./days";
 import { DayTemplates } from "./DayTemplates";
 import { addWeek, deleteWeek, mostWeeks, numbersAddress, saveChoice, setCurrentWeek, useWeek, weekAddress, weekdays, type Program, type Week } from "./program";
 
-/** Where people build their weeks, one at a time, out of day templates that they make on the same page. */
+/**
+ * Where people build their weeks, one at a time, out of day templates that they make on the same page. When the week has
+ * been deleted, such as in another tab, it opens the current one.
+ */
 export function ProgramPage() {
   const program = useLoaderData<Program>();
   const shown = useWeek(program);
-  return shown ? <WeekPage key={shown.week.id} program={program} {...shown} /> : <NotFoundPage />;
+  return shown ? <WeekPage key={shown.week.id} program={program} {...shown} /> : <Navigate to="/program" replace />;
 }
 
 interface WeekPageProps {
@@ -37,9 +40,9 @@ function WeekPage({ program: { days, weeks }, week, index, current }: WeekPagePr
     thing: "week",
     check: (button) => ({ content: button }),
     send: (button) => button === "add" ? addWeek() : setCurrentWeek(week.id),
-    onSaved: async (_, button) => {
+    onSaved: async (answer, button) => {
       if (button === "add") {
-        await navigate(weekAddress(weeks.length));
+        await navigate(weekAddress((answer as { id: string }).id));
       } else {
         await revalidate();
         title.current?.focus(); // Because the button is gone.
@@ -72,7 +75,7 @@ function WeekPage({ program: { days, weeks }, week, index, current }: WeekPagePr
             <nav aria-label="Weeks">
               <ul className="weeks">
                 {weeks.map(({ id }, place) => (
-                  <li key={id}><Link to={weekAddress(place)} aria-current={place === index ? "page" : undefined}>Week {place + 1}{place === current && " (now)"}</Link></li>
+                  <li key={id}><Link to={weekAddress(id)} aria-current={place === index ? "page" : undefined}>Week {place + 1}{place === current && " (now)"}</Link></li>
                 ))}
               </ul>
             </nav>
@@ -86,7 +89,7 @@ function WeekPage({ program: { days, weeks }, week, index, current }: WeekPagePr
             {weekdays.map((name, weekday) => (
               <div key={name}>
                 <Choice name={name} label={name} error={errors[name]} value={chosen[weekday] ?? ""} choices={choices} onChange={(dayId) => { void choose(weekday, name, dayId); }} />
-                {chosen[weekday] && <Link to={numbersAddress(index, weekday)} aria-label={`Set the numbers for ${name}`}>Set the numbers</Link>}
+                {chosen[weekday] && <Link to={numbersAddress(week.id, weekday)} aria-label={`Set the numbers for ${name}`}>Set the numbers</Link>}
               </div>
             ))}
           </div>
@@ -96,7 +99,7 @@ function WeekPage({ program: { days, weeks }, week, index, current }: WeekPagePr
             <div className="actions">
               {!isCurrent && <button className="button secondary" value="current" disabled={saving}>Make this the current week</button>}
               {weeks.length < mostWeeks && <button className="button secondary" value="add" disabled={saving}>Add a week</button>}
-              {hasMore && <Link to={`${weekAddress(index)}/delete`}>Delete week {number}</Link>}
+              {hasMore && <Link to={`${weekAddress(week.id)}/delete`}>Delete week {number}</Link>}
             </div>
             {weeks.length < mostWeeks && <p>A new week starts as a copy of {hasMore ? "the last one" : "this one"}, with its numbers.</p>}
           </form>
@@ -116,7 +119,7 @@ export function DeleteWeekPage() {
 
   const { week, index } = shown;
   return (
-    <DeletePage thing="week" title={`week ${String(index + 1)}`} send={() => deleteWeek(week.id)} next="/program" back={weekAddress(index)}>
+    <DeletePage thing="week" title={`week ${String(index + 1)}`} send={() => deleteWeek(week.id)} next="/program" back={weekAddress(week.id)}>
       <p>Its sets, reps and weights are deleted too. Any weeks after it move up. Your day templates and past workouts stay.</p>
     </DeletePage>
   );

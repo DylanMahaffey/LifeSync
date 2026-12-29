@@ -156,13 +156,17 @@ public class WorkoutsTests(Apps apps)
         await Expect(page.Locator(".week > li > p")).ToHaveTextAsync(Enumerable.Repeat("Push A", 7));
         await Apps.FitsPhoneAsync(page);
 
-        await page.GotoAsync($"{apps.WorkoutsUrl}/program/2");
+        await page.GotoAsync($"{apps.WorkoutsUrl}/program");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Week 2" }).ClickAsync();
         await PressAsync(page, "Make this the current week");
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Week 2 of 2, the current week" })).ToBeFocusedAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
         await Expect(page.Locator(".week > li > p")).ToHaveTextAsync(Enumerable.Repeat("Push B", 7));
 
-        await page.GotoAsync($"{apps.WorkoutsUrl}/program/1/delete");
+        await page.GotoAsync($"{apps.WorkoutsUrl}/program");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Week 1" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Delete week 1" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Delete week 1?" })).ToBeFocusedAsync();
         await Apps.FitsPhoneAsync(page);
         await PressAsync(page, "Delete week");
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Your week" })).ToBeVisibleAsync();

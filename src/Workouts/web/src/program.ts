@@ -1,7 +1,7 @@
 import { sendJson } from "@lifesync/shared/server";
 import { getOwnJson } from "@lifesync/shared/user";
-import { useLocation, useParams, type LoaderFunctionArgs } from "react-router";
-import { countDays, writeDate } from "./dates";
+import { replace, useLocation, useParams, type LoaderFunctionArgs } from "react-router";
+import { countDays, useToday, writeDate } from "./dates";
 import { loadDay, loadDays, type Day } from "./days";
 import type { Numbers } from "./numbers";
 
@@ -39,11 +39,11 @@ export interface Program extends Schedule {
 /** What the server sends. It leaves out rest days. */
 type SavedSchedule = Omit<Schedule, "weeks"> & { weeks: { id: string; days: (PlannedDay & { weekday: number })[] }[] };
 
-/** The page of a week, such as /program/2. */
-export const weekAddress = (index: number) => `/program/${String(index + 1)}`;
+/** The page of a week. It has the ID, because the week's number changes when an earlier week is deleted. */
+export const weekAddress = (weekId: string) => `/program/${encodeURIComponent(weekId)}`;
 
-/** The page with the numbers of a day, such as /program/2/monday. */
-export const numbersAddress = (week: number, weekday: number) => `${weekAddress(week)}/${weekdays[weekday]?.toLowerCase() ?? ""}`;
+/** The page with the numbers of a day of a week, such as monday. */
+export const numbersAddress = (weekId: string, weekday: number) => `${weekAddress(weekId)}/${weekdays[weekday]?.toLowerCase() ?? ""}`;
 
 let lastSave: Promise<unknown> = Promise.resolve();
 
@@ -95,11 +95,21 @@ export const weekOf = (place: number) => Math.floor(place / 7);
 
 export const findDay = ({ weeks }: Schedule, place: number) => weeks[weekOf(place)]?.days[place % 7];
 
-/** The week that the address is about, or else the current one. Null when there is no such week. */
+/**
+ * Goes on to the page of the current week, which then stays open, also when the next week starts. It replaces the address,
+ * or Back would only lead here again. So link to the week's own page instead, or that page replaces the one with the link.
+ */
+export async function openCurrentWeek({ context }: LoaderFunctionArgs) {
+  const schedule = await loadSchedule(context);
+  const week = schedule.weeks[weekOf(findPlace(schedule, writeDate(new Date())))];
+  return week ? replace(weekAddress(week.id)) : null; // There are no weeks when nobody is signed in.
+}
+
+/** The week that the address is about. Null when there is no such week. */
 export function useWeek(program: Program) {
-  const { week: number } = useParams();
-  const current = weekOf(findPlace(program, writeDate(new Date())));
-  const index = number === undefined ? current : program.weeks.findIndex((_, place) => String(place + 1) === number);
+  const { week: opened } = useParams();
+  const current = weekOf(findPlace(program, useToday()));
+  const index = program.weeks.findIndex(({ id }) => id === opened);
   const week = program.weeks[index];
   return week ? { week, index, current } : null;
 }
