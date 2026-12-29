@@ -5,8 +5,10 @@ import { AddDayPage, DeleteDayPage, EditDayPage } from "./dayPages";
 import { loadDay, loadDays, loadMovements } from "./days";
 import { LogPage } from "./LogPage";
 import { NumbersPage } from "./NumbersPage";
-import { loadDayInProgram, loadProgram, openCurrentWeek } from "./program";
+import { loadProgram, openCurrentWeek } from "./program";
 import { DeleteWeekPage, ProgramPage } from "./ProgramPage";
+import { AddProgramPage, DeleteProgramPage, ProgramsPage, RenameProgramPage } from "./programPages";
+import { loadDayInPrograms, loadPrograms, loadSavedProgram } from "./programs";
 import { AddWorkoutPage, DeleteWorkoutPage, EditWorkoutPage, WorkoutPage, WorkoutsPage } from "./workoutPages";
 import { loadOpenWorkout, loadStart, loadWorkout, loadWorkouts } from "./workouts";
 
@@ -22,6 +24,10 @@ export const routes = appRoutes(app, [
   { path: "program/:week", loader: loadProgram, Component: ProgramPage },
   { path: "program/:week/delete", loader: loadProgram, Component: DeleteWeekPage },
   { path: "program/:week/:weekday", loader: loadProgram, Component: NumbersPage },
+  { path: "programs", loader: loadPrograms, Component: ProgramsPage },
+  { path: "programs/new", loader: loadPrograms, Component: AddProgramPage },
+  { path: "programs/:id/edit", loader: loadSavedProgram, Component: RenameProgramPage },
+  { path: "programs/:id/delete", loader: loadSavedProgram, Component: DeleteProgramPage },
   {
     id: "movements", // Loads what the forms suggest.
     loader: loadMovements,
@@ -33,7 +39,7 @@ export const routes = appRoutes(app, [
       { path: "workouts/:id/edit", loader: loadWorkout, Component: EditWorkoutPage },
     ],
   },
-  { path: "days/:id/delete", loader: loadDayInProgram, Component: DeleteDayPage },
+  { path: "days/:id/delete", loader: loadDayInPrograms, Component: DeleteDayPage },
   { path: "workouts", loader: loadWorkouts, Component: WorkoutsPage },
   { path: "workouts/begin", loader: loadStart, Component: BeginPage },
   { path: "workouts/:id", loader: loadWorkout, Component: WorkoutPage },

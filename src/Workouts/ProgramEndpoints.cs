@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Data;
 using System.Security.Claims;
 using LifeSync;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -8,7 +9,7 @@ using Workouts.Data;
 
 namespace Workouts;
 
-/// <summary>Reads and changes the weeks of someone's program, and their sets, reps and weights. People only ever reach their own.</summary>
+/// <summary>Reads and changes the weeks of someone's programs, and their sets, reps and weights. People only ever reach their own.</summary>
 public static class ProgramEndpoints
 {
     /// <summary>The limit is the same as in web/src/program.ts. Change both together.</summary>
@@ -25,6 +26,7 @@ public static class ProgramEndpoints
         program.MapPut("/current", SetCurrentWeekAsync);
         program.MapPost("/weeks", AddWeekAsync);
         var week = program.MapGroup("/weeks/{weekId:guid}");
+        week.MapGet("/", GetByWeekAsync);
         week.MapDelete("/", DeleteWeekAsync);
         week.MapPut("/{weekday:int:range(1,7)}", ChooseAsync);
         week.MapDelete("/{weekday:int:range(1,7)}", RestAsync);
@@ -32,50 +34,64 @@ public static class ProgramEndpoints
             .WithMetadata(new RequestSizeLimitAttribute(LargestRequest));
     }
 
+    /// <summary>The current program.</summary>
     private static async Task<Ok<ProgramDetails>> GetAsync(
-        ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
+        ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken) =>
+        TypedResults.Ok((await DescribeAsync(Own(db, user).Where(program => program.IsCurrent), user, db, cancellationToken))!);
+
+    /// <summary>The program that has this week, with all of its weeks.</summary>
+    private static async Task<Results<Ok<ProgramDetails>, NotFound>> GetByWeekAsync(
+        Guid weekId, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken) =>
+        await DescribeAsync(WithWeek(db, user, weekId), user, db, cancellationToken) is { } program
+            ? TypedResults.Ok(program)
+            : TypedResults.NotFound();
+
+    private static async Task<ProgramDetails?> DescribeAsync(
+        IQueryable<SavedProgram> programs, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
+        // Every query sees the same moment, also when the person switches to another program in between.
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         var ownerId = user.GetId();
         var person = await db.People.AsNoTracking().SingleAsync(person => person.Id == ownerId, cancellationToken);
-        var weeks = await OwnInOrder(db, ownerId).AsNoTracking().Include(week => week.Days).Include(week => week.Movements)
-            .AsSplitQuery().ToListAsync(cancellationToken);
+        var program = await programs.AsNoTracking()
+            .Include(program => program.Weeks.OrderBy(week => week.Id)).ThenInclude(week => week.Days)
+            .Include(program => program.Weeks.OrderBy(week => week.Id)).ThenInclude(week => week.Movements)
+            .AsSplitQuery().SingleOrDefaultAsync(cancellationToken);
         var templates = await db.Days.Where(template => template.OwnerId == ownerId)
             .ToDictionaryAsync(template => template.Id, template => template.MovementIds, cancellationToken);
-        return TypedResults.Ok(new ProgramDetails(person.UsesKilograms, person.ProgramStart,
-            [.. weeks.Select(week => Describe(week, templates))]));
+        return program is null ? null : new(program.Id, program.Name, program.IsCurrent, person.UsesKilograms, person.ProgramStart,
+            [.. program.Weeks.Select(week => Describe(week, templates))]);
     }
 
-    /// <summary>Adds a copy of the last week, with its numbers.</summary>
-    private static async Task<Results<Ok<SavedWeek>, ValidationProblem>> AddWeekAsync(
-        TodayInput input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
+    /// <summary>Adds a copy of the last week, with its numbers. The current week stays the same.</summary>
+    private static async Task<Results<Ok<SavedWeek>, NotFound, ValidationProblem>> AddWeekAsync(
+        NewWeekInput input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var (person, weekIds) = await LockWeeksAsync(db, user.GetId(), cancellationToken);
-        if (weekIds.Count >= MostWeeks)
+        var person = await db.LockPersonAsync(user.GetId(), cancellationToken);
+        var program = await LoadAsync(Own(db, user).Where(program => program.Id == input.ProgramId), cancellationToken);
+        if (program is null)
         {
-            return Refuse($"A program can have up to {MostWeeks} weeks.");
+            return TypedResults.NotFound();
         }
 
-        await KeepTemplatesAsync(db, person, cancellationToken);
-        var lastId = weekIds[^1];
+        if (program.Weeks.Count >= MostWeeks)
+        {
+            return Refusals.Because($"A program can have up to {MostWeeks} weeks.");
+        }
+
+        await db.KeepTemplatesAsync(person.Id, cancellationToken);
+        var lastId = program.Weeks[^1].Id;
         var last = await db.ProgramWeeks.AsNoTracking().Include(week => week.Days).Include(week => week.Movements)
             .AsSplitQuery().SingleAsync(week => week.Id == lastId, cancellationToken);
-        var added = new ProgramWeek
-        {
-            OwnerId = person.Id,
-            Days = [.. last.Days.Select(day => new ProgramDay { Weekday = day.Weekday, DayTemplateId = day.DayTemplateId })],
-            Movements = [.. last.Movements.Select(movement => new PlannedMovement
-            {
-                Weekday = movement.Weekday,
-                DayTemplateId = movement.DayTemplateId,
-                MovementId = movement.MovementId,
-                Repeat = movement.Repeat,
-                Sets = movement.Sets,
-                Targets = movement.Targets,
-            })],
-        };
+        var added = last.Copy(Guid.CreateVersion7());
+        added.ProgramId = program.Id;
         db.Add(added);
-        StartSoThat(person, FindCurrent(person, weekIds.Count, input.Today!.Value), input.Today.Value);
+        if (program.IsCurrent)
+        {
+            StartSoThat(person, FindCurrent(person, program.Weeks.Count, input.Today!.Value), input.Today.Value);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.Ok(new SavedWeek(added.Id));
@@ -86,43 +102,53 @@ public static class ProgramEndpoints
         Guid weekId, [CloseToNow] DateOnly today, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var (person, weekIds) = await LockWeeksAsync(db, user.GetId(), cancellationToken);
-        var index = weekIds.IndexOf(weekId);
-        if (index < 0)
+        var person = await db.LockPersonAsync(user.GetId(), cancellationToken);
+        var program = await LoadAsync(WithWeek(db, user, weekId), cancellationToken);
+        if (program is null)
         {
             return TypedResults.NotFound();
         }
 
-        if (weekIds.Count == 1)
+        if (program.Weeks.Count == 1)
         {
-            return Refuse("A program needs at least one week.");
+            return Refusals.Because("A program needs at least one week.");
         }
 
-        await KeepTemplatesAsync(db, person, cancellationToken);
+        await db.KeepTemplatesAsync(person.Id, cancellationToken);
+        if (program.IsCurrent)
+        {
+            var current = FindCurrent(person, program.Weeks.Count, today);
+            StartSoThat(person, program.Weeks.FindIndex(week => week.Id == weekId) < current ? current - 1 : current, today);
+        }
 
-        var current = FindCurrent(person, weekIds.Count, today);
-        StartSoThat(person, index < current ? current - 1 : current, today);
         await db.SaveChangesAsync(cancellationToken);
         await db.ProgramWeeks.Where(week => week.Id == weekId).ExecuteDeleteAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
     }
 
-    private static async Task<Results<Ok<SavedWeek>, NotFound>> SetCurrentWeekAsync(
+    /// <summary>Only for the current program. Switching to another one is up to SavedProgramEndpoints.</summary>
+    private static async Task<Results<Ok<SavedWeek>, NotFound, ValidationProblem>> SetCurrentWeekAsync(
         CurrentWeekInput input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var (person, weekIds) = await LockWeeksAsync(db, user.GetId(), cancellationToken);
-        var index = weekIds.IndexOf(input.WeekId!.Value);
-        if (index < 0)
+        var person = await db.LockPersonAsync(user.GetId(), cancellationToken);
+        var weekId = input.WeekId!.Value;
+        var program = await LoadAsync(WithWeek(db, user, weekId), cancellationToken);
+        if (program is null)
         {
             return TypedResults.NotFound();
         }
 
-        StartSoThat(person, index, input.Today!.Value);
+        if (!program.IsCurrent)
+        {
+            return Refusals.Because("You have switched to another program. Reload this page to switch back.");
+        }
+
+        StartSoThat(person, program.Weeks.FindIndex(week => week.Id == weekId), input.Today!.Value);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Ok(new SavedWeek(weekIds[index]));
+        return TypedResults.Ok(new SavedWeek(weekId));
     }
 
     // Someone else's week or day template looks the same as one that doesn't exist.
@@ -135,7 +161,7 @@ public static class ProgramEndpoints
     private static async Task<Results<NoContent, NotFound>> RestAsync(
         Guid weekId, int weekday, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
-        if (!await OwnInOrder(db, user.GetId()).AnyAsync(week => week.Id == weekId, cancellationToken))
+        if (!await WithWeek(db, user, weekId).AnyAsync(cancellationToken))
         {
             return TypedResults.NotFound();
         }
@@ -152,8 +178,8 @@ public static class ProgramEndpoints
         Guid weekId, int weekday, NumbersInput input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var (person, weekIds) = await LockWeeksAsync(db, user.GetId(), cancellationToken);
-        if (!weekIds.Contains(weekId))
+        var person = await db.LockPersonAsync(user.GetId(), cancellationToken);
+        if (!await WithWeek(db, user, weekId).AnyAsync(cancellationToken))
         {
             return TypedResults.Conflict();
         }
@@ -204,30 +230,18 @@ public static class ProgramEndpoints
     private static MovementNumbers Describe(PlannedMovement? planned) => new(planned?.Sets,
         [.. (planned?.Targets ?? []).Select(TargetNumbers.From)]);
 
-    private static IQueryable<ProgramWeek> OwnInOrder(WorkoutsDbContext db, Guid ownerId) =>
-        db.ProgramWeeks.Where(week => week.OwnerId == ownerId).OrderBy(week => week.Id);
-
-    /// <summary>
-    /// Locks the person, so that two changes to their weeks at the same time wait for each other. Always do this before
-    /// locking anything else, or two changes could each wait for what the other has locked.
-    /// </summary>
-    private static async Task<(Person Person, List<Guid> WeekIds)> LockWeeksAsync(
-        WorkoutsDbContext db, Guid ownerId, CancellationToken cancellationToken)
+    internal static IQueryable<SavedProgram> Own(WorkoutsDbContext db, ClaimsPrincipal user)
     {
-        var person = await db.People.FromSql($"""SELECT * FROM "People" WHERE "Id" = {ownerId} FOR UPDATE""")
-            .SingleAsync(cancellationToken);
-        return (person, await OwnInOrder(db, ownerId).Select(week => week.Id).ToListAsync(cancellationToken));
+        var ownerId = user.GetId();
+        return db.Programs.Where(program => program.OwnerId == ownerId);
     }
 
-    /// <summary>
-    /// Locks the person's day templates, so that none can be deleted until this is done. Deleting one also deletes days and
-    /// numbers, which would get in the way of copying or deleting those of a week.
-    /// </summary>
-    private static Task<int> KeepTemplatesAsync(WorkoutsDbContext db, Person person, CancellationToken cancellationToken) =>
-        db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Days" WHERE "OwnerId" = {person.Id} FOR KEY SHARE""", cancellationToken);
+    private static IQueryable<SavedProgram> WithWeek(WorkoutsDbContext db, ClaimsPrincipal user, Guid weekId) =>
+        Own(db, user).Where(program => program.Weeks.Any(week => week.Id == weekId));
 
-    private static ValidationProblem Refuse(string reason) =>
-        TypedResults.ValidationProblem(new Dictionary<string, string[]> { [nameof(ProgramDetails.Weeks)] = [reason] });
+    /// <summary>Loads a program with its weeks in order, without what is in them.</summary>
+    internal static Task<SavedProgram?> LoadAsync(IQueryable<SavedProgram> programs, CancellationToken cancellationToken) =>
+        programs.AsNoTracking().Include(program => program.Weeks.OrderBy(week => week.Id)).SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>The place of the week that this date is in, from 0. findPlace in web/src/program.ts counts the same way.</summary>
     private static int FindCurrent(Person person, int weeks, DateOnly today)
@@ -237,7 +251,7 @@ public static class ProgramEndpoints
     }
 
     /// <summary>Changes when the program started, so that the week at this place is the current one.</summary>
-    private static void StartSoThat(Person person, int current, DateOnly today) =>
+    internal static void StartSoThat(Person person, int current, DateOnly today) =>
         person.ProgramStart = MondayOf(today).AddDays(-7 * current);
 
     private static DateOnly MondayOf(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
@@ -245,8 +259,9 @@ public static class ProgramEndpoints
 
 public sealed record ProgramDayInput([Required] Guid? DayId);
 
-/// <summary>The start is a Monday on which the first week started.</summary>
-public sealed record ProgramDetails(bool UsesKilograms, DateOnly Start, IReadOnlyList<WeekDetails> Weeks);
+/// <summary>The start is a Monday on which the first week started. It only says something about the current program.</summary>
+public sealed record ProgramDetails(
+    Guid Id, string Name, bool IsCurrent, bool UsesKilograms, DateOnly Start, IReadOnlyList<WeekDetails> Weeks);
 
 /// <summary>Only has the workout days. The others are rest days.</summary>
 public sealed record WeekDetails(Guid Id, IReadOnlyList<ProgramDayDetails> Days);

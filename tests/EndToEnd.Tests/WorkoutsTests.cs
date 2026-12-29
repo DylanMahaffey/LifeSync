@@ -63,7 +63,7 @@ public class WorkoutsTests(Apps apps)
         await page.GotoAsync($"{apps.WorkoutsUrl}/sign-in");
         await Apps.SignInAsync(page, email);
 
-        await page.GetByRole(AriaRole.Link, new() { Name = "Create a program" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Set up your program" }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Create a day template" }).ClickAsync();
         await page.GetByLabel("Title").FillAsync("Push A");
         await page.GetByLabel("Movement 1", new() { Exact = true }).FillAsync("dumbbell bench press");
@@ -110,7 +110,7 @@ public class WorkoutsTests(Apps apps)
             await page.GetByLabel("Weight (lb)").First.FillAsync("62.5");
             await Apps.FitsPhoneAsync(page);
             await PressAsync(page, "Save numbers");
-            await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Your program" })).ToBeVisibleAsync();
+            await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "My program" })).ToBeVisibleAsync();
         }
 
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
@@ -147,12 +147,12 @@ public class WorkoutsTests(Apps apps)
 
         await Apps.FillWeekAsync(page, "Push A");
         await PressAsync(page, "Add a week");
-        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Your program: week 2" })).ToBeFocusedAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "My program: week 2" })).ToBeFocusedAsync();
         await Expect(page.GetByLabel("Sunday", new() { Exact = true }).Locator("option:checked")).ToHaveTextAsync("Push A"); // Copied.
         await Apps.FillWeekAsync(page, "Push B");
         await Apps.FitsPhoneAsync(page);
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
-        await Expect(page.GetByText("Week 1 of 2")).ToBeVisibleAsync();
+        await Expect(page.GetByText("My program: week 1 of 2")).ToBeVisibleAsync();
         await Expect(page.Locator(".week > li > p")).ToHaveTextAsync(Enumerable.Repeat("Push A", 7));
         await Apps.FitsPhoneAsync(page);
 
@@ -173,10 +173,9 @@ public class WorkoutsTests(Apps apps)
         await Expect(page.GetByLabel("Monday", new() { Exact = true }).Locator("option:checked")).ToHaveTextAsync("Push B");
     }
 
-    [Fact]
-    public async Task Someone_can_log_a_workout_during_it_or_afterwards_on_a_phone()
+    /// <summary>Signs in someone new who does the same workout, with two movements, on every day of the week.</summary>
+    private async Task SignInWithFullWeekAsync(IPage page)
     {
-        var page = await apps.NewPageAsync(phone: true);
         var email = await apps.RegisterAsync(page);
         await page.GotoAsync($"{apps.WorkoutsUrl}/sign-in");
         await Apps.SignInAsync(page, email);
@@ -188,6 +187,43 @@ public class WorkoutsTests(Apps apps)
         await page.Keyboard.TypeAsync("Test Dips");
         await PressAsync(page, "Save day template");
         await Apps.FillWeekAsync(page, "Push A");
+    }
+
+    [Fact]
+    public async Task Someone_can_keep_several_programs_on_a_phone()
+    {
+        var page = await apps.NewPageAsync(phone: true);
+        await SignInWithFullWeekAsync(page);
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "All programs" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Create a program" }).ClickAsync();
+        await page.GetByLabel("Name", new() { Exact = true }).FillAsync("Cut");
+        await page.GetByLabel("Copy another program").SelectOptionAsync("My program");
+        await Apps.FitsPhoneAsync(page);
+        await PressAsync(page, "Save program");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Cut", Exact = true })).ToBeFocusedAsync();
+        await Expect(page.GetByLabel("Sunday", new() { Exact = true }).Locator("option:checked")).ToHaveTextAsync("Push A"); // Copied.
+        await page.GetByLabel("Sunday", new() { Exact = true }).SelectOptionAsync("Rest");
+        await Expect(page.GetByText("Saved. Sunday is now Rest.")).ToBeAttachedAsync();
+        await Apps.FitsPhoneAsync(page);
+        await PressAsync(page, "Switch to this program");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Your week" })).ToBeFocusedAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
+        await Expect(page.GetByText("Cut", new() { Exact = true })).ToBeVisibleAsync();
+        await Expect(page.Locator(".week > li > p").Last).ToHaveTextAsync("Rest");
+
+        await page.GotoAsync($"{apps.WorkoutsUrl}/programs");
+        await Apps.FitsPhoneAsync(page);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Delete My program" }).ClickAsync();
+        await PressAsync(page, "Delete program");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Level = 2 })).ToHaveTextAsync(["Cut"]);
+    }
+
+    [Fact]
+    public async Task Someone_can_log_a_workout_during_it_or_afterwards_on_a_phone()
+    {
+        var page = await apps.NewPageAsync(phone: true);
+        await SignInWithFullWeekAsync(page);
 
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
         await PressAsync(page, "Begin workout");

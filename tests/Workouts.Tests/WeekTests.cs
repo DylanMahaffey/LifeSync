@@ -11,8 +11,8 @@ public class WeekTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
 {
     public static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
 
-    private static Task<HttpResponseMessage> AddAsync(HttpClient http, DateOnly? today) =>
-        http.PostAsJsonAsync($"{Programs.Address}/weeks", new { today });
+    private static async Task<HttpResponseMessage> AddAsync(HttpClient http, DateOnly? today) =>
+        await http.PostAsJsonAsync($"{Programs.Address}/weeks", new { programId = (await http.GetProgramAsync()).Id, today });
 
     private static async Task AddAsync(HttpClient http, int weeks)
     {
@@ -218,6 +218,9 @@ public class WeekTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
 
         Assert.Equal(HttpStatusCode.NotFound, await SetCurrentAsync(grace, weekIds[1]));
         Assert.Equal(HttpStatusCode.NotFound, await DeleteAsync(grace, weekIds[1]));
+        Assert.Equal(HttpStatusCode.NotFound, (await grace.GetAsync($"{Programs.Address}/weeks/{weekIds[1]}")).StatusCode);
+        var added = await grace.PostAsJsonAsync($"{Programs.Address}/weeks", new { programId = (await ada.GetProgramAsync()).Id, Today });
+        Assert.Equal(HttpStatusCode.NotFound, added.StatusCode);
         Assert.Equal(weekIds, await WeekIdsAsync(ada));
         Assert.Equal(0, await CurrentAsync(ada));
     }

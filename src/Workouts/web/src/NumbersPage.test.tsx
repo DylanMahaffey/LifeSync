@@ -27,7 +27,7 @@ test("opens the numbers of a day from the program page", async () => {
 
 test("only links to the numbers of workout days", async () => {
   open("/program", signedIn, accepted);
-  await heading("Your program");
+  await heading("My program");
 
   expect(screen.getAllByRole("link", { name: /^Set the numbers/ })).toHaveLength(1);
 });
@@ -42,7 +42,7 @@ test("saves the numbers for the version of the day template that was opened", as
   type("Pushups", "Time (seconds or 1:30)", "1:30");
   press("Save numbers");
 
-  await heading("Your program");
+  await heading("My program");
   expect(sent("PUT")).toEqual(["/api/program/weeks/w1/1/numbers", {
     dayUpdatedAtUtc: push.updatedAtUtc,
     usesKilograms: false,
@@ -63,7 +63,7 @@ test("changes the unit of every weight, without changing what is saved for those
   type("Dips", "Weight (kg)", "10");
   press("Save numbers");
 
-  await heading("Your program");
+  await heading("My program");
   expect(sent("PUT")?.[1]).toMatchObject({ usesKilograms: true, movements: [
     { targets: [{ weight: 135, inKilograms: false }] },
     { targets: [{ weight: 10, inKilograms: true }] },
@@ -84,7 +84,7 @@ test("gives each set its own numbers, and moves focus to where the person goes o
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add a set of Bench Press" }));
   press("Save numbers");
 
-  await heading("Your program");
+  await heading("My program");
   expect(sent("PUT")?.[1]).toMatchObject({ movements: [{ sets: 3, targets: [{ reps: 8 }, { reps: 6 }, { reps: 6 }] }, none, none] });
 });
 

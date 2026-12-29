@@ -63,7 +63,7 @@ test("offers to create a program when there is none", async () => {
   open("/", signedIn);
   await heading("Your workouts");
 
-  expect(screen.getByRole("link", { name: "Create a program" }).getAttribute("href")).toBe("/program/w1");
+  expect(screen.getByRole("link", { name: "Set up your program" }).getAttribute("href")).toBe("/program/w1");
   expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
 });
 
@@ -76,7 +76,7 @@ test("asks nothing about the program of someone who isn't signed in", async () =
 
 test("asks for a day template before the week can be filled in", async () => {
   open("/program", signedIn, { "/api/days": () => Response.json([]) });
-  await heading("Your program");
+  await heading("My program");
 
   expect(screen.queryByLabelText("Monday")).toBeNull();
   expect(screen.getByRole("link", { name: "Create a day template" })).toBeTruthy();
@@ -84,7 +84,7 @@ test("asks for a day template before the week can be filled in", async () => {
 
 test("saves a choice right away, and a rest day too", async () => {
   open("/program", signedIn, { ...planned, "/api/program/weeks/w1/2": () => new Response(null, { status: 204 }), "/api/program/weeks/w1/1": () => new Response(null, { status: 204 }) });
-  await heading("Your program");
+  await heading("My program");
   expect([field("Monday").value, field("Tuesday").value, field("Wednesday").value]).toEqual(["1", "", "2"]);
 
   type("Tuesday", "2");
@@ -100,7 +100,7 @@ test("saves a choice right away, and a rest day too", async () => {
 test("saves quick choices one after the other, and shows them on the start page", async () => {
   const answers: (() => void)[] = [];
   open("/program/w1", signedIn, planned);
-  await heading("Your program");
+  await heading("My program");
   const usual = vi.mocked(fetch).getMockImplementation();
   vi.mocked(fetch).mockImplementation((address, request) => address === "/api/program/weeks/w1/2"
     ? new Promise((done) => { answers.push(() => { done(new Response(null, { status: 204 })); }); })
@@ -110,7 +110,7 @@ test("saves quick choices one after the other, and shows them on the start page"
   type("Tuesday", "2");
   fireEvent.click(screen.getByRole("link", { name: "LifeSync Workouts" }));
   await vi.waitFor(() => { expect(answers).toHaveLength(1); });
-  const reads = () => vi.mocked(fetch).mock.calls.filter(([address]) => address === "/api/program").length;
+  const reads = () => vi.mocked(fetch).mock.calls.filter(([address, request]) => typeof address === "string" && address.startsWith("/api/program") && !request).length;
   expect(reads()).toBe(1);
 
   answers[0]?.();
@@ -127,13 +127,13 @@ test.each([
   [500, "Monday wasn't changed. Try again in a moment."],
 ])("goes back to what is saved when the server answers %i", async (status, message) => {
   open("/program", signedIn, { ...planned, "/api/program/weeks/w1/1": () => new Response(null, { status }) });
-  await heading("Your program");
+  await heading("My program");
   type("Monday", "2");
 
   await vi.waitFor(() => { expect(field("Monday").getAttribute("aria-invalid")).toBe("true"); });
   expect(document.getElementById("Monday-error")?.textContent).toContain(message);
   expect(field("Monday").value).toBe("1");
-  expect(document.title).toBe("Error: Your program - LifeSync Workouts");
+  expect(document.title).toBe("Error: My program - LifeSync Workouts");
 });
 
 test("says so when the server can't be reached, and removes the message after the next try", async () => {
@@ -145,7 +145,7 @@ test("says so when the server can't be reached, and removes the message after th
 
     return new Response(null, { status: 204 });
   } });
-  await heading("Your program");
+  await heading("My program");
   type("Monday", "2");
   await vi.waitFor(() => { expect(document.getElementById("Monday-error")?.textContent).toContain("can't be reached"); });
 
