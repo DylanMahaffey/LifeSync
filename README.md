@@ -49,6 +49,9 @@ The second command tests the React pages of every app in a simulated browser, us
 
 Docker must be running for the first. Its tests start their own temporary PostgreSQL and never touch your development data.
 
+When a change only touches one app, its own tests are enough. Rule 3 in [CLAUDE.md](CLAUDE.md) shows how to run them, and
+which changes need every test.
+
 Set `E2E_BROWSER=chrome` to use Chrome instead of Edge.
 
 ## Lint it

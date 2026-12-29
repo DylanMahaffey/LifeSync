@@ -28,14 +28,32 @@ When unsure, use the higher score. Every plan also says what the proposed change
 - **Tests:** which ones cover the change, and which need adding or changing
 - **Undo:** how to reverse it, and anything that can't be reversed
 
-## 3. All tests pass
+## 3. Review, then run the affected tests
 
-Every test passes before anything is committed: unit, integration and end-to-end.
+Before the first push of a change, Claude reviews its own diff as a strict reviewer would. It looks for the problems
+listed in `.github/workflows/code-review.yml`, and fixes them before the tests run.
+
+Every test that a change can affect passes before it is committed:
+
+| Change | Tests |
+|---|---|
+| One app | Its React tests, its test project, its browser tests, and the accessibility tests of its pages |
+| Shared code, sign-in, packages, settings, or test helpers | Everything |
+| Only documents | None |
+
+When unsure, run everything:
 
     dotnet test --solution Platform.slnx
     npm test
 
-Docker must be running.
+For one app, such as the workout app:
+
+    npm test --workspace src/Workouts/web
+    dotnet test --project tests/Workouts.Tests
+    dotnet test --project tests/EndToEnd.Tests --filter-method "*.WorkoutsTests.*" "*.Workout_pages_are_accessible"
+
+Docker must be running for the `dotnet` tests. GitHub runs every test on each pull request, and nothing is merged until
+they all pass. The pull request says which tests were run before the push.
 
 ## 4. Write detailed commit messages
 
