@@ -11,9 +11,14 @@ export const push = { id: "1", title: "Push A", movements: ["Bench Press", "Dips
 export const signedIn = () => Response.json({ name: "Ada Lovelace", username: "ada" });
 export const signedOut = () => Response.json({ name: null, username: null });
 
-/** What the server answers about the week. Numbers can be left out when a test isn't about them. */
-export const savedProgram = (...days: { weekday: number; dayId: string; numbers?: Numbers[] }[]) => () =>
-  Response.json({ usesKilograms: false, days: days.map((day) => ({ numbers: [], ...day })) });
+interface SavedDay { weekday: number; dayId: string; numbers?: Numbers[] }
+
+/** What the server answers about a program that started on a Monday. The IDs of its weeks are w1, w2 and so on. */
+export const savedWeeks = (start: string, ...weeks: SavedDay[][]) => () =>
+  Response.json({ usesKilograms: false, start, weeks: weeks.map((days, index) => ({ id: `w${String(index + 1)}`, days: days.map((day) => ({ numbers: [], ...day })) })) });
+
+/** A program with one week. Numbers can be left out when a test isn't about them. */
+export const savedProgram = (...days: SavedDay[]) => savedWeeks("2026-01-05", days);
 
 /** Opens the app at an address, with what its server answers. */
 export function open(address: string, me: Answer, answers: Record<string, Answer> = {}) {

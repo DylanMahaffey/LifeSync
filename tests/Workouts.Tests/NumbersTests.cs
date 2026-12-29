@@ -6,8 +6,6 @@ namespace Workouts.Tests;
 
 public class NumbersTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
 {
-    private const string Program = "/api/program";
-
     private static readonly MovementNumbers None = new(null, []);
 
     private static MovementNumbers Same(int? sets, int? reps = null, decimal? weight = null) =>
@@ -29,19 +27,21 @@ public class NumbersTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         return day;
     }
 
-    private static Task<HttpResponseMessage> ChooseAsync(HttpClient http, int weekday, Guid dayId) =>
-        http.PutAsJsonAsync($"{Program}/{weekday}", new { dayId });
+    private static async Task ChooseAsync(HttpClient http, int weekday, Guid dayId) =>
+        (await http.PutAsJsonAsync(await http.DayAddressAsync(weekday), new { dayId })).EnsureSuccessStatusCode();
 
     private static async Task<HttpStatusCode> SaveAsync(
         HttpClient http, int weekday, DayDetails day, bool usesKilograms, params MovementNumbers?[] movements) =>
-        (await http.PutAsJsonAsync($"{Program}/{weekday}/numbers",
-            new { dayUpdatedAtUtc = day.UpdatedAtUtc, usesKilograms, movements })).StatusCode;
+        await SaveAtAsync(http, await http.DayAddressAsync(weekday), day, usesKilograms, movements);
 
-    private static async Task<ProgramDetails> GetAsync(HttpClient http) => (await http.GetFromJsonAsync<ProgramDetails>(Program))!;
+    private static async Task<HttpStatusCode> SaveAtAsync(
+        HttpClient http, string address, DayDetails day, bool usesKilograms, params MovementNumbers?[] movements) =>
+        (await http.PutAsJsonAsync($"{address}/numbers",
+            new { dayUpdatedAtUtc = day.UpdatedAtUtc, usesKilograms, movements })).StatusCode;
 
     /// <summary>The numbers of one day. Records with lists are only equal to themselves, so this compares what is in them.</summary>
     private static async Task HasAsync(HttpClient http, int weekday, params MovementNumbers[] expected) =>
-        Assert.Equivalent(expected, (await GetAsync(http)).Days.Single(day => day.Weekday == weekday).Numbers, strict: true);
+        Assert.Equivalent(expected, (await http.GetProgramAsync()).Weeks[0].Days.Single(day => day.Weekday == weekday).Numbers, strict: true);
 
     [Fact]
     public async Task Numbers_come_back_as_they_were_saved()
@@ -59,11 +59,11 @@ public class NumbersTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         ];
         Assert.Equal(HttpStatusCode.OK, await SaveAsync(http, 1, day, true, numbers));
         await HasAsync(http, 1, numbers);
-        Assert.True((await GetAsync(http)).UsesKilograms);
+        Assert.True((await http.GetProgramAsync()).UsesKilograms);
 
         Assert.Equal(HttpStatusCode.OK, await SaveAsync(http, 1, day, false, None, None, None, Same(5, 5)));
         await HasAsync(http, 1, None, None, None, Same(5, 5));
-        Assert.False((await GetAsync(http)).UsesKilograms);
+        Assert.False((await http.GetProgramAsync()).UsesKilograms);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public class NumbersTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
 
         await PlanAsync(http, [1], "Dips"); // Another template with the same movement.
         await HasAsync(http, 1, None);
-        await http.DeleteAsync($"{Program}/1");
+        await http.DeleteAsync(await http.DayAddressAsync(1));
         await ChooseAsync(http, 1, push.Id);
         await HasAsync(http, 1, Same(3, 8));
     }
@@ -139,7 +139,7 @@ public class NumbersTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         await SaveAsync(http, 1, day, false, Same(3, 8));
 
         Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"/api/days/{day.Id}")).StatusCode);
-        Assert.Empty((await GetAsync(http)).Days);
+        Assert.Empty((await http.GetProgramAsync()).Weeks[0].Days);
     }
 
     [Fact]
@@ -152,9 +152,11 @@ public class NumbersTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         Assert.Equal(HttpStatusCode.Conflict, await SaveAsync(grace, 1, day, false, Same(1, 1)));
         await PlanAsync(grace, [1], "Dips");
         await HasAsync(grace, 1, None);
-        Assert.False((await GetAsync(grace)).UsesKilograms);
+        Assert.False((await grace.GetProgramAsync()).UsesKilograms);
         await HasAsync(ada, 1, Same(3, 8));
-        Assert.NotEqual(HttpStatusCode.OK, await SaveAsync(app.SignedOut(), 1, day, false, Same(1)));
+        var monday = await ada.DayAddressAsync(1);
+        Assert.Equal(HttpStatusCode.Conflict, await SaveAtAsync(grace, monday, day, false, Same(1)));
+        Assert.NotEqual(HttpStatusCode.OK, await SaveAtAsync(app.SignedOut(), monday, day, false, Same(1)));
         await HasAsync(ada, 1, Same(3, 8));
     }
 
@@ -199,12 +201,8 @@ public class NumbersTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         MovementNumbers[] numbers = [.. Enumerable.Repeat(new MovementNumbers(50, [.. Enumerable.Repeat(new TargetNumbers(999, 1000, null, 9999, false), 50)]), 100)];
         Assert.Equal(HttpStatusCode.OK, await SaveAsync(http, 1, day, false, numbers));
 
-        var saved = (await GetAsync(http)).Days.Single().Numbers;
+        var saved = (await http.GetProgramAsync()).Weeks[0].Days.Single().Numbers;
         Assert.Equal(100, saved.Count);
         Assert.All(saved, movement => Assert.Equal(50, movement.Targets!.Count));
     }
-
-    [Fact]
-    public async Task The_page_has_an_address() =>
-        Assert.Equal(HttpStatusCode.OK, (await app.SignedOut().GetAsync("/program/monday")).StatusCode);
 }

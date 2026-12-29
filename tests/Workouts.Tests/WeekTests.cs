@@ -1,0 +1,184 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+
+namespace Workouts.Tests;
+
+public class WeekTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
+{
+    public static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+
+    private static Task<HttpResponseMessage> AddAsync(HttpClient http, DateOnly? today) =>
+        http.PostAsJsonAsync($"{Programs.Address}/weeks", new { today });
+
+    private static async Task AddAsync(HttpClient http, int weeks)
+    {
+        for (var week = 0; week < weeks; week++)
+        {
+            (await AddAsync(http, Today)).EnsureSuccessStatusCode();
+        }
+    }
+
+    private static async Task<HttpStatusCode> DeleteAsync(HttpClient http, Guid weekId, DateOnly? today = null) =>
+        (await http.DeleteAsync($"{Programs.Address}/weeks/{weekId}?today={today ?? Today:O}")).StatusCode;
+
+    private static async Task<HttpStatusCode> SetCurrentAsync(HttpClient http, Guid? weekId, DateOnly? today = null) =>
+        (await http.PutAsJsonAsync($"{Programs.Address}/current", new { weekId, today = today ?? Today })).StatusCode;
+
+    /// <summary>The place of the week that has today, counted from the start as the pages do.</summary>
+    private static async Task<int> CurrentAsync(HttpClient http)
+    {
+        var program = await http.GetProgramAsync();
+        Assert.Equal(DayOfWeek.Monday, program.Start.DayOfWeek);
+        var weeksAgo = (int)Math.Floor((Today.DayNumber - program.Start.DayNumber) / 7.0);
+        return ((weeksAgo % program.Weeks.Count) + program.Weeks.Count) % program.Weeks.Count;
+    }
+
+    private static async Task<List<Guid>> WeekIdsAsync(HttpClient http) =>
+        [.. (await http.GetProgramAsync()).Weeks.Select(week => week.Id)];
+
+    [Fact]
+    public async Task A_new_week_is_a_copy_of_the_last_one_and_changes_on_its_own()
+    {
+        var http = app.SignedIn();
+        var added = await http.PostAsJsonAsync("/api/days", new JsonObject { ["title"] = "Push", ["movements"] = new JsonArray("Dips", "Plank") });
+        var day = (await http.GetFromJsonAsync<DayDetails>(added.Headers.Location))!;
+        var monday = await http.DayAddressAsync(1);
+        await http.PutAsJsonAsync(monday, new { dayId = day.Id });
+        MovementNumbers[] numbers = [new(2, [new(8, 12, null, 62.5m, true), new(6, null, null, null, false)]), new(1, [new(null, null, 90, null, false)])];
+        (await http.PutAsJsonAsync($"{monday}/numbers", new { dayUpdatedAtUtc = day.UpdatedAtUtc, usesKilograms = true, movements = numbers })).EnsureSuccessStatusCode();
+
+        var saved = await (await AddAsync(http, Today)).Content.ReadFromJsonAsync<SavedWeek>();
+        var weeks = (await http.GetProgramAsync()).Weeks;
+        Assert.Equal([weeks[0].Id, saved!.Id], weeks.Select(week => week.Id));
+        Assert.Equivalent(weeks[0].Days, weeks[1].Days, strict: true);
+        Assert.Equivalent(numbers, weeks[1].Days.Single().Numbers, strict: true);
+
+        await http.DeleteAsync(monday);
+        await http.PutAsJsonAsync($"{Programs.Address}/weeks/{saved.Id}/5", new { dayId = day.Id });
+        weeks = (await http.GetProgramAsync()).Weeks;
+        Assert.Empty(weeks[0].Days);
+        Assert.Equal([1, 5], weeks[1].Days.Select(planned => planned.Weekday));
+    }
+
+    [Fact]
+    public async Task The_current_week_can_be_chosen_and_stays_when_weeks_are_added()
+    {
+        var http = app.SignedIn();
+        await AddAsync(http, 2);
+        var weekIds = await WeekIdsAsync(http);
+        for (var place = 0; place < 3; place++)
+        {
+            Assert.Equal(HttpStatusCode.OK, await SetCurrentAsync(http, weekIds[place]));
+            Assert.Equal(place, await CurrentAsync(http));
+        }
+
+        await AddAsync(http, 2);
+        Assert.Equal(2, await CurrentAsync(http));
+        Assert.Equal(5, (await WeekIdsAsync(http)).Count);
+    }
+
+    [Fact]
+    public async Task The_first_week_is_the_current_one_until_someone_changes_it()
+    {
+        var http = app.SignedIn();
+        await AddAsync(http, 1);
+        Assert.Equal(0, await CurrentAsync(http));
+    }
+
+    [Theory]
+    [InlineData(2, 0, 1)] // One before the current week: the same week is now one place earlier.
+    [InlineData(1, 2, 1)] // One after it: nothing moves.
+    [InlineData(1, 1, 1)] // The current one: the next takes its place.
+    [InlineData(2, 2, 0)] // The current one at the end: the first one is next.
+    public async Task Deleting_a_week_keeps_the_place_in_the_program(int current, int deleted, int expected)
+    {
+        var http = app.SignedIn();
+        await AddAsync(http, 2);
+        var weekIds = await WeekIdsAsync(http);
+        await SetCurrentAsync(http, weekIds[current]);
+
+        Assert.Equal(HttpStatusCode.NoContent, await DeleteAsync(http, weekIds[deleted]));
+        Assert.Equal(weekIds.Where(id => id != weekIds[deleted]), await WeekIdsAsync(http));
+        Assert.Equal(expected, await CurrentAsync(http));
+        Assert.Equal(HttpStatusCode.NotFound, await DeleteAsync(http, weekIds[deleted]));
+    }
+
+    [Fact]
+    public async Task There_is_always_one_week_and_never_more_than_the_limit()
+    {
+        var http = app.SignedIn();
+        var only = Assert.Single(await WeekIdsAsync(http));
+        Assert.Equal(HttpStatusCode.Conflict, await DeleteAsync(http, only));
+
+        await AddAsync(http, ProgramEndpoints.MostWeeks - 1);
+        Assert.Equal(HttpStatusCode.Conflict, (await AddAsync(http, Today)).StatusCode);
+        Assert.Equal(ProgramEndpoints.MostWeeks, (await WeekIdsAsync(http)).Count);
+    }
+
+    [Fact]
+    public async Task Weeks_added_at_the_same_time_all_count()
+    {
+        var http = app.SignedIn();
+        await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => AddAsync(http, Today)));
+        Assert.Equal(6, (await WeekIdsAsync(http)).Count);
+        Assert.Equal(0, await CurrentAsync(http));
+    }
+
+    [Fact]
+    public async Task Changes_at_the_same_time_wait_for_each_other()
+    {
+        var http = app.SignedIn();
+        for (var round = 0; round < 15; round++)
+        {
+            var weekId = (await WeekIdsAsync(http))[^1];
+            var days = new List<DayDetails>();
+            foreach (var weekday in new[] { 1, 2 })
+            {
+                var added = await http.PostAsJsonAsync("/api/days", new JsonObject { ["title"] = "Push", ["movements"] = new JsonArray("Dips") });
+                days.Add((await http.GetFromJsonAsync<DayDetails>(added.Headers.Location))!);
+                await http.PutAsJsonAsync($"{Programs.Address}/weeks/{weekId}/{weekday}", new { dayId = days[^1].Id });
+            }
+
+            var numbers = new { dayUpdatedAtUtc = days[0].UpdatedAtUtc, usesKilograms = true, movements = new[] { new MovementNumbers(3, []) } };
+            var responses = await Task.WhenAll(
+                http.PutAsJsonAsync($"{Programs.Address}/weeks/{weekId}/1/numbers", numbers),
+                AddAsync(http, Today),
+                http.DeleteAsync($"/api/days/{days[1].Id}"),
+                http.PutAsJsonAsync($"{Programs.Address}/weeks/{weekId}/1/numbers", numbers));
+            Assert.All(responses, response => Assert.True(response.IsSuccessStatusCode, $"{response.RequestMessage}: {response.StatusCode}"));
+        }
+    }
+
+    [Fact]
+    public async Task People_only_reach_their_own_weeks()
+    {
+        var (ada, grace) = (app.SignedIn(), app.SignedIn());
+        await AddAsync(ada, 1);
+        await AddAsync(grace, 1);
+        var weekIds = await WeekIdsAsync(ada);
+
+        Assert.Equal(HttpStatusCode.NotFound, await SetCurrentAsync(grace, weekIds[1]));
+        Assert.Equal(HttpStatusCode.NotFound, await DeleteAsync(grace, weekIds[1]));
+        Assert.Equal(weekIds, await WeekIdsAsync(ada));
+        Assert.Equal(0, await CurrentAsync(ada));
+    }
+
+    [Fact]
+    public async Task A_date_that_cannot_be_today_is_refused()
+    {
+        var http = app.SignedIn();
+        await AddAsync(http, 1);
+        var weekIds = await WeekIdsAsync(http);
+        foreach (var today in new[] { Today.AddDays(-3), Today.AddDays(3), DateOnly.MinValue, DateOnly.MaxValue })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await AddAsync(http, today)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, await SetCurrentAsync(http, weekIds[1], today));
+            Assert.Equal(HttpStatusCode.BadRequest, await DeleteAsync(http, weekIds[1], today));
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await AddAsync(http, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, await SetCurrentAsync(http, null));
+        Assert.Equal(weekIds, await WeekIdsAsync(http));
+    }
+}

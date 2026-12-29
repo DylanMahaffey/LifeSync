@@ -5,8 +5,8 @@ import { AddDayPage, DeleteDayPage, EditDayPage } from "./dayPages";
 import { loadDay, loadDays, loadMovements } from "./days";
 import { LogPage } from "./LogPage";
 import { NumbersPage } from "./NumbersPage";
-import { loadDayInWeek, loadProgram } from "./program";
-import { ProgramPage } from "./ProgramPage";
+import { loadDayInProgram, loadProgram } from "./program";
+import { DeleteWeekPage, ProgramPage } from "./ProgramPage";
 import { AddWorkoutPage, DeleteWorkoutPage, EditWorkoutPage, WorkoutPage, WorkoutsPage } from "./workoutPages";
 import { loadOpenWorkout, loadStart, loadWorkout, loadWorkouts } from "./workouts";
 
@@ -19,7 +19,9 @@ const app = {
 export const routes = appRoutes(app, [
   { index: true, loader: loadStart, Component: DashboardPage },
   { path: "program", loader: loadProgram, Component: ProgramPage },
-  { path: "program/:weekday", loader: loadProgram, Component: NumbersPage },
+  { path: "program/:week", loader: loadProgram, Component: ProgramPage },
+  { path: "program/:week/delete", loader: loadProgram, Component: DeleteWeekPage },
+  { path: "program/:week/:weekday", loader: loadProgram, Component: NumbersPage },
   {
     id: "movements", // Loads what the forms suggest.
     loader: loadMovements,
@@ -31,7 +33,7 @@ export const routes = appRoutes(app, [
       { path: "workouts/:id/edit", loader: loadWorkout, Component: EditWorkoutPage },
     ],
   },
-  { path: "days/:id/delete", loader: loadDayInWeek, Component: DeleteDayPage },
+  { path: "days/:id/delete", loader: loadDayInProgram, Component: DeleteDayPage },
   { path: "workouts", loader: loadWorkouts, Component: WorkoutsPage },
   { path: "workouts/begin", loader: loadStart, Component: BeginPage },
   { path: "workouts/:id", loader: loadWorkout, Component: WorkoutPage },

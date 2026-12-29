@@ -9,4 +9,10 @@ public class Person
 
     /// <summary>Whether weights are shown in kilograms, and not in pounds.</summary>
     public bool UsesKilograms { get; set; }
+
+    /// <summary>
+    /// A Monday on which the first week of their program started. Counting on from it tells which week a date is in. It
+    /// says nothing while there is only one week.
+    /// </summary>
+    public DateOnly ProgramStart { get; set; }
 }

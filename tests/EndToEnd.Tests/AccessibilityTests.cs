@@ -185,13 +185,21 @@ public class AccessibilityTests(Apps apps)
             await HasHeadingAsync(page, "Your program");
         }
 
-        await page.RouteAsync("**/api/program/*", route => route.FulfillAsync(new() { Status = 500 }));
+        await page.RouteAsync("**/api/program/weeks/**", route => route.FulfillAsync(new() { Status = 500 }));
         await page.GetByLabel("Monday", new() { Exact = true }).FocusAsync(); // As for a person. Choosing doesn't do this by itself.
         await page.GetByLabel("Monday", new() { Exact = true }).SelectOptionAsync("Push A");
         await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(1);
         await page.IsAccessibleAsync();
-        await page.UnrouteAsync("**/api/program/*");
+        await page.UnrouteAsync("**/api/program/weeks/**");
         await Apps.FillWeekAsync(page, "Push A");
+        await PressAsync(page, "Add a week");
+        await HasHeadingAsync(page, "Your program: week 2");
+        await page.IsAccessibleAsync(); // With every button and link for a week.
+        await page.GetByRole(AriaRole.Link, new() { Name = "Delete week 2" }).ClickAsync();
+        await HasHeadingAsync(page, "Delete week 2?");
+        await page.IsAccessibleAsync();
+        await PressAsync(page, "Delete week");
+        await HasHeadingAsync(page, "Your program");
 
         await page.GetByRole(AriaRole.Link, new() { Name = "Set the numbers for Monday" }).ClickAsync();
         await HasHeadingAsync(page, "Monday: Push A");

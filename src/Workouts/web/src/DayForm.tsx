@@ -7,6 +7,7 @@ import { Link, useNavigate } from "react-router";
 import { checkDraft, moveRow, movementsOf, newMovement, type Draft } from "./dayDraft";
 import { dayChoices, longestTitle, mostMovements, saveDay, type Day } from "./days";
 import { MovementField } from "./MovementField";
+import { useProgramAddress } from "./program";
 
 interface DayFormProps {
   heading: string;
@@ -23,11 +24,12 @@ export function DayForm({ heading, saved, others = [] }: DayFormProps) {
   const [beforeCopy, setBeforeCopy] = useState(draft.movements);
   const [news, setNews] = useState(""); // Tells people who can't see it what happened to the movements.
   const navigate = useNavigate();
+  const program = useProgramAddress();
   const { page, errors, saving, changeAndFocus } = useForm({
     thing: "day template",
     check: () => checkDraft(draft),
     send: (day) => saveDay(day, opened),
-    onSaved: () => navigate("/program", { replace: true }), // So that Back doesn't lead to the form.
+    onSaved: () => navigate(program, { replace: true }), // So that Back doesn't lead to the form.
   });
   const { title, movements } = draft;
 
@@ -101,7 +103,7 @@ export function DayForm({ heading, saved, others = [] }: DayFormProps) {
 
       <div className="actions">
         <button className="button" disabled={saving}>{saving ? "Saving…" : "Save day template"}</button>
-        <Link to="/program" replace>Cancel</Link>
+        <Link to={program} replace>Cancel</Link>
       </div>
     </FormPage>
   );

@@ -6,8 +6,8 @@ What the three apps do comes first, and how they look comes after that. Until th
 and the WCAG guidelines are enough. See [Styling](#styling).
 
 **Now:** the first version of the [workout app](#workouts). People can sign in, make day templates,
-plan one week that repeats, with sets, reps and weights, and log their workouts. Changing a workout while logging it
-comes next. The recipe app is built, apart from the meal plan for the week.
+plan one week or more that repeat, with sets, reps and weights, and log their workouts, also when they do something
+else than planned. Saved programs to choose from come next. The recipe app is built, apart from the meal plan for the week.
 
 **The order:**
 
@@ -80,7 +80,7 @@ It is built in this order, and the details of each step are settled when it star
 6. Logging: first the workout that was planned, during it or afterwards. Then swapping and adding movements, doing
    another day or an empty workout, and seeing what was done last time. Using the app for real workouts then shows what
    the rest needs.
-7. The rest of programs: several weeks, and saved programs to choose from
+7. The rest of programs: several weeks, then saved programs to choose from
 8. Progression, which needs logs to work from
 9. The dashboard
 
