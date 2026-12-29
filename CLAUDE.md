@@ -30,8 +30,13 @@ When unsure, use the higher score. Every plan also says what the proposed change
 
 ## 3. Review, then run the affected tests
 
-Before the first push of a change, Claude reviews its own diff as a strict reviewer would. It looks for the problems
-listed in `.github/workflows/code-review.yml`, and fixes them before the tests run.
+Before every push that changes code, a separate agent reviews the diff. It starts without knowing how the change was
+made, so it sees what its author overlooks. Claude tells it only what the change is meant to do, checks what it reports,
+and fixes the real problems before the tests run. The pull request says what the agent found. Its instructions are in
+`.claude/agents/change-reviewer.md`.
+
+After fixes, the agent only looks at them, not at everything again. Rule 12 limits the rounds. A push with only documents
+needs no review.
 
 Every test that a change can affect passes before it is committed:
 
