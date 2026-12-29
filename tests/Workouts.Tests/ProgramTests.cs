@@ -100,10 +100,16 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         HttpResponseMessage[] responses =
         [
             await http.GetAsync(Programs.Address),
+            await http.GetAsync(week),
+            await http.GetAsync(SavedProgramTests.Address),
+            await http.PostAsJsonAsync(SavedProgramTests.Address, new { name = "Cut" }),
+            await http.PutAsJsonAsync($"{SavedProgramTests.Address}/{Guid.CreateVersion7()}", new { name = "Cut" }),
+            await http.PutAsJsonAsync($"{SavedProgramTests.Address}/{Guid.CreateVersion7()}/current", new { WeekTests.Today }),
+            await http.DeleteAsync($"{SavedProgramTests.Address}/{Guid.CreateVersion7()}"),
             await http.PutAsJsonAsync($"{week}/1", new JsonObject { ["dayId"] = Guid.CreateVersion7() }),
             await http.DeleteAsync($"{week}/1"),
             await http.DeleteAsync($"{week}?today={WeekTests.Today:O}"),
-            await http.PostAsJsonAsync($"{Programs.Address}/weeks", new { WeekTests.Today }),
+            await http.PostAsJsonAsync($"{Programs.Address}/weeks", new { programId = Guid.CreateVersion7(), WeekTests.Today }),
             await http.PutAsJsonAsync($"{Programs.Address}/current", new { weekId = Guid.CreateVersion7(), WeekTests.Today }),
         ];
         Assert.All(responses, response => Assert.False(response.IsSuccessStatusCode));
@@ -114,6 +120,10 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     [InlineData("/program/019b6a3e-7c00-7000-8000-000000000001")]
     [InlineData("/program/019b6a3e-7c00-7000-8000-000000000001/monday")]
     [InlineData("/program/019b6a3e-7c00-7000-8000-000000000001/delete")]
+    [InlineData("/programs")]
+    [InlineData("/programs/new")]
+    [InlineData("/programs/019b6a3e-7c00-7000-8000-000000000001/edit")]
+    [InlineData("/programs/019b6a3e-7c00-7000-8000-000000000001/delete")]
     public async Task Every_page_has_an_address(string address) =>
         Assert.Equal(HttpStatusCode.OK, (await app.SignedOut().GetAsync(address)).StatusCode);
 }

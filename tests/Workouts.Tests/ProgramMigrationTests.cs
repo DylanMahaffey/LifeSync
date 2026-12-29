@@ -6,8 +6,8 @@ using Workouts.Data;
 
 namespace Workouts.Tests;
 
-/// <summary>A program used to be one week. The migration makes it the first of its weeks.</summary>
-public sealed class WeeksMigrationTests : IAsyncLifetime
+/// <summary>People used to have one week, and later one program. The migrations make it the first of their programs.</summary>
+public sealed class ProgramMigrationTests : IAsyncLifetime
 {
     private const string Before = "AddWorkouts";
 
@@ -41,7 +41,7 @@ public sealed class WeeksMigrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_week_becomes_the_first_one_with_its_numbers_and_can_be_restored()
+    public async Task The_week_becomes_the_first_one_of_a_program_with_its_numbers_and_can_be_restored()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var ada = await AddPersonAsync("ada", 1, 5);
@@ -49,8 +49,10 @@ public sealed class WeeksMigrationTests : IAsyncLifetime
         var resting = await AddPersonAsync("resting");
 
         await MigrateAsync();
-        var weeks = await _db.ProgramWeeks.AsNoTracking().Include(week => week.Days).Include(week => week.Movements)
-            .ToDictionaryAsync(week => week.OwnerId, cancellationToken);
+        var programs = await _db.Programs.AsNoTracking().Include(program => program.Weeks).ThenInclude(week => week.Days)
+            .Include(program => program.Weeks).ThenInclude(week => week.Movements).ToListAsync(cancellationToken);
+        Assert.All(programs, program => Assert.Equal(("My program", true), (program.Name, program.IsCurrent)));
+        var weeks = programs.ToDictionary(program => program.OwnerId, program => program.Weeks.Single());
         Assert.Equal(3, weeks.Count);
         Assert.Equal([1, 5], weeks[ada].Days.Select(day => day.Weekday).Order());
         Assert.Equal([(1, 1, 8), (5, 5, 8)], weeks[ada].Movements.OrderBy(movement => movement.Weekday)
@@ -59,9 +61,10 @@ public sealed class WeeksMigrationTests : IAsyncLifetime
         Assert.Empty(weeks[resting].Days);
         Assert.All(await _db.People.AsNoTracking().ToListAsync(cancellationToken), person => Assert.True(person.UsesKilograms));
 
-        // A second week is lost on the way back.
+        // A second week and a second program are lost on the way back.
         var template = weeks[ada].Days[0].DayTemplateId;
-        _db.Add(new ProgramWeek { OwnerId = ada, Days = [new() { Weekday = 7, DayTemplateId = template }] });
+        _db.Add(new ProgramWeek { ProgramId = weeks[ada].ProgramId, Days = [new() { Weekday = 7, DayTemplateId = template }] });
+        _db.Add(new SavedProgram { OwnerId = ada, Name = "Cut", Weeks = [new() { Days = [new() { Weekday = 6, DayTemplateId = template }] }] });
         await _db.SaveChangesAsync(cancellationToken);
         await MigrateAsync(Before);
         Assert.Equal("1,5", await _db.Database.SqlQuery<string>(

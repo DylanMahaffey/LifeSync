@@ -2,10 +2,16 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Workouts;
 
-/// <summary>The date where the person is. The server can't know it, and it decides which week they are in now.</summary>
-public sealed record TodayInput([Required, CloseToNow] DateOnly? Today);
+/// <summary>
+/// The program that gets a week, and the date where the person is. The server can't know that date, and it decides which
+/// week they are in now.
+/// </summary>
+public sealed record NewWeekInput([Required] Guid? ProgramId, [Required, CloseToNow] DateOnly? Today);
 
-/// <summary>The week that someone wants to be in now.</summary>
+/// <summary>The date where the person is, on which they switch to a program.</summary>
+public sealed record SwitchInput([Required, CloseToNow] DateOnly? Today);
+
+/// <summary>The week of the current program that someone wants to be in now.</summary>
 public sealed record CurrentWeekInput([Required] Guid? WeekId, [Required, CloseToNow] DateOnly? Today);
 
 /// <summary>Allows the dates that it can be somewhere in the world, and a day more for clocks that are off.</summary>

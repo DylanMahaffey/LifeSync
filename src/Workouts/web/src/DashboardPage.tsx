@@ -7,17 +7,17 @@ import { describeNumbers } from "./numbers";
 import { findDay, findPlace, weekAddress, weekdays, weekOf } from "./program";
 import { planWorkout, type loadStart, type WorkoutContent } from "./workouts";
 
-/** This week, with today's movements and their numbers. A program of only rest days counts as having no program yet. */
+/** This week, with today's movements and their numbers. A program of only rest days still has to be filled in. */
 export function DashboardPage() {
   const { program, workouts } = useLoaderData<typeof loadStart>();
-  const { days, weeks, usesKilograms } = program;
+  const { name: programName, days, weeks, usesKilograms } = program;
   const date = useToday();
   const place = findPlace(program, date);
   const today = findDay(program, place);
   const week = weeks[weekOf(place)];
   const planned = week?.days.map(({ dayId }) => days.find(({ id }) => id === dayId)) ?? [];
   const programAddress = week ? weekAddress(week.id) : "/program";
-  const hasProgram = weeks.some(({ days: each }) => each.some(({ dayId }) => dayId !== ""));
+  const hasWorkouts = weeks.some(({ days: each }) => each.some(({ dayId }) => dayId !== ""));
   const open = workouts.find(({ isFinished }) => !isFinished);
   const done = workouts.filter((workout) => workout.isFinished && workout.date === date);
   const workout = done.length === 0 ? planWorkout(program, today?.dayId ?? "", date) : null;
@@ -32,8 +32,8 @@ export function DashboardPage() {
     <Page heading="Your workouts">
       {open ? <div className="begin"><Link className="button" to={`/workouts/${open.id}/log`}>Continue {open.title}</Link></div>
         : workout && <BeginButton workout={workout} />}
-      {hasProgram && weeks.length > 1 && <p>Week {weekOf(place) + 1} of {weeks.length}</p>}
-      {hasProgram ? (
+      {hasWorkouts && <p>{programName}{weeks.length > 1 && `: week ${String(weekOf(place) + 1)} of ${String(weeks.length)}`}</p>}
+      {hasWorkouts ? (
         <ol className="cards week">
           {planned.map((day, index) => {
             const isToday = index === place % 7;
@@ -47,12 +47,12 @@ export function DashboardPage() {
             );
           })}
         </ol>
-      ) : <p>You don't have a program yet. It says what you do on each day of the week.</p>}
+      ) : <p>{programName} has no workouts yet. It says what you do on each day of the week.</p>}
       <div className="actions">
-        {!hasProgram && <Link className="button" to={programAddress}>Create a program</Link>}
+        {!hasWorkouts && <Link className="button" to={programAddress}>Set up your program</Link>}
         {!open && <Link className="button secondary" to="/workouts/begin">{workout ? "Begin a different workout" : "Begin a workout"}</Link>}
         <Link className="button secondary" to="/workouts/new">Log a finished workout</Link>
-        {hasProgram && <Link className="button secondary" to={programAddress}>Change your program</Link>}
+        {hasWorkouts && <Link className="button secondary" to={programAddress}>Change your program</Link>}
         {workouts.length > 0 && <Link to="/workouts">Past workouts</Link>}
       </div>
     </Page>

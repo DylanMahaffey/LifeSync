@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { addDays, countDays, describeDate, writeDate } from "./dates";
 import { checkSets, describeSets, draftLogged, draftPlanned, isTimed, planSwap, suggestSet } from "./logging";
 import { noNumbers, type Numbers, type Target } from "./numbers";
+import { myProgram } from "./testApp";
 import { planWorkout } from "./workouts";
 
 const target = (changes: Partial<Target> = {}): Target => ({ reps: null, repsTo: null, seconds: null, weight: null, inKilograms: false, ...changes });
@@ -47,10 +48,10 @@ test("takes the numbers of a template from the last day that has it", () => {
   const rest = { dayId: "", numbers: [] };
   const push = (sets: number) => ({ dayId: "a", numbers: numbers(sets) });
   const program = {
+    ...myProgram,
     days: [{ id: "a", title: "Push A", movements: ["Dips"], updatedAtUtc: "" }, { id: "b", title: "Pull A", movements: ["Rowing"], updatedAtUtc: "" }],
     start: "2026-12-14",
     weeks: [{ id: "w1", days: [push(1), rest, push(3), rest, rest, rest, rest] }, { id: "w2", days: [rest, push(5), rest, rest, rest, rest, rest] }],
-    usesKilograms: false,
   };
   const setsOn = (date: string) => planWorkout(program, "a", date)?.movements[0]?.plan.sets;
   expect(["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-21", "2026-12-22"].map(setsOn)).toEqual([1, 1, 3, 3, 5]);

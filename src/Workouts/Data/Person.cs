@@ -11,8 +11,8 @@ public class Person
     public bool UsesKilograms { get; set; }
 
     /// <summary>
-    /// A Monday on which the first week of their program started. Counting on from it tells which week a date is in. It
-    /// says nothing while there is only one week.
+    /// A Monday on which the first week of their current program started. Counting on from it tells which week a date is
+    /// in. It says nothing while that program has only one week.
     /// </summary>
     public DateOnly ProgramStart { get; set; }
 }

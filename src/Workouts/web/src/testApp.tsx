@@ -13,18 +13,27 @@ export const signedOut = () => Response.json({ name: null, username: null });
 
 interface SavedDay { weekday: number; dayId: string; numbers?: Numbers[] }
 
+/** What the server says about the current program, apart from its weeks. */
+export const myProgram = { id: "p1", name: "My program", isCurrent: true, usesKilograms: false, start: "2026-12-28" };
+
 /** What the server answers about a program that started on a Monday. The IDs of its weeks are w1, w2 and so on. */
 export const savedWeeks = (start: string, ...weeks: SavedDay[][]) => () =>
-  Response.json({ usesKilograms: false, start, weeks: weeks.map((days, index) => ({ id: `w${String(index + 1)}`, days: days.map((day) => ({ numbers: [], ...day })) })) });
+  Response.json({ ...myProgram, start, weeks: weeks.map((days, index) => ({ id: `w${String(index + 1)}`, days: days.map((day) => ({ numbers: [], ...day })) })) });
 
 /** A program with one week. Numbers can be left out when a test isn't about them. */
 export const savedProgram = (...days: SavedDay[]) => savedWeeks("2026-01-05", days);
 
+/** The current program, when it has the week that was asked for. */
+async function findWeek(url: string, program: Response | undefined) {
+  const saved = (await program?.clone().json().catch(() => null)) as { weeks: { id: string }[] } | null | undefined;
+  return saved?.weeks.some(({ id }) => url === `/api/program/weeks/${id}`) ? program : undefined;
+}
+
 /** Opens the app at an address, with what its server answers. */
 export function open(address: string, me: Answer, answers: Record<string, Answer> = {}) {
-  const all: Record<string, Answer> = { "/api/me": me, "/api/movements": () => Response.json(["Bulgarian split squat"]), "/api/days": () => Response.json([push]), "/api/program": savedProgram(), "/api/workouts": () => Response.json([]), "/api/days/1": () => Response.json(push), ...answers };
+  const all: Record<string, Answer> = { "/api/me": me, "/api/movements": () => Response.json(["Bulgarian split squat"]), "/api/days": () => Response.json([push]), "/api/program": savedProgram(), "/api/programs": () => Response.json([]), "/api/workouts": () => Response.json([]), "/api/days/1": () => Response.json(push), ...answers };
   vi.stubGlobal("fetch", vi.fn((url: string, request?: RequestInit) =>
-    Promise.resolve().then(() => all[url]?.(request) ?? new Response(null, { status: 404 }))));
+    Promise.resolve().then(async () => all[url]?.(request) ?? (request ? undefined : await findWeek(url, all["/api/program"]?.())) ?? new Response(null, { status: 404 }))));
   const router = createMemoryRouter(routes, { initialEntries: [address] });
   render(<RouterProvider router={router} />);
   return router;

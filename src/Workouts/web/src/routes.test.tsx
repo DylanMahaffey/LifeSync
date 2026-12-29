@@ -21,10 +21,10 @@ test("asks someone who isn't signed in to sign in or create an account", async (
 test("shows someone without day templates how to start", async () => {
   open("/program", signedIn, { "/api/days": () => Response.json([]) });
 
-  await heading("Your program");
+  await heading("My program");
   expect(screen.getByText(/You don't have any day templates yet/)).toBeTruthy();
   expect(screen.getByRole("link", { name: "Create a day template" }).getAttribute("href")).toBe("/days/new");
-  expect(document.title).toBe("Your program - LifeSync Workouts");
+  expect(document.title).toBe("My program - LifeSync Workouts");
 });
 
 test("lists each day template with its movements in order", async () => {
@@ -49,7 +49,7 @@ test("saves a new day template without its empty rows", async () => {
   type("Movement 3", " My own machine ");
   press("Save day template");
 
-  await heading("Your program");
+  await heading("My program");
   expect(sent("POST")).toEqual(["/api/days", { title: "Leg day", movements: ["Bulgarian split squat", "My own machine"] }]);
 });
 
@@ -123,7 +123,7 @@ test("saves an edited day template as the version that was opened", async () => 
   expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull(); // One is always left.
   press("Save day template");
 
-  await heading("Your program");
+  await heading("My program");
   expect(sent("PUT")).toEqual(["/api/days/1", { updatedAtUtc: push.updatedAtUtc, day: { title: "Push A", movements: ["Bench Press"] } }]);
 });
 
@@ -153,7 +153,7 @@ test("copies the movements of another day into a new one, and saves it as a new 
 
   press("Remove movement 2");
   press("Save day template");
-  await heading("Your program");
+  await heading("My program");
   expect(sent("POST")).toEqual(["/api/days", { title: "Push B", movements: ["Bench Press", "Pushups"] }]);
 });
 
@@ -194,6 +194,6 @@ test("asks before deleting a day template", async () => {
   expect(vi.mocked(fetch).mock.calls.some(([, request]) => request !== undefined)).toBe(false);
 
   press("Delete day template");
-  await heading("Your program");
+  await heading("My program");
   expect(vi.mocked(fetch).mock.calls.filter(([, request]) => request?.method === "DELETE").map(([address]) => address)).toEqual(["/api/days/1"]);
 });

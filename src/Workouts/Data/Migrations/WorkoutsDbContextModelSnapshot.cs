@@ -198,6 +198,30 @@ namespace Workouts.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("ProgramId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProgramId");
+
+                    b.ToTable("ProgramWeeks");
+                });
+
+            modelBuilder.Entity("Workouts.Data.SavedProgram", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsCurrent")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid");
 
@@ -205,7 +229,11 @@ namespace Workouts.Data.Migrations
 
                     b.HasIndex("OwnerId");
 
-                    b.ToTable("ProgramWeeks");
+                    b.HasIndex(new[] { "OwnerId" }, "IX_Programs_Current")
+                        .IsUnique()
+                        .HasFilter("\"IsCurrent\"");
+
+                    b.ToTable("Programs");
                 });
 
             modelBuilder.Entity("Workouts.Data.Workout", b =>
@@ -389,6 +417,15 @@ namespace Workouts.Data.Migrations
 
             modelBuilder.Entity("Workouts.Data.ProgramWeek", b =>
                 {
+                    b.HasOne("Workouts.Data.SavedProgram", null)
+                        .WithMany("Weeks")
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Workouts.Data.SavedProgram", b =>
+                {
                     b.HasOne("Workouts.Data.Person", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")
@@ -401,6 +438,11 @@ namespace Workouts.Data.Migrations
                     b.Navigation("Days");
 
                     b.Navigation("Movements");
+                });
+
+            modelBuilder.Entity("Workouts.Data.SavedProgram", b =>
+                {
+                    b.Navigation("Weeks");
                 });
 
             modelBuilder.Entity("Workouts.Data.Workout", b =>

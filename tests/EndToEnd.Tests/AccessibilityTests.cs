@@ -137,8 +137,8 @@ public class AccessibilityTests(Apps apps)
         await HasHeadingAsync(page, "Your workouts");
         await page.IsAccessibleAsync();
 
-        await page.GetByRole(AriaRole.Link, new() { Name = "Create a program" }).ClickAsync();
-        await HasHeadingAsync(page, "Your program");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Set up your program" }).ClickAsync();
+        await HasHeadingAsync(page, "My program");
         await page.IsAccessibleAsync(); // Without day templates.
         await page.GetByRole(AriaRole.Link, new() { Name = "Create a day template" }).ClickAsync();
         await HasHeadingAsync(page, "Create a day template");
@@ -155,7 +155,7 @@ public class AccessibilityTests(Apps apps)
         await page.GetByLabel("Movement 1").FillAsync("Bench Press");
         await page.Keyboard.PressAsync("Tab"); // Closes the suggestions, which cover the button.
         await PressAsync(page, "Save day template");
-        await HasHeadingAsync(page, "Your program"); // With a day template in the list.
+        await HasHeadingAsync(page, "My program"); // With a day template in the list.
         await page.IsAccessibleAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Edit Push A" }).ClickAsync();
         await HasHeadingAsync(page, "Edit Push A");
@@ -169,7 +169,7 @@ public class AccessibilityTests(Apps apps)
         await page.IsAccessibleAsync();
         await page.UnrouteAsync("**/api/days/*");
         await PressAsync(page, "Save day template");
-        await HasHeadingAsync(page, "Your program");
+        await HasHeadingAsync(page, "My program");
 
         foreach (var (link, heading) in new[]
         {
@@ -182,7 +182,7 @@ public class AccessibilityTests(Apps apps)
             await HasHeadingAsync(page, heading);
             await page.IsAccessibleAsync();
             await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
-            await HasHeadingAsync(page, "Your program");
+            await HasHeadingAsync(page, "My program");
         }
 
         await page.RouteAsync("**/api/program/weeks/**", route => route.FulfillAsync(new() { Status = 500 }));
@@ -193,13 +193,39 @@ public class AccessibilityTests(Apps apps)
         await page.UnrouteAsync("**/api/program/weeks/**");
         await Apps.FillWeekAsync(page, "Push A");
         await PressAsync(page, "Add a week");
-        await HasHeadingAsync(page, "Your program: week 2");
+        await HasHeadingAsync(page, "My program: week 2");
         await page.IsAccessibleAsync(); // With every button and link for a week.
         await page.GetByRole(AriaRole.Link, new() { Name = "Delete week 2" }).ClickAsync();
         await HasHeadingAsync(page, "Delete week 2?");
         await page.IsAccessibleAsync();
         await PressAsync(page, "Delete week");
-        await HasHeadingAsync(page, "Your program");
+        await HasHeadingAsync(page, "My program");
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "All programs" }).ClickAsync();
+        await HasHeadingAsync(page, "All programs");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Create a program" }).ClickAsync();
+        await HasHeadingAsync(page, "Create a program");
+        await PressAsync(page, "Save program");
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(1);
+        await page.IsAccessibleAsync();
+        await page.GetByLabel("Name").FillAsync("Cut");
+        await PressAsync(page, "Save program");
+        await HasHeadingAsync(page, "Cut");
+        await page.IsAccessibleAsync(); // With the button to switch.
+        await page.GetByRole(AriaRole.Link, new() { Name = "All programs" }).ClickAsync();
+        await HasHeadingAsync(page, "All programs");
+        await page.IsAccessibleAsync(); // With every link for a program.
+        foreach (var (link, heading) in new[] { ("Rename Cut", "Rename Cut"), ("Delete Cut", "Delete Cut?") })
+        {
+            await page.GetByRole(AriaRole.Link, new() { Name = link }).ClickAsync();
+            await HasHeadingAsync(page, heading);
+            await page.IsAccessibleAsync();
+            await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
+            await HasHeadingAsync(page, "All programs");
+        }
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "My program", Exact = true }).ClickAsync();
+        await HasHeadingAsync(page, "My program");
 
         await page.GetByRole(AriaRole.Link, new() { Name = "Set the numbers for Monday" }).ClickAsync();
         await HasHeadingAsync(page, "Monday: Push A");
@@ -212,7 +238,7 @@ public class AccessibilityTests(Apps apps)
         await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(1);
         await page.IsAccessibleAsync(); // With every button and an error.
         await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
-        await HasHeadingAsync(page, "Your program");
+        await HasHeadingAsync(page, "My program");
         await page.GetByRole(AriaRole.Link, new() { Name = "Delete Push A" }).ClickAsync();
         await HasHeadingAsync(page, "Delete Push A?");
         await page.IsAccessibleAsync(); // With the warning about the week.

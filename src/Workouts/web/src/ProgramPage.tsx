@@ -8,6 +8,7 @@ import { Link, Navigate, useLoaderData, useNavigate, useRevalidator } from "reac
 import { dayChoices } from "./days";
 import { DayTemplates } from "./DayTemplates";
 import { addWeek, deleteWeek, mostWeeks, numbersAddress, saveChoice, setCurrentWeek, useWeek, weekAddress, weekdays, type Program, type Week } from "./program";
+import { switchProgram } from "./programs";
 
 /**
  * Where people build their weeks, one at a time, out of day templates that they make on the same page. When the week has
@@ -24,11 +25,11 @@ interface WeekPageProps {
   week: Week;
   /** The place of the week in the program, from 0. */
   index: number;
-  /** The place of the week that has today. */
-  current: number;
+  /** The place of the week that has today. Null when this isn't the current program. */
+  current: number | null;
 }
 
-function WeekPage({ program: { days, weeks }, week, index, current }: WeekPageProps) {
+function WeekPage({ program: { id: programId, name: programName, days, weeks }, week, index, current }: WeekPageProps) {
   const [chosen, setChosen] = useState(() => week.days.map(({ dayId }) => dayId));
   const [errors, setErrors] = useState<Errors>({});
   const [news, setNews] = useState(""); // Tells people who can't see it whether a choice was saved.
@@ -39,7 +40,13 @@ function WeekPage({ program: { days, weeks }, week, index, current }: WeekPagePr
   const { page: { form, failure, onSubmit }, saving } = useForm({
     thing: "week",
     check: (button) => ({ content: button }),
-    send: (button) => button === "add" ? addWeek() : setCurrentWeek(week.id),
+    send: (button) => {
+      switch (button) {
+        case "add": return addWeek(programId);
+        case "switch": return switchProgram(programId);
+        default: return setCurrentWeek(week.id);
+      }
+    },
     onSaved: async (answer, button) => {
       if (button === "add") {
         await navigate(weekAddress((answer as { id: string }).id));
@@ -52,6 +59,7 @@ function WeekPage({ program: { days, weeks }, week, index, current }: WeekPagePr
   const choices = dayChoices("Rest", days);
   const number = String(index + 1);
   const hasMore = weeks.length > 1;
+  const isWaiting = current === null; // Until the person switches to this program.
   const isCurrent = index === current;
 
   const choose = async (weekday: number, name: string, dayId: string) => {
@@ -68,8 +76,9 @@ function WeekPage({ program: { days, weeks }, week, index, current }: WeekPagePr
   };
 
   return (
-    <Page heading={hasMore ? `Your program: week ${number}` : "Your program"} hasErrors={failure !== "" || Object.values(errors).some(Boolean)}>
-      {(days.length > 0 || hasMore) && (
+    <Page heading={hasMore ? `${programName}: week ${number}` : programName} hasErrors={failure !== "" || Object.values(errors).some(Boolean)}>
+      <p><Link to="/programs">All programs</Link></p>
+      {(days.length > 0 || hasMore || isWaiting) && (
         <>
           {hasMore && (
             <nav aria-label="Weeks">
@@ -96,8 +105,10 @@ function WeekPage({ program: { days, weeks }, week, index, current }: WeekPagePr
           <span className="unseen" aria-live="polite">{news}</span>
           <form ref={form} onSubmit={onSubmit}>
             {failure && <p className="validation-summary-errors" role="alert" tabIndex={-1}>{failure}</p>}
+            {isWaiting && <p>This isn't your current program. When you switch to it, it starts with week 1 this week. The other one is kept.</p>}
             <div className="actions">
-              {!isCurrent && <button className="button secondary" value="current" disabled={saving}>Make this the current week</button>}
+              {isWaiting && <button className="button" value="switch" disabled={saving}>Switch to this program</button>}
+              {!isWaiting && !isCurrent && <button className="button secondary" value="current" disabled={saving}>Make this the current week</button>}
               {weeks.length < mostWeeks && <button className="button secondary" value="add" disabled={saving}>Add a week</button>}
               {hasMore && <Link to={`${weekAddress(week.id)}/delete`}>Delete week {number}</Link>}
             </div>
@@ -118,8 +129,9 @@ export function DeleteWeekPage() {
   }
 
   const { week, index } = shown;
+  const stays = program.weeks[index === 0 ? 1 : index - 1] ?? week;
   return (
-    <DeletePage thing="week" title={`week ${String(index + 1)}`} send={() => deleteWeek(week.id)} next="/program" back={weekAddress(week.id)}>
+    <DeletePage thing="week" title={`week ${String(index + 1)}`} send={() => deleteWeek(week.id)} next={program.isCurrent ? "/program" : weekAddress(stays.id)} back={weekAddress(week.id)}>
       <p>Its sets, reps and weights are deleted too. Any weeks after it move up. Your day templates and past workouts stay.</p>
     </DeletePage>
   );

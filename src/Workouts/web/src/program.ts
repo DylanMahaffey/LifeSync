@@ -2,7 +2,7 @@ import { sendJson } from "@lifesync/shared/server";
 import { getOwnJson } from "@lifesync/shared/user";
 import { replace, useLocation, useParams, type LoaderFunctionArgs } from "react-router";
 import { countDays, useToday, writeDate } from "./dates";
-import { loadDay, loadDays, type Day } from "./days";
+import { loadDays, type Day } from "./days";
 import type { Numbers } from "./numbers";
 
 export const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -24,9 +24,13 @@ export interface Week {
 }
 
 interface Schedule {
+  id: string;
+  name: string;
+  /** Whether it says what the person does now. The others wait until the person switches to them. */
+  isCurrent: boolean;
   /** At least one for everyone who is signed in. After the last one, the first one starts again. */
   weeks: Week[];
-  /** A Monday on which the first week started. */
+  /** A Monday on which the first week started, when this is the current program. */
   start: string;
   usesKilograms: boolean;
 }
@@ -48,16 +52,23 @@ export const numbersAddress = (weekId: string, weekday: number) => `${weekAddres
 let lastSave: Promise<unknown> = Promise.resolve();
 
 /** Saves one thing at a time, so that the last choice made is also the last one saved. */
-function saveInTurn<T>(save: () => Promise<T>) {
+export function saveInTurn<T>(save: () => Promise<T>) {
   const result = lastSave.then(save);
   lastSave = result.catch(() => null); // The page that asked for it says what went wrong.
   return result;
 }
 
-export async function loadSchedule(context: LoaderFunctionArgs["context"]): Promise<Schedule> {
-  await lastSave; // So that a page that opens right after a choice shows it.
-  const saved = (await getOwnJson(context, "/api/program")) as SavedSchedule | null;
+/** Before loading a page, so that one that opens right after a choice shows it. */
+export const waitForSaves = () => lastSave;
+
+/** The program that has this week, or else the current one. Without any weeks when there is no such week. */
+export async function loadSchedule(context: LoaderFunctionArgs["context"], weekId?: string): Promise<Schedule> {
+  await waitForSaves();
+  const saved = (await getOwnJson(context, weekId === undefined ? "/api/program" : savedWeekAddress(weekId))) as SavedSchedule | null;
   return {
+    id: saved?.id ?? "",
+    name: saved?.name ?? "",
+    isCurrent: saved?.isCurrent ?? false,
     usesKilograms: saved?.usesKilograms ?? false,
     start: saved?.start ?? "",
     weeks: (saved?.weeks ?? []).map(({ id, days }) => ({
@@ -67,19 +78,10 @@ export async function loadSchedule(context: LoaderFunctionArgs["context"]): Prom
   };
 }
 
-/** Without any days or weeks when nobody is signed in. */
+/** The program of the week in the address, or else the current one. Without any days or weeks when nobody is signed in. */
 export async function loadProgram(args: LoaderFunctionArgs): Promise<Program> {
-  const [days, schedule] = await Promise.all([loadDays(args), loadSchedule(args.context)]);
+  const [days, schedule] = await Promise.all([loadDays(args), loadSchedule(args.context, args.params["week"])]);
   return { days: days ?? [], ...schedule };
-}
-
-/** A day template, and the names of the days in the program that it is used on. */
-export async function loadDayInProgram(args: LoaderFunctionArgs) {
-  const [day, { weeks }] = await Promise.all([loadDay(args), loadSchedule(args.context)]);
-  const usedOn = weeks.flatMap((week, index) => weekdays
-    .filter((_, weekday) => day !== null && week.days[weekday]?.dayId === day.id)
-    .map((name) => weeks.length > 1 ? `${name} of week ${String(index + 1)}` : name));
-  return { day, usedOn };
 }
 
 /**
@@ -108,7 +110,8 @@ export async function openCurrentWeek({ context }: LoaderFunctionArgs) {
 /** The week that the address is about. Null when there is no such week. */
 export function useWeek(program: Program) {
   const { week: opened } = useParams();
-  const current = weekOf(findPlace(program, useToday()));
+  const place = findPlace(program, useToday());
+  const current = program.isCurrent ? weekOf(place) : null;
   const index = program.weeks.findIndex(({ id }) => id === opened);
   const week = program.weeks[index];
   return week ? { week, index, current } : null;
@@ -148,8 +151,10 @@ async function send(weekId: string, weekday: number, dayId: string) {
 export const saveChoice = (weekId: string, weekday: number, dayId: string) => saveInTurn(() => send(weekId, weekday, dayId));
 
 /** Adds a copy of the last week. */
-export const addWeek = () => saveInTurn(() => sendJson("POST", "/api/program/weeks", { today: writeDate(new Date()) }));
+export const addWeek = (programId: string) =>
+  saveInTurn(() => sendJson("POST", "/api/program/weeks", { programId, today: writeDate(new Date()) }));
 
+/** Only for a week of the current program. */
 export const setCurrentWeek = (weekId: string) =>
   saveInTurn(() => sendJson("PUT", "/api/program/current", { weekId, today: writeDate(new Date()) }));
 
