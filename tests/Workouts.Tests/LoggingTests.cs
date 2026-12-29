@@ -130,6 +130,34 @@ public class LoggingTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     }
 
     [Fact]
+    public async Task A_workout_can_begin_empty_and_get_its_movements_later()
+    {
+        var http = app.SignedIn();
+        var saved = await AddAsync(http, Open());
+        await HasAsync(http, saved, Open());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await EditAsync(http, saved, Finished())).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await EditAsync(http, saved, Finished(Did("Dips", Reps(8))))).StatusCode);
+    }
+
+    [Fact]
+    public async Task What_was_done_last_time_is_found_for_each_movement()
+    {
+        var (http, other) = (app.SignedIn(), app.SignedIn());
+        var today = new DateOnly(2026, 12, 28);
+        await AddAsync(http, Finished(Did("Dips", Reps(9)), Did("Squat", Reps(5, 225))) with { Date = today.AddDays(-7) });
+        await AddAsync(http, Finished(Did("dips", Reps(10, 25), Reps(8, 25)), Did("Squat"), Did("Dips", Reps(20))) with { Date = today });
+        await AddAsync(http, Finished(Did("Dips", Reps(1))) with { Date = today.AddDays(-14) }); // Logged later, but done earlier.
+        await AddAsync(http, Open(Did("Dips", Reps(2)), Did("Plank", Reps(3)))); // Not finished yet.
+        await AddAsync(other, Finished(Did("Dips", Reps(4))));
+
+        var last = (await http.GetFromJsonAsync<List<LastTime>>($"{Address}/last"))!.OrderBy(time => time.Name, StringComparer.Ordinal);
+        Assert.Equal(
+            JsonSerializer.Serialize<LastTime[]>([new("Dips", today, [Reps(10, 25), Reps(8, 25)]), new("Squat", today.AddDays(-7), [Reps(5, 225)])]),
+            JsonSerializer.Serialize(last));
+    }
+
+    [Fact]
     public async Task Changing_the_plan_leaves_logged_workouts_alone()
     {
         var http = app.SignedIn();
@@ -176,6 +204,7 @@ public class LoggingTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         HttpResponseMessage[] responses =
         [
             await http.GetAsync(Address),
+            await http.GetAsync($"{Address}/last"),
             await http.GetAsync($"{Address}/{Guid.CreateVersion7()}"),
             await http.PostAsJsonAsync(Address, workout),
             await EditAsync(http, new(Guid.CreateVersion7(), DateTime.UtcNow), workout),
@@ -190,7 +219,7 @@ public class LoggingTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         Open(Did("Dips")) with { Date = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2) },
         Open(Did("Dips")) with { Title = " " },
         Open(Did("Dips")) with { IsFinished = null },
-        Open(),
+        Finished(),
         Open([null!]),
         Open(Did(" ")),
         Open(new LoggedMovementInput("Dips", null, [])),
@@ -228,6 +257,7 @@ public class LoggingTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     [Theory]
     [InlineData("/workouts")]
     [InlineData("/workouts/new")]
+    [InlineData("/workouts/begin")]
     [InlineData("/workouts/1")]
     [InlineData("/workouts/1/log")]
     [InlineData("/workouts/1/edit")]

@@ -221,12 +221,28 @@ public class AccessibilityTests(Apps apps)
         await PressAsync(page, "Save workout");
         await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(2);
         await page.IsAccessibleAsync();
+        await PressAsync(page, "Choose another workout");
+        await PressAsync(page, "Swap Bench Press");
+        await PressAsync(page, "Add a movement");
+        await PressAsync(page, "Save workout");
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(5);
+        await page.IsAccessibleAsync(); // With every field and button.
+        await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
+        await HasHeadingAsync(page, "Your workouts");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Begin a different workout" }).ClickAsync();
+        await HasHeadingAsync(page, "Begin a workout");
+        await page.IsAccessibleAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
         await HasHeadingAsync(page, "Your workouts");
 
         await PressAsync(page, "Begin workout");
         await HasHeadingAsync(page, "Push A");
         await page.IsAccessibleAsync();
+        await PressAsync(page, "Swap movement");
+        await PressAsync(page, "Swap movement");
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(1);
+        await page.IsAccessibleAsync();
+        await PressAsync(page, "Cancel");
         await PressAsync(page, "Set 1 done");
         await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(1);
         await page.IsAccessibleAsync();

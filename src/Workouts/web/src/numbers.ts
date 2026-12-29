@@ -23,6 +23,9 @@ export interface Numbers {
 
 export const mostSets = 50;
 
+/** For a movement that nothing is planned for. */
+export const noNumbers: Numbers = { sets: null, targets: [] };
+
 export const unitOf = (usesKilograms: boolean) => (usesKilograms ? "kg" : "lb");
 
 const kilogramsPerPound = 0.45359237;
@@ -83,7 +86,7 @@ export const draftSet = ({ reps, repsTo, seconds, weight, inKilograms }: Target)
   newRow({ reps: text(reps), repsTo: text(repsTo), time: seconds === null ? "" : writeTime(seconds), weight: text(weight), inKilograms });
 
 export const draftNumbers = ({ movements }: Day, numbers: Numbers[]): MovementDraft[] => movements.map((name, index) => {
-  const { sets, targets } = numbers[index] ?? { sets: null, targets: [] };
+  const { sets, targets } = numbers[index] ?? noNumbers;
   return newRow({
     name,
     sets: text(sets),

@@ -1,8 +1,8 @@
 import { sendJson } from "@lifesync/shared/server";
 import { getOwnJson } from "@lifesync/shared/user";
 import { redirect, type LoaderFunctionArgs } from "react-router";
-import type { Numbers, Target } from "./numbers";
-import { loadProgram, loadWeek, type Program } from "./program";
+import { noNumbers, type Numbers, type Target } from "./numbers";
+import { loadProgram, loadWeek, weekdays, type Program } from "./program";
 
 /** A movement of a workout: what was planned, and the sets that were done. None when it was skipped. */
 export interface LoggedMovement {
@@ -52,10 +52,17 @@ export async function loadWorkout({ context, params }: LoaderFunctionArgs) {
   return { saved: saved as Workout | null, usesKilograms };
 }
 
-/** Only an open workout can be logged set by set. */
+/** What someone did the last time they did a movement. */
+export interface LastTime {
+  name: string;
+  date: string;
+  sets: Target[];
+}
+
+/** Only an open workout can be logged set by set. It also opens when what was done last time can't be loaded. */
 export async function loadOpenWorkout(args: LoaderFunctionArgs) {
-  const loaded = await loadWorkout(args);
-  return loaded.saved?.workout.isFinished ? redirect(`/workouts/${loaded.saved.id}`) : loaded;
+  const [loaded, lastTimes] = await Promise.all([loadWorkout(args), getOwnJson(args.context, "/api/workouts/last").catch(() => null)]);
+  return loaded.saved?.workout.isFinished ? redirect(`/workouts/${loaded.saved.id}`) : { ...loaded, lastTimes: (lastTimes ?? []) as LastTime[] };
 }
 
 /** Someone who begins a workout while another is still open gets that one back. */
@@ -76,16 +83,22 @@ const readDate = (date: string) => new Date(`${date}T12:00:00`);
 /** From 0 for Monday. */
 export const weekdayOf = (date: string) => (readDate(date).getDay() + 6) % 7;
 
-/** Such as "Monday, December 28, 2026". */
-export const describeDate = (date: string) => new Intl.DateTimeFormat("en", { dateStyle: "full" }).format(readDate(date));
+/** Such as "Monday, December 28, 2026", or "Dec 28, 2026" when it has to be short. */
+export const describeDate = (date: string, style: "full" | "medium" = "full") => new Intl.DateTimeFormat("en", { dateStyle: style }).format(readDate(date));
 
-/** What the program says for a date, without any sets yet. Null for a rest day. */
-export function planWorkout({ days, week, numbers }: Program, weekday: number, date: string): WorkoutContent | null {
-  const day = days.find(({ id }) => id === week[weekday]);
+/**
+ * A day template with its numbers from the program, without any sets yet. When it is on more than one day of the week, the
+ * numbers are those of this weekday, or else of the last one before it. Null when there is no such template.
+ */
+export function planWorkout({ days, week, numbers }: Program, dayId: string, weekday: number, date: string): WorkoutContent | null {
+  const day = days.find(({ id }) => id === dayId);
+  const planned = weekdays.map((_, daysAgo) => (weekday - daysAgo + 7) % 7).find((index) => week[index] === dayId);
   return day ? {
     date,
     title: day.title,
     isFinished: false,
-    movements: day.movements.map((name, index) => ({ name, plan: numbers[weekday]?.[index] ?? { sets: null, targets: [] }, sets: [] })),
+    movements: day.movements.map((name, index) => ({ name, plan: numbers[planned ?? -1]?.[index] ?? noNumbers, sets: [] })),
   } : null;
 }
+
+export const emptyWorkout = (date: string): WorkoutContent => ({ date, title: "Workout", isFinished: false, movements: [] });

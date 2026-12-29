@@ -189,6 +189,54 @@ public class WorkoutsTests(Apps apps)
         await Apps.FitsPhoneAsync(page);
     }
 
+    [Fact]
+    public async Task Someone_can_do_something_else_than_planned_on_a_phone()
+    {
+        var page = await apps.NewPageAsync(phone: true);
+        var email = await apps.RegisterAsync(page);
+        await page.GotoAsync($"{apps.WorkoutsUrl}/sign-in");
+        await Apps.SignInAsync(page, email);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Begin a workout" }).ClickAsync();
+        await Apps.FitsPhoneAsync(page);
+        await PressAsync(page, "Begin an empty workout");
+        await page.GetByLabel("Movement to add").FillAsync("Test Press");
+        await page.Keyboard.PressAsync("Enter");
+        await page.GetByLabel("Reps", new() { Exact = true }).FillAsync("8");
+        await page.GetByLabel("Weight (lb)").FillAsync("62.5");
+        await PressAsync(page, "Swap movement"); // Also saves the set that was only typed.
+        await Apps.FitsPhoneAsync(page);
+        await page.GetByLabel("Movement instead of Test Press").FillAsync("Test Dips");
+        await PressAsync(page, "Swap movement");
+        await page.GetByLabel("Reps", new() { Exact = true }).FillAsync("12");
+        await Apps.FitsPhoneAsync(page);
+        await PressAsync(page, "Finish workout");
+        await Expect(Logged(page)).ToHaveTextAsync(["Test Press: 1 set of 8 at 62.5 lb", "Test Dips: 1 set of 12"]);
+
+        // The next time, the same numbers are filled in.
+        await page.GotoAsync($"{apps.WorkoutsUrl}/workouts/begin");
+        await PressAsync(page, "Begin an empty workout");
+        await page.GetByLabel("Movement to add").FillAsync("test press");
+        await PressAsync(page, "Add movement");
+        await Expect(page.GetByText("Last time")).ToContainTextAsync("1 set of 8 at 62.5 lb");
+        await PressAsync(page, "Set 1 done");
+        await Expect(page.GetByText("Done: 1 set of 8 at 62.5 lb")).ToBeVisibleAsync();
+        await PressAsync(page, "Finish workout");
+        await Expect(Logged(page)).ToHaveTextAsync(["test press: 1 set of 8 at 62.5 lb"]);
+
+        await page.GotoAsync($"{apps.WorkoutsUrl}/workouts/new");
+        await page.GetByLabel("Movement", new() { Exact = true }).FillAsync("Test Rowing");
+        await page.GetByLabel("Set 1: reps").FillAsync("10");
+        await Apps.FitsPhoneAsync(page);
+        await PressAsync(page, "Save workout");
+        await Expect(Logged(page)).ToHaveTextAsync(["Test Rowing: 1 set of 10"]);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Change workout" }).ClickAsync();
+        await PressAsync(page, "Swap Test Rowing");
+        await page.GetByLabel("Movement instead of Test Rowing").FillAsync("Test Curl");
+        await Apps.FitsPhoneAsync(page);
+        await PressAsync(page, "Save workout");
+        await Expect(Logged(page)).ToHaveTextAsync(["Test Curl: 1 set of 10"]);
+    }
+
     /// <summary>What the page of a workout says for each movement.</summary>
     private static ILocator Logged(IPage page) => page.Locator("main ol > li");
 
