@@ -54,6 +54,7 @@ recipe app, the start of the workout app, and a small sample app. This page says
 | Check that a new page is accessible | Add it to [AccessibilityTests.cs](tests/EndToEnd.Tests/AccessibilityTests.cs) |
 | Try a change without touching real data | [tests/temporary-apps.mjs](tests/temporary-apps.mjs) |
 | Change the checks that run on GitHub | [.github/workflows](.github/workflows) |
+| Change the review that runs before each push | [change-reviewer.md](.claude/agents/change-reviewer.md) |
 | Add or upgrade a package | [Directory.Packages.props](Directory.Packages.props) for .NET, or [package.json](package.json) for React, after asking (rule 8) |
 | See what is planned, and what is being built now | [docs/roadmap.md](docs/roadmap.md) |
 | Find out why something was built this way, or record a big choice | [docs/decisions](docs/decisions/README.md) |

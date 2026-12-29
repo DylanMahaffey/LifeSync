@@ -107,8 +107,10 @@ yourself, install k6, then:
 
 ## Code review
 
-Claude reviews every pull request when it is opened, and comments on the lines it questions. It can only read the code
-and comment. It can miss problems, so a person still reads every change. Close and reopen the pull request to get
+A separate Claude agent reviews each change before it is pushed. Rule 3 in [CLAUDE.md](CLAUDE.md) says how.
+
+Claude also reviews every pull request when it is opened, and comments on the lines it questions. It can only read the
+code and comment. It can miss problems, so a person still reads every change. Close and reopen the pull request to get
 another review.
 
 GitHub blocks merging until every comment on a line of code is resolved. Click **Resolve conversation** once the problem
