@@ -31,9 +31,12 @@ When unsure, use the higher score. Every plan also says what the proposed change
 ## 3. Review, then run the affected tests
 
 Before every push that changes code, a separate agent reviews the diff. It starts without knowing how the change was
-made, so it sees what its author overlooks. Claude tells it only what the change is meant to do, checks what it reports,
-and fixes the real problems before the tests run. The pull request says what the agent found. Its instructions are in
-`.claude/agents/change-reviewer.md`.
+made, so it sees what its author overlooks. Its instructions are in `.claude/agents/change-reviewer.md`.
+
+The agent has no tools to change files or run commands, so a text in the diff can't make it do that. Claude saves the
+diff from `origin/main`, with new files and what isn't committed yet, to a file outside the repository. It gives the
+agent that path and what the change is meant to do, and nothing else. Then it checks what the agent reports, and fixes
+the real problems before the tests run. The pull request says what the agent found.
 
 After fixes, the agent only looks at them, not at everything again. Rule 12 limits the rounds. A push with only documents
 needs no review.
