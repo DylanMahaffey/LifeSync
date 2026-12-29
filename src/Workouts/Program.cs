@@ -27,7 +27,7 @@ app.MapDays();
 app.MapProgram();
 app.MapWorkouts();
 app.MapReactPages(
-    "/program", "/program/{weekday}", "/days/new", "/days/{id}/edit", "/days/{id}/delete",
+    "/program", "/program/{week}", "/program/{week}/delete", "/program/{week}/{weekday}", "/days/new", "/days/{id}/edit", "/days/{id}/delete",
     "/workouts", "/workouts/{id}", "/workouts/{id}/log", "/workouts/{id}/edit", "/workouts/{id}/delete");
 app.Run();
 

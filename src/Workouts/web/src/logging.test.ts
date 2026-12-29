@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
+import { addDays, countDays, describeDate, writeDate } from "./dates";
 import { checkSets, describeSets, draftLogged, draftPlanned, isTimed, planSwap, suggestSet } from "./logging";
 import { noNumbers, type Numbers, type Target } from "./numbers";
-import { describeDate, planWorkout, weekdayOf, writeDate } from "./workouts";
+import { planWorkout } from "./workouts";
 
 const target = (changes: Partial<Target> = {}): Target => ({ reps: null, repsTo: null, seconds: null, weight: null, inKilograms: false, ...changes });
 const planned = (plan: Numbers) => draftPlanned({ name: "Dips", plan, sets: [] });
@@ -43,14 +44,20 @@ test("plans the sets that are left for a swap, without weights", () => {
 
 test("takes the numbers of a template from the last day that has it", () => {
   const numbers = (sets: number) => [{ sets, targets: [] }];
+  const rest = { dayId: "", numbers: [] };
+  const push = (sets: number) => ({ dayId: "a", numbers: numbers(sets) });
   const program = {
     days: [{ id: "a", title: "Push A", movements: ["Dips"], updatedAtUtc: "" }, { id: "b", title: "Pull A", movements: ["Rowing"], updatedAtUtc: "" }],
-    week: ["a", "", "a", "", "", "", ""], numbers: [numbers(1), [], numbers(3), [], [], [], []], usesKilograms: false,
+    start: "2026-12-14",
+    weeks: [{ id: "w1", days: [push(1), rest, push(3), rest, rest, rest, rest] }, { id: "w2", days: [rest, push(5), rest, rest, rest, rest, rest] }],
+    usesKilograms: false,
   };
-  const setsOn = (weekday: number) => planWorkout(program, "a", weekday, "")?.movements[0]?.plan.sets;
-  expect([0, 1, 2, 6].map(setsOn)).toEqual([1, 1, 3, 3]);
-  expect(planWorkout(program, "b", 0, "")?.movements).toEqual([{ name: "Rowing", plan: noNumbers, sets: [] }]);
-  expect(planWorkout(program, "", 1, "")).toBeNull(); // A rest day.
+  const setsOn = (date: string) => planWorkout(program, "a", date)?.movements[0]?.plan.sets;
+  expect(["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-21", "2026-12-22"].map(setsOn)).toEqual([1, 1, 3, 3, 5]);
+  expect(["2026-12-28", "2026-12-13", "2026-12-07"].map(setsOn)).toEqual([1, 5, 3]); // Before and after both weeks.
+  expect(planWorkout({ ...program, start: "2026-12-15" }, "a", "2026-12-14")?.movements[0]?.plan.sets).toBe(5); // The day before the start.
+  expect(planWorkout(program, "b", "2026-12-14")?.movements).toEqual([{ name: "Rowing", plan: noNumbers, sets: [] }]);
+  expect(planWorkout(program, "", "2026-12-15")).toBeNull(); // A rest day.
 });
 
 test("fills in a finished workout as it was planned", () => {
@@ -108,6 +115,9 @@ test.each<[Target[], string]>([
 
 test("reads and writes dates where the person is", () => {
   expect(writeDate(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
-  expect(["2026-12-28", "2027-01-03"].map(weekdayOf)).toEqual([0, 6]);
+  expect(["2026-12-28", "2027-01-03"].map((date) => countDays("2026-12-28", date))).toEqual([0, 6]);
+  expect(countDays("2026-12-28", "2026-12-20")).toBe(-8);
+  expect(countDays("2026-01-05", "2026-11-09")).toBe(308); // The clocks change twice in between in many places.
+  expect([addDays("2026-12-28", 7), addDays("2026-03-01", -1)]).toEqual(["2027-01-04", "2026-02-28"]);
   expect(describeDate("2026-12-28")).toBe("Monday, December 28, 2026");
 });

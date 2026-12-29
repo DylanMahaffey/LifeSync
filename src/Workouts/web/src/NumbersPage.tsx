@@ -7,27 +7,47 @@ import { useState } from "react";
 import { Link, useLoaderData, useNavigate, useParams } from "react-router";
 import type { Day } from "./days";
 import { addSet, checkNumbers, draftNumbers, mostSets, togglePerSet, type MovementDraft, type Numbers } from "./numbers";
-import { numbersAddress, saveNumbers, weekdays, type Program } from "./program";
+import { saveNumbers, useWeek, weekAddress, weekdays, type Program } from "./program";
 import { TargetFields, TimeButton } from "./TargetFields";
 
-/** The sets, reps and weights for one day of the week. A rest day has none. */
+/** The sets, reps and weights for one day of a week. A rest day has none. */
 export function NumbersPage() {
-  const { days, week, numbers, usesKilograms } = useLoaderData<Program>();
-  const { weekday } = useParams();
-  const index = weekdays.findIndex((_, place) => numbersAddress(place) === `/program/${weekday ?? ""}`);
-  const day = days.find(({ id }) => id === week[index]);
-  return day ? <NumbersForm key={`${String(index)}-${day.id}`} index={index} day={day} numbers={numbers[index] ?? []} startsInKilograms={usesKilograms} /> : <NotFoundPage />;
+  const program = useLoaderData<Program>();
+  const shown = useWeek(program);
+  const { weekday: name } = useParams();
+  const weekday = weekdays.findIndex((each) => each.toLowerCase() === name);
+  const planned = shown?.week.days[weekday];
+  const day = program.days.find(({ id }) => id === planned?.dayId);
+  if (!shown || !planned || !day) {
+    return <NotFoundPage />;
+  }
+
+  const { week, index } = shown;
+  const heading = [weekdays[weekday], program.weeks.length > 1 && ` of week ${String(index + 1)}`, `: ${day.title}`].filter(Boolean).join("");
+  return (
+    <NumbersForm
+      key={`${week.id}-${String(weekday)}-${day.id}`}
+      heading={heading}
+      day={day}
+      numbers={planned.numbers}
+      startsInKilograms={program.usesKilograms}
+      back={weekAddress(week.id)}
+      send={(...content) => saveNumbers(week.id, weekday, ...content)}
+    />
+  );
 }
 
 interface NumbersFormProps {
-  /** The place of the day in the week, from 0 for Monday. */
-  index: number;
+  heading: string;
   day: Day;
   numbers: Numbers[];
   startsInKilograms: boolean;
+  /** The page of the week. */
+  back: string;
+  send: (day: Day, usesKilograms: boolean, movements: Numbers[]) => Promise<Response>;
 }
 
-function NumbersForm({ index, day, numbers, startsInKilograms }: NumbersFormProps) {
+function NumbersForm({ heading, day, numbers, startsInKilograms, back, send }: NumbersFormProps) {
   const [opened] = useState(day); // Stays the version that the numbers are for, even if a newer one is loaded.
   const [usesKilograms, setUsesKilograms] = useState(startsInKilograms);
   const [movements, setMovements] = useState(() => draftNumbers(day, numbers));
@@ -35,12 +55,12 @@ function NumbersForm({ index, day, numbers, startsInKilograms }: NumbersFormProp
   const { page, errors, saving, changeAndFocus } = useForm({
     thing: "workout day",
     check: () => checkNumbers(movements),
-    send: (content) => saveNumbers(index, opened, usesKilograms, content),
-    onSaved: () => navigate("/program", { replace: true }), // So that Back doesn't lead to the form.
+    send: (content) => send(opened, usesKilograms, content),
+    onSaved: () => navigate(back, { replace: true }), // So that Back doesn't lead to the form.
   });
 
   return (
-    <FormPage heading={`${weekdays[index] ?? ""}: ${opened.title}`} {...page}>
+    <FormPage heading={heading} {...page}>
       <p>Fill in what you plan to do. You can leave anything empty. For one number of reps and not a range, only fill in “Reps from”.</p>
       <div className="unit">
         <span aria-live="polite">Weights are in {usesKilograms ? "kilograms" : "pounds"}.</span>
@@ -58,7 +78,7 @@ function NumbersForm({ index, day, numbers, startsInKilograms }: NumbersFormProp
       ))}
       <div className="actions">
         <button className="button" disabled={saving}>{saving ? "Saving…" : "Save numbers"}</button>
-        <Link to="/program" replace>Cancel</Link>
+        <Link to={back} replace>Cancel</Link>
       </div>
     </FormPage>
   );

@@ -4,12 +4,13 @@ import { changeRow, newRow, withoutRow } from "@lifesync/shared/rows";
 import { useForm, type Errors } from "@lifesync/shared/useForm";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { writeDate } from "./dates";
 import { mostMovements } from "./days";
 import { checkSets, describeSets, draftNew, draftSwap, suggestSet, type LogDraft } from "./logging";
 import { MovementField } from "./MovementField";
 import { draftSet, mostSets } from "./numbers";
 import { TargetFields, TimeButton } from "./TargetFields";
-import { weekdayOf, writeDate, type SavedWorkout, type WorkoutContent } from "./workouts";
+import type { SavedWorkout, WorkoutContent } from "./workouts";
 
 /** A workout as it is being filled in. */
 export interface WorkoutDraft {
@@ -17,33 +18,30 @@ export interface WorkoutDraft {
   movements: LogDraft[];
 }
 
-/** From 0 for Monday. */
-export const weekdayKey = (weekday: number) => `weekday-${String(weekday)}`;
-
 interface WorkoutFormProps {
   heading: string;
   startDate: string;
-  /** What to fill in for each workout. What the program says is under the key of the weekday. */
+  /** What to fill in for each workout. */
   workouts: Record<string, WorkoutDraft>;
-  /** The workouts to choose from, instead of what the program says. */
+  /** The key of the workout to start with on a date. There is no such workout when the program has none. */
+  findKey: (date: string) => string;
+  /** The workouts to choose from, instead of that one. */
   choices?: Record<string, string> | undefined;
-  /** The workout that is filled in on every date. Empty to follow the program. */
-  startWith: string;
   usesKilograms: boolean;
   cancel: string;
   send: (workout: WorkoutContent) => Promise<Response>;
 }
 
 /** A whole workout on one page. Another date or choice shows that workout, and keeps what was typed for the others. */
-export function WorkoutForm({ heading, startDate, workouts, choices, startWith, usesKilograms, cancel, send }: WorkoutFormProps) {
+export function WorkoutForm({ heading, startDate, workouts, findKey, choices, usesKilograms, cancel, send }: WorkoutFormProps) {
   const [date, setDate] = useState(startDate);
-  const [weekday, setWeekday] = useState(() => weekdayOf(startDate));
-  const [chosen, setChosen] = useState(startWith);
+  const [plannedKey, setPlannedKey] = useState(() => findKey(startDate));
+  const [chosen, setChosen] = useState("");
   const [isChoosing, setIsChoosing] = useState(false);
   const [drafts, setDrafts] = useState(workouts);
   const navigate = useNavigate();
-  const planned = drafts[weekdayKey(weekday)];
-  const place = chosen || weekdayKey(weekday);
+  const planned = drafts[plannedKey];
+  const place = chosen || plannedKey;
   const draft = drafts[place];
   const movements = draft?.movements ?? [];
   const today = writeDate(new Date());
@@ -80,7 +78,7 @@ export function WorkoutForm({ heading, startDate, workouts, choices, startWith, 
           <input {...attributes} type="date" max={today} value={date} onChange={({ target: { value } }) => {
             setDate(value);
             if (value !== "") {
-              setWeekday(weekdayOf(value));
+              setPlannedKey(findKey(value));
             }
           }} />
         )}

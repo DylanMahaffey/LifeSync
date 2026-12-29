@@ -5,7 +5,7 @@ import { heading, open, press, push, savedProgram, sent, signedIn } from "./test
 const bench = { sets: 3, targets: [{ reps: 8, repsTo: null, seconds: null, weight: 135, inKilograms: false }] };
 const none = { sets: null, targets: [] };
 const program = savedProgram({ weekday: 1, dayId: "1", numbers: [bench, none, none] });
-const accepted = { "/api/program": program, "/api/program/1/numbers": () => Response.json({ id: "1" }) };
+const accepted = { "/api/program": program, "/api/program/weeks/w1/1/numbers": () => Response.json({ id: "1" }) };
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -33,7 +33,7 @@ test("only links to the numbers of workout days", async () => {
 });
 
 test("saves the numbers for the version of the day template that was opened", async () => {
-  open("/program/monday", signedIn, accepted);
+  open("/program/w1/monday", signedIn, accepted);
   await heading("Monday: Push A");
   type("Bench Press", "Weight (lb)", "140");
   type("Bench Press", "Reps to", "12");
@@ -43,7 +43,7 @@ test("saves the numbers for the version of the day template that was opened", as
   press("Save numbers");
 
   await heading("Your program");
-  expect(sent("PUT")).toEqual(["/api/program/1/numbers", {
+  expect(sent("PUT")).toEqual(["/api/program/weeks/w1/1/numbers", {
     dayUpdatedAtUtc: push.updatedAtUtc,
     usesKilograms: false,
     movements: [
@@ -55,7 +55,7 @@ test("saves the numbers for the version of the day template that was opened", as
 });
 
 test("changes the unit of every weight, without changing what is saved for those that weren't typed again", async () => {
-  open("/program/monday", signedIn, accepted);
+  open("/program/w1/monday", signedIn, accepted);
   await heading("Monday: Push A");
   press("Use kilograms");
   expect(screen.getByText("Weights are in kilograms.")).toBeTruthy();
@@ -72,7 +72,7 @@ test("changes the unit of every weight, without changing what is saved for those
 });
 
 test("gives each set its own numbers, and moves focus to where the person goes on", async () => {
-  open("/program/monday", signedIn, accepted);
+  open("/program/w1/monday", signedIn, accepted);
   await heading("Monday: Push A");
   press("Different for each set of Bench Press");
   expect(movement("Bench Press").queryByLabelText("Sets")).toBeNull();
@@ -89,7 +89,7 @@ test("gives each set its own numbers, and moves focus to where the person goes o
 });
 
 test("moves focus to the first number that can't be read", async () => {
-  open("/program/monday", signedIn, accepted);
+  open("/program/w1/monday", signedIn, accepted);
   await heading("Monday: Push A");
   type("Pushups", "Sets", "many");
   type("Dips", "Reps from", "8-10");
@@ -102,7 +102,7 @@ test("moves focus to the first number that can't be read", async () => {
 });
 
 test("keeps what was typed when the day template was changed somewhere else", async () => {
-  open("/program/monday", signedIn, { ...accepted, "/api/program/1/numbers": () => new Response(null, { status: 409 }) });
+  open("/program/w1/monday", signedIn, { ...accepted, "/api/program/weeks/w1/1/numbers": () => new Response(null, { status: 409 }) });
   await heading("Monday: Push A");
   type("Dips", "Reps from", "12");
   press("Save numbers");
@@ -111,7 +111,7 @@ test("keeps what was typed when the day template was changed somewhere else", as
   expect(field("Dips", "Reps from").value).toBe("12");
 });
 
-test.each(["/program/tuesday", "/program/someday", "/program/Monday2"])("shows that %s doesn't exist", async (address) => {
+test.each(["/program/w1/tuesday", "/program/w1/someday", "/program/w1/Monday", "/program/w2/monday"])("shows that %s doesn't exist", async (address) => {
   open(address, signedIn, accepted);
 
   await heading("Page not found");

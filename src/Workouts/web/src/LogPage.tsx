@@ -5,12 +5,13 @@ import { useForm } from "@lifesync/shared/useForm";
 import { useState } from "react";
 import { Link, useLoaderData, useNavigate } from "react-router";
 import { newMovement } from "./dayDraft";
+import { describeDate } from "./dates";
 import { mostMovements } from "./days";
 import { checkSets, countPlanned, describeSets, isTimed as isLoggedTimed, planSwap, suggestSet } from "./logging";
 import { MovementField } from "./MovementField";
 import { describeNumbers, draftSet, mostSets, noNumbers, type Target, type TargetDraft } from "./numbers";
 import { TargetFields, TimeButton } from "./TargetFields";
-import { describeDate, saveWorkout, type LastTime, type loadOpenWorkout, type LoggedMovement, type SavedWorkout, type Workout } from "./workouts";
+import { saveWorkout, type LastTime, type loadOpenWorkout, type LoggedMovement, type SavedWorkout, type Workout } from "./workouts";
 
 /** Logs an open workout, one set at a time. */
 export function LogPage() {

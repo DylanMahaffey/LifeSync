@@ -10,6 +10,10 @@ h2 + p { margin-bottom: 1rem; }
 .week ol { flex-basis: 100%; }
 .week > [aria-current] { padding: 1.25rem; border: 3px solid #1f5fae; }
 .week > [aria-current] h2 { flex-basis: 100%; font-size: 1.35rem; }
+.weeks { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: 1rem 0; padding: 0; list-style: none; }
+.weeks li { margin: 0; }
+.weeks a { display: inline-block; padding: .25rem 0; }
+.weeks [aria-current] { color: inherit; font-weight: 700; text-decoration: none; }
 .week-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); gap: 0 1rem; }
 .week-choices > div { margin-bottom: 1rem; }
 .week-choices .field { margin-bottom: .25rem; }

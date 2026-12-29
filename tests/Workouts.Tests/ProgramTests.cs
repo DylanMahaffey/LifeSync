@@ -6,8 +6,6 @@ namespace Workouts.Tests;
 
 public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
 {
-    private const string Address = "/api/program";
-
     private static async Task<Guid> AddDayAsync(HttpClient http, string title)
     {
         var response = await http.PostAsJsonAsync("/api/days", new JsonObject { ["title"] = title, ["movements"] = new JsonArray("Dips") });
@@ -15,10 +13,10 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     }
 
     private static async Task<HttpStatusCode> ChooseAsync(HttpClient http, int weekday, Guid? dayId) =>
-        (await http.PutAsJsonAsync($"{Address}/{weekday}", new { dayId })).StatusCode;
+        (await http.PutAsJsonAsync(await http.DayAddressAsync(weekday), new { dayId })).StatusCode;
 
     private static async Task<List<(int Weekday, Guid DayId)>> WeekAsync(HttpClient http) =>
-        [.. (await http.GetFromJsonAsync<ProgramDetails>(Address))!.Days.Select(day => (day.Weekday, day.DayId))];
+        [.. (await http.GetProgramAsync()).Weeks.Single().Days.Select(day => (day.Weekday, day.DayId))];
 
     [Fact]
     public async Task The_week_comes_back_as_it_was_chosen()
@@ -42,8 +40,9 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         await ChooseAsync(http, 1, push);
         await ChooseAsync(http, 2, push);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"{Address}/1")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"{Address}/1")).StatusCode); // Already one.
+        var monday = await http.DayAddressAsync(1);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync(monday)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync(monday)).StatusCode); // Already one.
         Assert.Equal([(2, push)], await WeekAsync(http));
     }
 
@@ -72,7 +71,12 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         Assert.Equal(HttpStatusCode.NotFound, await ChooseAsync(grace, 1, push));
         Assert.Empty(await WeekAsync(grace));
         Assert.Equal(HttpStatusCode.NoContent, await ChooseAsync(grace, 1, pull));
-        Assert.Equal(HttpStatusCode.NoContent, (await grace.DeleteAsync($"{Address}/1")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await grace.DeleteAsync(await grace.DayAddressAsync(1))).StatusCode);
+
+        // Not through the address of someone else's week either.
+        var monday = await ada.DayAddressAsync(1);
+        Assert.Equal(HttpStatusCode.NotFound, (await grace.PutAsJsonAsync(monday, new { dayId = pull })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await grace.DeleteAsync(monday)).StatusCode);
         Assert.Equal([(1, push)], await WeekAsync(ada));
     }
 
@@ -92,17 +96,24 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     [Fact]
     public async Task Someone_who_is_not_signed_in_reaches_nothing()
     {
-        var http = app.SignedOut();
+        var (http, week) = (app.SignedOut(), $"{Programs.Address}/weeks/{Guid.CreateVersion7()}");
         HttpResponseMessage[] responses =
         [
-            await http.GetAsync(Address),
-            await http.PutAsJsonAsync($"{Address}/1", new JsonObject { ["dayId"] = Guid.CreateVersion7() }),
-            await http.DeleteAsync($"{Address}/1"),
+            await http.GetAsync(Programs.Address),
+            await http.PutAsJsonAsync($"{week}/1", new JsonObject { ["dayId"] = Guid.CreateVersion7() }),
+            await http.DeleteAsync($"{week}/1"),
+            await http.DeleteAsync($"{week}?today={WeekTests.Today:O}"),
+            await http.PostAsJsonAsync($"{Programs.Address}/weeks", new { WeekTests.Today }),
+            await http.PutAsJsonAsync($"{Programs.Address}/current", new { weekId = Guid.CreateVersion7(), WeekTests.Today }),
         ];
         Assert.All(responses, response => Assert.False(response.IsSuccessStatusCode));
     }
 
-    [Fact]
-    public async Task The_program_page_has_an_address() =>
-        Assert.Equal(HttpStatusCode.OK, (await app.SignedOut().GetAsync("/program")).StatusCode);
+    [Theory]
+    [InlineData("/program")]
+    [InlineData("/program/019b6a3e-7c00-7000-8000-000000000001")]
+    [InlineData("/program/019b6a3e-7c00-7000-8000-000000000001/monday")]
+    [InlineData("/program/019b6a3e-7c00-7000-8000-000000000001/delete")]
+    public async Task Every_page_has_an_address(string address) =>
+        Assert.Equal(HttpStatusCode.OK, (await app.SignedOut().GetAsync(address)).StatusCode);
 }

@@ -2,38 +2,37 @@ import { DeletePage } from "@lifesync/shared/DeletePage";
 import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
 import { Page } from "@lifesync/shared/Page";
 import { Link, useLoaderData } from "react-router";
+import { addDays, describeDate, writeDate } from "./dates";
 import { MovementList } from "./DayTemplates";
 import { describeSets, draftLogged, draftNew, draftPlanned } from "./logging";
-import { weekdays, type Program } from "./program";
-import { WorkoutForm, weekdayKey, type WorkoutDraft } from "./WorkoutForm";
-import { addWorkout, deleteWorkout, describeDate, emptyWorkout, planWorkout, saveWorkout, weekdayOf, writeDate, type loadWorkout, type WorkoutSummary } from "./workouts";
+import { findDay, findPlace, weekdays, type Program } from "./program";
+import { WorkoutForm, type WorkoutDraft } from "./WorkoutForm";
+import { addWorkout, deleteWorkout, emptyWorkout, planWorkout, saveWorkout, type loadWorkout, type WorkoutSummary } from "./workouts";
 
 /** Logs a workout that was done without the app. It starts with today, or else the last day that had a workout. */
 export function AddWorkoutPage() {
   const program = useLoaderData<Program>();
-  const lastWeek = weekdays.map((_, daysAgo) => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, 12);
-  });
-  const latest = lastWeek.find((day) => program.week[(day.getDay() + 6) % 7]) ?? new Date();
-  const startDate = writeDate(latest);
+  const today = writeDate(new Date());
+  const lastDates = weekdays.map((_, daysAgo) => addDays(today, -daysAgo));
+  const startDate = lastDates.find((date) => findDay(program, findPlace(program, date))?.dayId) ?? today;
   const workouts: Record<string, WorkoutDraft> = { empty: { title: emptyWorkout("").title, movements: [draftNew()] } };
-  const addDraft = (key: string, dayId: string, weekday: number) => {
-    const planned = planWorkout(program, dayId, weekday, "");
+  const addDraft = (key: string, dayId: string, date: string) => {
+    const planned = planWorkout(program, dayId, date);
     if (planned) {
       workouts[key] = { title: planned.title, movements: planned.movements.map(draftPlanned) };
     }
   };
-  program.week.forEach((dayId, weekday) => { addDraft(weekdayKey(weekday), dayId, weekday); });
-  program.days.forEach(({ id }) => { addDraft(id, id, weekdayOf(startDate)); });
+  const keyOf = (place: number) => `place-${String(place)}`;
+  program.weeks.flatMap(({ days }) => days).forEach(({ dayId }, place) => { addDraft(keyOf(place), dayId, addDays(program.start, place)); });
+  program.days.forEach(({ id }) => { addDraft(id, id, startDate); });
   const hasDays = program.days.length > 0;
   return (
     <WorkoutForm
       heading="Log a finished workout"
       startDate={startDate}
       workouts={workouts}
+      findKey={(date) => hasDays ? keyOf(findPlace(program, date)) : "empty"}
       choices={hasDays ? { ...Object.fromEntries(program.days.map(({ id, title }) => [id, title])), empty: "Empty workout" } : undefined}
-      startWith={hasDays ? "" : "empty"}
       usesKilograms={program.usesKilograms}
       cancel="/"
       send={addWorkout}
@@ -54,7 +53,7 @@ export function EditWorkoutPage() {
       heading={`Change ${title}`}
       startDate={date}
       workouts={{ saved: { title, movements: movements.map(draftLogged) } }}
-      startWith="saved"
+      findKey={() => "saved"}
       usesKilograms={usesKilograms}
       cancel={`/workouts/${saved.id}`}
       send={(workout) => saveWorkout(saved, workout)}

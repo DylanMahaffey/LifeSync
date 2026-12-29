@@ -27,7 +27,7 @@ test("starts with this week, and lists the movements of today only", async () =>
   expect(screen.getByRole("heading", { name: "Today, Wednesday" }).closest("li")?.getAttribute("aria-current")).toBe("date");
   expect(screen.getByText("Squat")).toBeTruthy();
   expect(screen.queryByText("Dips")).toBeNull();
-  expect(screen.getByRole("link", { name: "Change your program" }).getAttribute("href")).toBe("/program");
+  expect(screen.getByRole("link", { name: "Change your program" }).getAttribute("href")).toBe("/program/w1");
 });
 
 test("shows the numbers of today's movements", async () => {
@@ -63,7 +63,7 @@ test("offers to create a program when there is none", async () => {
   open("/", signedIn);
   await heading("Your workouts");
 
-  expect(screen.getByRole("link", { name: "Create a program" }).getAttribute("href")).toBe("/program");
+  expect(screen.getByRole("link", { name: "Create a program" }).getAttribute("href")).toBe("/program/w1");
   expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
 });
 
@@ -83,26 +83,26 @@ test("asks for a day template before the week can be filled in", async () => {
 });
 
 test("saves a choice right away, and a rest day too", async () => {
-  open("/program", signedIn, { ...planned, "/api/program/2": () => new Response(null, { status: 204 }), "/api/program/1": () => new Response(null, { status: 204 }) });
+  open("/program", signedIn, { ...planned, "/api/program/weeks/w1/2": () => new Response(null, { status: 204 }), "/api/program/weeks/w1/1": () => new Response(null, { status: 204 }) });
   await heading("Your program");
   expect([field("Monday").value, field("Tuesday").value, field("Wednesday").value]).toEqual(["1", "", "2"]);
 
   type("Tuesday", "2");
   expect(await screen.findByText("Saved. Tuesday is now Leg day.")).toBeTruthy();
-  expect(sent("PUT")).toEqual(["/api/program/2", { dayId: "2" }]);
+  expect(sent("PUT")).toEqual(["/api/program/weeks/w1/2", { dayId: "2" }]);
 
   type("Monday", "");
   expect(await screen.findByText("Saved. Monday is now Rest.")).toBeTruthy();
-  expect(vi.mocked(fetch).mock.calls.at(-1)).toEqual(["/api/program/1", { method: "DELETE" }]);
+  expect(vi.mocked(fetch).mock.calls.at(-1)).toEqual(["/api/program/weeks/w1/1", { method: "DELETE" }]);
   expect(field("Tuesday").value).toBe("2");
 });
 
 test("saves quick choices one after the other, and shows them on the start page", async () => {
   const answers: (() => void)[] = [];
-  open("/program", signedIn, planned);
+  open("/program/w1", signedIn, planned);
   await heading("Your program");
   const usual = vi.mocked(fetch).getMockImplementation();
-  vi.mocked(fetch).mockImplementation((address, request) => address === "/api/program/2"
+  vi.mocked(fetch).mockImplementation((address, request) => address === "/api/program/weeks/w1/2"
     ? new Promise((done) => { answers.push(() => { done(new Response(null, { status: 204 })); }); })
     : usual?.(address, request) ?? Promise.reject(new Error()));
 
@@ -122,11 +122,11 @@ test("saves quick choices one after the other, and shows them on the start page"
 });
 
 test.each([
-  [404, "Monday wasn't changed, because that day template has been deleted."],
+  [404, "Monday wasn't changed, because that day template or this week has been deleted."],
   [401, "Monday wasn't changed, because you've been signed out."],
   [500, "Monday wasn't changed. Try again in a moment."],
 ])("goes back to what is saved when the server answers %i", async (status, message) => {
-  open("/program", signedIn, { ...planned, "/api/program/1": () => new Response(null, { status }) });
+  open("/program", signedIn, { ...planned, "/api/program/weeks/w1/1": () => new Response(null, { status }) });
   await heading("Your program");
   type("Monday", "2");
 
@@ -138,7 +138,7 @@ test.each([
 
 test("says so when the server can't be reached, and removes the message after the next try", async () => {
   let reachable = false;
-  open("/program", signedIn, { ...planned, "/api/program/1": () => {
+  open("/program", signedIn, { ...planned, "/api/program/weeks/w1/1": () => {
     if (!reachable) {
       throw new TypeError("Failed to fetch");
     }

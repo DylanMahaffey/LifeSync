@@ -1,15 +1,14 @@
 namespace Workouts.Data;
 
 /// <summary>
-/// What someone wants to do for one movement on one day of the week. It belongs to the weekday and the day template
-/// together, so it is still there when the day is a rest day for a while, or has another template.
+/// What someone wants to do for one movement on one day of a week in their program. It belongs to the weekday and the day
+/// template together, so it is still there when the day is a rest day for a while, or has another template.
 /// </summary>
 public class PlannedMovement
 {
     public Guid Id { get; set; }
 
-    /// <summary>The person's ID from the login server. Only they can see it.</summary>
-    public required Guid OwnerId { get; set; }
+    public Guid WeekId { get; set; }
 
     /// <summary>From 1 for Monday to 7 for Sunday.</summary>
     public required int Weekday { get; set; }

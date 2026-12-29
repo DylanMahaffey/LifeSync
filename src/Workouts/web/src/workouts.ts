@@ -2,7 +2,7 @@ import { sendJson } from "@lifesync/shared/server";
 import { getOwnJson } from "@lifesync/shared/user";
 import { redirect, type LoaderFunctionArgs } from "react-router";
 import { noNumbers, type Numbers, type Target } from "./numbers";
-import { loadProgram, loadWeek, weekdays, type Program } from "./program";
+import { findDay, findPlace, loadProgram, loadSchedule, type Program } from "./program";
 
 /** A movement of a workout: what was planned, and the sets that were done. None when it was skipped. */
 export interface LoggedMovement {
@@ -48,7 +48,7 @@ export async function loadStart(args: LoaderFunctionArgs) {
 
 /** A workout, or null when there is no such one, and the unit to show its weights in. */
 export async function loadWorkout({ context, params }: LoaderFunctionArgs) {
-  const [saved, { usesKilograms }] = await Promise.all([getOwnJson(context, address(params["id"] ?? "")), loadWeek(context)]);
+  const [saved, { usesKilograms }] = await Promise.all([getOwnJson(context, address(params["id"] ?? "")), loadSchedule(context)]);
   return { saved: saved as Workout | null, usesKilograms };
 }
 
@@ -73,31 +73,21 @@ export const saveWorkout = ({ id, updatedAtUtc }: SavedWorkout, workout: Workout
 
 export const deleteWorkout = (id: string) => fetch(address(id), { method: "DELETE" });
 
-/** The date where the person is, such as 2026-12-28. */
-export const writeDate = (date: Date) =>
-  [String(date.getFullYear()).padStart(4, "0"), ...[date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0"))].join("-");
-
-/** Noon, so that it stays the same day when the clocks change. */
-const readDate = (date: string) => new Date(`${date}T12:00:00`);
-
-/** From 0 for Monday. */
-export const weekdayOf = (date: string) => (readDate(date).getDay() + 6) % 7;
-
-/** Such as "Monday, December 28, 2026", or "Dec 28, 2026" when it has to be short. */
-export const describeDate = (date: string, style: "full" | "medium" = "full") => new Intl.DateTimeFormat("en", { dateStyle: style }).format(readDate(date));
-
 /**
- * A day template with its numbers from the program, without any sets yet. When it is on more than one day of the week, the
- * numbers are those of this weekday, or else of the last one before it. Null when there is no such template.
+ * A day template with its numbers from the program, without any sets yet. When it is on more than one day of the program,
+ * the numbers are those of this date, or else of the last one before it. Null when there is no such template.
  */
-export function planWorkout({ days, week, numbers }: Program, dayId: string, weekday: number, date: string): WorkoutContent | null {
-  const day = days.find(({ id }) => id === dayId);
-  const planned = weekdays.map((_, daysAgo) => (weekday - daysAgo + 7) % 7).find((index) => week[index] === dayId);
+export function planWorkout(program: Program, dayId: string, date: string): WorkoutContent | null {
+  const day = program.days.find(({ id }) => id === dayId);
+  const length = program.weeks.length * 7;
+  const place = findPlace(program, date);
+  const planned = Array.from({ length }, (_, daysAgo) => findDay(program, (place - daysAgo + length) % length))
+    .find((plannedDay) => plannedDay?.dayId === dayId);
   return day ? {
     date,
     title: day.title,
     isFinished: false,
-    movements: day.movements.map((name, index) => ({ name, plan: numbers[planned ?? -1]?.[index] ?? noNumbers, sets: [] })),
+    movements: day.movements.map((name, index) => ({ name, plan: planned?.numbers[index] ?? noNumbers, sets: [] })),
   } : null;
 }
 
