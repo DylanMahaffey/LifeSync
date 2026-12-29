@@ -80,7 +80,7 @@ It is built in this order, and the details of each step are settled when it star
 6. Logging: first the workout that was planned, during it or afterwards. Then swapping and adding movements, doing
    another day or an empty workout, and seeing what was done last time. Using the app for real workouts then shows what
    the rest needs.
-7. The rest of programs: several weeks, then saved programs to choose from
+7. Several weeks in a program, then saved programs to choose from. The weeks are built.
 8. Progression, which needs logs to work from
 9. The dashboard
 
