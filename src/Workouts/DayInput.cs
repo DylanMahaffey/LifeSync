@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using LifeSync;
 
 namespace Workouts;
 
@@ -20,6 +21,9 @@ public sealed record DayInput(
         }
     }
 }
+
+/// <summary>A day to add. The page sends the same ID when it tries again, so that the day isn't added twice.</summary>
+public sealed record NewDay([Required, NewId] Guid? Id, [Required] DayInput? Day);
 
 /// <summary>An edited day, and when the version that was edited had been saved.</summary>
 public sealed record DayEdit([Required] DateTimeOffset? UpdatedAtUtc, [Required] DayInput? Day);

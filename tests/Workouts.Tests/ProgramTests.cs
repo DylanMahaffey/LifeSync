@@ -8,7 +8,7 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
 {
     private static async Task<Guid> AddDayAsync(HttpClient http, string title)
     {
-        var response = await http.PostAsJsonAsync("/api/days", new JsonObject { ["title"] = title, ["movements"] = new JsonArray("Dips") });
+        var response = await http.SendDayAsync(new JsonObject { ["title"] = title, ["movements"] = new JsonArray("Dips") });
         return (await response.Content.ReadFromJsonAsync<SavedDay>())!.Id;
     }
 

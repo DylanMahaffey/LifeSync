@@ -231,7 +231,7 @@ public class LoggingTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     public async Task Changing_the_plan_leaves_logged_workouts_alone()
     {
         var http = app.SignedIn();
-        var added = await http.PostAsJsonAsync("/api/days", new DayInput("Push A", ["Dips"]));
+        var added = await http.SendDayAsync(new DayInput("Push A", ["Dips"]));
         var workout = Finished(Did("Dips", Reps(8)));
         var saved = await AddAsync(http, workout);
 

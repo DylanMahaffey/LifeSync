@@ -37,9 +37,11 @@ export async function loadMovements({ context }: LoaderFunctionArgs) {
 
 export const useMovements = () => useRouteLoaderData("movements") as string[];
 
-/** Adds a day, or replaces the version that was opened for editing. */
-export const saveDay = (day: DayContent, opened?: Day) =>
-  opened ? sendJson("PUT", address(opened.id), { updatedAtUtc: opened.updatedAtUtc, day }) : sendJson("POST", "/api/days", day);
+/** Sending a day again with the same ID replaces it, instead of adding it twice. */
+export const addDay = (id: string, day: DayContent) => sendJson("POST", "/api/days", { id, day });
+
+/** Replaces the version that was opened for editing. */
+export const editDay = ({ id, updatedAtUtc }: Day, day: DayContent) => sendJson("PUT", address(id), { updatedAtUtc, day });
 
 /** What a list to choose a day template from shows. The first choice is for none of them. */
 export const dayChoices = (none: string, days: Day[]): Record<string, string> =>

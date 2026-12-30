@@ -25,7 +25,7 @@ public class SuggestionTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactor
     private async Task<HttpClient> WithDaysAsync(params int[] weekdays)
     {
         var http = app.SignedIn();
-        var added = await http.PostAsJsonAsync("/api/days", new JsonObject { ["title"] = "Push", ["movements"] = new JsonArray("Press", "Dips") });
+        var added = await http.SendDayAsync(new JsonObject { ["title"] = "Push", ["movements"] = new JsonArray("Press", "Dips") });
         var day = (await http.GetFromJsonAsync<DayDetails>(added.Headers.Location))!;
         foreach (var weekday in weekdays)
         {

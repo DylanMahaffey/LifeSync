@@ -4,7 +4,6 @@ using LifeSync;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Workouts.Data;
 
 namespace Workouts;
@@ -94,8 +93,7 @@ public static class WorkoutEndpoints
             await transaction.CommitAsync(cancellationToken);
             return TypedResults.Ok(saved);
         }
-        catch (DbUpdateException failure) when (failure is DbUpdateConcurrencyException
-            || failure.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException failure) when (WorkoutsDbContext.IsConflict(failure))
         {
             return TypedResults.Conflict();
         }

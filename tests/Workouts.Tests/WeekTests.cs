@@ -44,7 +44,7 @@ public class WeekTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     public async Task A_new_week_is_a_copy_of_the_last_one_and_changes_on_its_own()
     {
         var http = app.SignedIn();
-        var added = await http.PostAsJsonAsync("/api/days", new JsonObject { ["title"] = "Push", ["movements"] = new JsonArray("Dips", "Plank") });
+        var added = await http.SendDayAsync(new JsonObject { ["title"] = "Push", ["movements"] = new JsonArray("Dips", "Plank") });
         var day = (await http.GetFromJsonAsync<DayDetails>(added.Headers.Location))!;
         var monday = await http.DayAddressAsync(1);
         await http.PutAsJsonAsync(monday, new { dayId = day.Id });
@@ -142,7 +142,7 @@ public class WeekTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
             var days = new List<DayDetails>();
             foreach (var weekday in new[] { 1, 2 })
             {
-                var added = await http.PostAsJsonAsync("/api/days", new JsonObject { ["title"] = "Push", ["movements"] = new JsonArray("Dips") });
+                var added = await http.SendDayAsync(new JsonObject { ["title"] = "Push", ["movements"] = new JsonArray("Dips") });
                 days.Add((await http.GetFromJsonAsync<DayDetails>(added.Headers.Location))!);
                 await http.PutAsJsonAsync($"{Programs.Address}/weeks/{weekId}/{weekday}", new { dayId = days[^1].Id });
             }
@@ -164,7 +164,7 @@ public class WeekTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         var http = app.SignedIn();
         await AddAsync(http, 1);
         var weekId = (await WeekIdsAsync(http))[0];
-        var added = await http.PostAsJsonAsync("/api/days", new JsonObject { ["title"] = "Push", ["movements"] = new JsonArray("Dips") });
+        var added = await http.SendDayAsync(new JsonObject { ["title"] = "Push", ["movements"] = new JsonArray("Dips") });
         var day = (await http.GetFromJsonAsync<DayDetails>(added.Headers.Location))!;
         var monday = await http.DayAddressAsync(1);
         await http.PutAsJsonAsync(monday, new { dayId = day.Id });

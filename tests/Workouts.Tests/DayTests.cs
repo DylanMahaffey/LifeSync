@@ -6,7 +6,7 @@ namespace Workouts.Tests;
 
 public class DayTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
 {
-    private const string Address = "/api/days";
+    private const string Address = Days.Address;
 
     private static JsonObject Day(string? title, params string?[] movements) =>
         new() { ["title"] = title, ["movements"] = new JsonArray([.. movements.Select(name => (JsonNode?)name)]) };
@@ -14,7 +14,7 @@ public class DayTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     /// <summary>Saves a new day, and returns its address.</summary>
     private static async Task<string> AddAsync(HttpClient http, JsonObject day)
     {
-        var response = await http.PostAsJsonAsync(Address, day);
+        var response = await http.SendDayAsync(day);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var saved = (await response.Content.ReadFromJsonAsync<SavedDay>())!;
         Assert.Equal(7, saved.Id.Version);
@@ -39,6 +39,27 @@ public class DayTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
 
         Assert.Equal("Push A", day.Title);
         Assert.Equal(["Pushups", "My own machine", "Dips", "Pushups"], day.Movements);
+    }
+
+    [Fact]
+    public async Task Adding_a_day_again_replaces_it()
+    {
+        var http = app.SignedIn();
+        var id = Guid.CreateVersion7();
+        var added = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => http.SendDayAsync(Day("Psuh", "Dips"), id)));
+        Assert.All(added, response => Assert.Equal(HttpStatusCode.Created, response.StatusCode));
+
+        Assert.Equal(HttpStatusCode.Created, (await http.SendDayAsync(Day("Push", "Dips", "Flyes"), id)).StatusCode);
+        var day = Assert.Single((await http.GetFromJsonAsync<List<DayDetails>>(Address))!);
+        Assert.Equal((id, "Push"), (day.Id, day.Title));
+        Assert.Equal(["Dips", "Flyes"], day.Movements);
+
+        // Someone else can't replace it.
+        var other = app.SignedIn();
+        Assert.Equal(HttpStatusCode.Conflict, (await other.SendDayAsync(Day("Mine", "Rows"), id)).StatusCode);
+        Assert.Empty((await other.GetFromJsonAsync<List<DayDetails>>(Address))!);
+        Assert.Equal("Push", (await GetAsync(http, $"{Address}/{id}")).Title);
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.SendDayAsync(Day("Push", "Dips"), Guid.NewGuid())).StatusCode);
     }
 
     [Fact]
@@ -122,7 +143,7 @@ public class DayTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
             await http.GetAsync(Address),
             await http.GetAsync(address),
             await http.GetAsync("/api/movements"),
-            await http.PostAsJsonAsync(Address, Day("Push", "Dips")),
+            await http.SendDayAsync(Day("Push", "Dips")),
             await http.PutAsJsonAsync(address, new JsonObject()),
             await http.DeleteAsync(address),
         ];
@@ -146,7 +167,7 @@ public class DayTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     public async Task Days_that_break_the_rules_are_refused(string? title, string?[] movements)
     {
         var http = app.SignedIn();
-        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync(Address, Day(title, movements))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.SendDayAsync(Day(title, movements))).StatusCode);
 
         var address = await AddAsync(http, Day("Push", "Dips"));
         var opened = await GetAsync(http, address);
