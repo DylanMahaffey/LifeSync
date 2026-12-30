@@ -82,10 +82,11 @@ are in `.jscpd.json`.
 
 This runs the recipe app at https://localhost:7211, the workout app at https://localhost:7311, the sample app at
 https://localhost:7111 and the login server at https://localhost:7011, with new, empty databases, next to your own copy.
+It also creates an account to sign in with, and prints its email address and password.
 Ctrl+C stops them and deletes the databases.
 It needs Docker.
 
-Claude uses it to check changes in a real browser before committing, following
+Claude uses it to check changes in a real browser once a day, following
 `.claude/skills/browser-check/SKILL.md`.
 
 ## Page quality
