@@ -78,8 +78,11 @@ export async function loadOpenWorkout(args: LoaderFunctionArgs) {
   return loaded.saved?.workout.isFinished ? redirect(`/workouts/${loaded.saved.id}`) : { ...loaded, lastTimes: (lastTimes ?? []) as LastTime[] };
 }
 
-/** Someone who begins a workout while another is still open gets that one back. */
-export const addWorkout = (workout: WorkoutContent) => sendJson("POST", "/api/workouts", workout);
+/**
+ * Someone who begins a workout while another is still open gets that one back. Sending a finished one again with the same ID
+ * replaces it, instead of adding it twice.
+ */
+export const addWorkout = (id: string, workout: WorkoutContent) => sendJson("POST", "/api/workouts", { id, workout });
 
 export const saveWorkout = ({ id, updatedAtUtc }: SavedWorkout, workout: WorkoutContent) =>
   sendJson("PUT", address(id), { updatedAtUtc, workout });

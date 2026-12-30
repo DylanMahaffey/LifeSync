@@ -47,7 +47,7 @@ public class SuggestionTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactor
     {
         LoggedMovementInput Did(string name, int reps) => new(name, FiveReps, [new(reps, null, null, 100, false)]);
         var workout = new WorkoutInput(date, "Push", isFinished, [Did("Press", pressReps), Did("Dips", dipsReps)]);
-        (await http.PostAsJsonAsync("/api/workouts", workout)).EnsureSuccessStatusCode();
+        (await http.PostAsJsonAsync("/api/workouts", new NewWorkout(Guid.CreateVersion7(), workout))).EnsureSuccessStatusCode();
     }
 
     /// <summary>Lets the program have started on this Monday. People can only do that by waiting.</summary>

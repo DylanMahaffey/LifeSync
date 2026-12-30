@@ -45,5 +45,10 @@ public sealed record LoggedMovementInput(
     }
 }
 
+/// <summary>
+/// A workout to add. The page makes its ID, and sends the same one when it tries again, so that the workout isn't added twice.
+/// </summary>
+public sealed record NewWorkout([Required, NewId] Guid? Id, [Required] WorkoutInput? Workout);
+
 /// <summary>A changed workout, and when the version that was changed had been saved.</summary>
 public sealed record WorkoutEdit([Required] DateTimeOffset? UpdatedAtUtc, [Required] WorkoutInput? Workout);

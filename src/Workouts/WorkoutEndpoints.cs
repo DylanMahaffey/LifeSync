@@ -60,20 +60,44 @@ public static class WorkoutEndpoints
             ? TypedResults.Ok(new WorkoutDetails(workout.Id, workout.UpdatedAtUtc, await DescribeAsync(workout, db, cancellationToken)))
             : TypedResults.NotFound();
 
-    /// <summary>Adds a workout. Someone who begins one while another is still open gets the open one.</summary>
-    private static async Task<Ok<SavedWorkout>> AddAsync(
-        WorkoutInput input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
+    /// <summary>
+    /// Adds a workout. Someone who begins one while another is still open gets the open one. When a finished one is already
+    /// there, the answer got lost and they tried again, so it is replaced with what they sent now. That also replaces a change
+    /// that they made to it somewhere else in between. A conflict means that it was changed at the same moment, or that the ID
+    /// is someone else's.
+    /// </summary>
+    private static async Task<Results<Ok<SavedWorkout>, Conflict>> AddAsync(
+        NewWorkout input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
-        var workout = new Workout { OwnerId = user.GetId() };
-        db.Add(workout);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var person = await db.LockPersonAsync(user.GetId(), cancellationToken); // So that they never get two open ones.
+        if (!input.Workout!.IsFinished!.Value
+            && await Own(db, user).SingleOrDefaultAsync(open => !open.IsFinished, cancellationToken) is { } begun)
+        {
+            return TypedResults.Ok(new SavedWorkout(begun.Id, begun.UpdatedAtUtc));
+        }
+
+        var workout = await FindAsync(input.Id!.Value, user, db, cancellationToken);
+        if (workout is null)
+        {
+            workout = new() { Id = input.Id.Value, OwnerId = person.Id };
+            db.Add(workout);
+        }
+        else if (!input.Workout.IsFinished.Value)
+        {
+            return TypedResults.Conflict(); // A finished one can't be opened again.
+        }
+
         try
         {
-            return TypedResults.Ok(await SaveAsync(workout, input, db, cancellationToken));
+            var saved = await SaveAsync(workout, input.Workout, db, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return TypedResults.Ok(saved);
         }
-        catch (DbUpdateException failure) when (failure.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException failure) when (failure is DbUpdateConcurrencyException
+            || failure.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            return TypedResults.Ok(await Own(db, user).Where(open => !open.IsFinished)
-                .Select(open => new SavedWorkout(open.Id, open.UpdatedAtUtc)).SingleAsync(cancellationToken));
+            return TypedResults.Conflict();
         }
     }
 
@@ -105,7 +129,10 @@ public static class WorkoutEndpoints
 
         try
         {
-            return TypedResults.Ok(await SaveAsync(workout, edit.Workout!, db, cancellationToken));
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            var saved = await SaveAsync(workout, edit.Workout!, db, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return TypedResults.Ok(saved);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -120,11 +147,10 @@ public static class WorkoutEndpoints
         return deleted == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
     }
 
-    /// <summary>Saves the workout and its movements together, or neither.</summary>
+    /// <summary>Needs a transaction, so that the workout and its movements are saved together, or neither.</summary>
     private static async Task<SavedWorkout> SaveAsync(
         Workout workout, WorkoutInput input, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var movementIds = await db.SaveMovementsAsync(
             workout.OwnerId, [.. input.Movements!.Select(movement => movement.Name!)], cancellationToken);
         workout.Date = input.Date!.Value;
@@ -142,7 +168,6 @@ public static class WorkoutEndpoints
 
         workout.UpdatedAtUtc = Versions.Now();
         await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
         return new SavedWorkout(workout.Id, workout.UpdatedAtUtc);
     }
 

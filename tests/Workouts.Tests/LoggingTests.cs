@@ -18,9 +18,12 @@ public class LoggingTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
 
     private static WorkoutInput Finished(params LoggedMovementInput[] movements) => Open(movements) with { IsFinished = true };
 
-    private static async Task<SavedWorkout> AddAsync(HttpClient http, WorkoutInput workout)
+    private static Task<HttpResponseMessage> SendAsync(HttpClient http, Guid? id, WorkoutInput? workout) =>
+        http.PostAsJsonAsync(Address, new NewWorkout(id, workout));
+
+    private static async Task<SavedWorkout> AddAsync(HttpClient http, WorkoutInput workout, Guid? id = null)
     {
-        var response = await http.PostAsJsonAsync(Address, workout);
+        var response = await SendAsync(http, id ?? Guid.CreateVersion7(), workout);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<SavedWorkout>())!;
     }
@@ -80,6 +83,56 @@ public class LoggingTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     }
 
     [Fact]
+    public async Task Adding_a_finished_workout_again_replaces_it()
+    {
+        var http = app.SignedIn();
+        var id = Guid.CreateVersion7();
+        var workout = Finished(Did("Dips", Reps(8)));
+        await AddAsync(http, workout, id);
+        await HasAsync(http, await AddAsync(http, workout, id), workout);
+
+        var corrected = Finished(Did("Squat", Reps(5)), Did("Dips", Reps(9))) with { Date = new(2026, 12, 27) };
+        var saved = await AddAsync(http, corrected, id);
+        Assert.Equal(id, saved.Id);
+        await HasAsync(http, saved, corrected);
+        Assert.Single(await ListAsync(http));
+
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(http, id, Open(Did("Dips")))).StatusCode);
+        await HasAsync(http, saved, corrected);
+    }
+
+    [Fact]
+    public async Task Adding_the_same_workout_many_times_at_once_adds_it_once()
+    {
+        var http = app.SignedIn();
+        var (id, workout) = (Guid.CreateVersion7(), Finished(Did("Dips", Reps(8))));
+        var saved = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => AddAsync(http, workout, id)));
+        await HasAsync(http, saved.MaxBy(one => one.UpdatedAtUtc)!, workout);
+        Assert.Single(await ListAsync(http));
+    }
+
+    [Fact]
+    public async Task A_new_workout_needs_a_version_7_id_that_is_not_from_the_future()
+    {
+        var http = app.SignedIn();
+        var workout = Finished(Did("Dips", Reps(8)));
+        var now = DateTimeOffset.UtcNow;
+        var otherVariant = Guid.Parse($"{Guid.CreateVersion7().ToString()[..19]}7{Guid.NewGuid().ToString()[20..]}");
+        foreach (var id in new Guid?[] { null, Guid.Empty, Guid.NewGuid(), otherVariant, Guid.CreateVersion7(now.AddDays(1).AddMinutes(5)) })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(http, id, workout)).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(http, Guid.CreateVersion7(), null)).StatusCode);
+        Assert.Empty(await ListAsync(http));
+
+        // The clock of the device can be off, and a form can stay open for a long time.
+        await AddAsync(http, workout, Guid.CreateVersion7(now.AddDays(1).AddMinutes(-5)));
+        await AddAsync(http, workout, Guid.CreateVersion7(now.AddYears(-1)));
+        Assert.Equal(2, (await ListAsync(http)).Count);
+    }
+
+    [Fact]
     public async Task A_version_that_has_changed_since_is_not_replaced()
     {
         var http = app.SignedIn();
@@ -115,6 +168,23 @@ public class LoggingTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         var opened = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => AddAsync(http, Open(Did("Dips")))));
         Assert.Single(opened.Distinct());
         Assert.Single(await ListAsync(http));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Beginning_works_while_the_open_workout_is_finished_or_deleted(bool finishes)
+    {
+        var http = app.SignedIn();
+        for (var round = 0; round < 30; round++)
+        {
+            var open = await AddAsync(http, Open(Did("Dips")));
+            var close = finishes ? EditAsync(http, open, Finished(Did("Dips", Reps(8)))) : http.DeleteAsync($"{Address}/{open.Id}");
+            await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => AddAsync(http, Open(Did("Squat")))));
+            Assert.True((await close).IsSuccessStatusCode);
+        }
+
+        Assert.InRange((await ListAsync(http)).Count(workout => !workout.IsFinished), 0, 1);
     }
 
     [Fact]
@@ -181,6 +251,8 @@ public class LoggingTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         Assert.Equal(HttpStatusCode.NotFound, (await EditAsync(grace, saved, workout)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await grace.DeleteAsync($"{Address}/{saved.Id}")).StatusCode);
         Assert.NotEqual(saved.Id, (await AddAsync(grace, Open(Did("Dips")))).Id);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(grace, saved.Id, Finished(Did("Dips", Reps(9))))).StatusCode);
+        Assert.Single(await ListAsync(grace));
         await HasAsync(ada, saved, workout);
     }
 
@@ -206,7 +278,7 @@ public class LoggingTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
             await http.GetAsync(Address),
             await http.GetAsync($"{Address}/last"),
             await http.GetAsync($"{Address}/{Guid.CreateVersion7()}"),
-            await http.PostAsJsonAsync(Address, workout),
+            await SendAsync(http, Guid.CreateVersion7(), workout),
             await EditAsync(http, new(Guid.CreateVersion7(), DateTime.UtcNow), workout),
             await http.DeleteAsync($"{Address}/{Guid.CreateVersion7()}"),
         ];
@@ -241,7 +313,7 @@ public class LoggingTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     public async Task Workouts_that_make_no_sense_are_refused(WorkoutInput workout)
     {
         var http = app.SignedIn();
-        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync(Address, workout)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(http, Guid.CreateVersion7(), workout)).StatusCode);
         Assert.Empty(await ListAsync(http));
     }
 
