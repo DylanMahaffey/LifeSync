@@ -13,6 +13,9 @@ export function addDays(date: string, days: number) {
   return writeDate(moved);
 }
 
+/** The Monday of the week that a date is in. */
+export const mondayOf = (date: string) => addDays(date, -((readDate(date).getDay() + 6) % 7));
+
 /** Such as "Monday, December 28, 2026", or "Dec 28, 2026" when it has to be short. */
 export const describeDate = (date: string, style: "full" | "medium" = "full") => new Intl.DateTimeFormat("en", { dateStyle: style }).format(readDate(date));
 

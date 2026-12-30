@@ -99,7 +99,7 @@ function OwnNumbersForm({ goal }: { goal: Goal }) {
 
 export const DeleteGoalPage = () => (
   <DeletePage thing="goal" title="your goal" send={deleteGoal} next="/" back="/goal">
-    <p>Your answers are deleted too: your year of birth, height, weight, activity, formula, and any numbers that you chose yourself. Your programs and workouts stay.</p>
+    <p>Your answers are deleted too: your year of birth, height, weight, activity, formula, and any numbers that you chose yourself. So is every weight that you logged. Your programs and workouts stay.</p>
   </DeletePage>
 );
 

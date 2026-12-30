@@ -8,8 +8,8 @@ and the WCAG guidelines are enough. See [Styling](#styling).
 **Now:** the first version of the [workout app](#workouts). People can sign in, make day templates,
 plan one week or more that repeat, with sets, reps and weights, and log their workouts, also when they do something
 else than planned. They can keep several programs and switch between them. After the last week of a program, their logs
-say which movements are ready for more, and which need less. The recipe app is built, apart from the meal plan
-for the week.
+say which movements are ready for more, and which need less. They can set a goal, which gives them calories and
+protein, and log their weight. The dashboard comes next. The recipe app is built, apart from the meal plan for the week.
 
 **The order:**
 
@@ -81,7 +81,9 @@ for the week.
 - **A goal**, for those who want one: lose weight, lose fat and build muscle, maintain their physique, or build muscle.
   They agree to what is stored first. The app then calculates calories and protein for a day, which they can change. See
   [decision 13](decisions/0013-calories-and-protein.md).
-- **Body weight**, for those who want it, on any day. What counts is the average of a week, because single days differ.
+- **Body weight**, for those who want it, on any day, with or without a goal. The start page asks for it until it is there
+  for today, and compares this week's average with last week's, because single days differ. There are no streaks, warnings
+  or judgments about it. People agree to what is stored first, and can delete all of it at once.
 - **A dashboard** with today's workout, this week, progress on one movement, body weight, and recent workouts
 
 It is built in this order, and the details of each step are settled when it starts:

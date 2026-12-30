@@ -99,7 +99,7 @@ test("saves a new goal with the agreement", async () => {
   await waitFor(() => { expect(sent("PUT")).toBeTruthy(); });
   expect(sent("PUT")).toEqual(["/api/goal", {
     kind: "LoseWeight", pace: "Standard", birthYear: 2008, height: 177.8, weight: 176.5, inKilograms: false,
-    activity: "Moderate", formula: "ForWomen", canUseNumbers: true, agreedTo: 1, updatedAtUtc: null,
+    activity: "Moderate", formula: "ForWomen", canUseNumbers: true, agreedTo: 2, updatedAtUtc: null,
   }]);
 });
 
@@ -124,8 +124,8 @@ test.each([
   ["Height (feet)", "2", "Enter a height from 3 feet 4 inches to 8 feet 2 inches."],
   ["Height (feet)", "8", "Enter a height from 3 feet 4 inches to 8 feet 2 inches."], // And 10 inches.
   ["Height (inches)", "12", "Enter a whole number from 0 to 11."],
-  ["Weight (lb)", "55.1", "Enter a weight from 56 to 881 lb."], // 24.99 kg, which isn't rounded up to 25.
-  ["Weight (lb)", "881.9", "Enter a weight from 56 to 881 lb."], // 400.02 kg, which isn't rounded down to 400.
+  ["Weight (lb)", "55.1", "Enter a weight from 56 to 881 lb, with up to 2 decimals."], // 24.99 kg, which isn't rounded up to 25.
+  ["Weight (lb)", "881.9", "Enter a weight from 56 to 881 lb, with up to 2 decimals."], // 400.02 kg, which isn't rounded down to 400.
 ])("refuses %s %s", async (label, value, message) => {
   open("/goal/edit", signedIn, answers(null));
   await heading("Set a goal");

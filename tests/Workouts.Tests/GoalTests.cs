@@ -24,7 +24,7 @@ public class GoalTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
             ["activity"] = "Moderate",
             ["formula"] = "ForWomen",
             ["canUseNumbers"] = true,
-            ["agreedTo"] = 1,
+            ["agreedTo"] = 2,
             ["updatedAtUtc"] = null,
         };
         foreach (var (name, value) in changes)
@@ -75,7 +75,7 @@ public class GoalTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         var http = app.SignedIn();
         Assert.Equal(HttpStatusCode.BadRequest, (await SaveAsync(http, ("agreedTo", null))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await SaveAsync(http, ("agreedTo", null), ("updatedAtUtc", DateTime.UtcNow))).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await SaveAsync(http, ("agreedTo", 2))).StatusCode); // There is no such text.
+        Assert.Equal(HttpStatusCode.BadRequest, (await SaveAsync(http, ("agreedTo", 1))).StatusCode); // An older text.
         Assert.Null((await GetAsync(http)).Goal);
 
         // A page that was left open can't bring back what was deleted.
@@ -95,7 +95,7 @@ public class GoalTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         await using var scope = app.Services.CreateAsyncScope();
         var goals = scope.ServiceProvider.GetRequiredService<WorkoutsDbContext>().Goals.AsNoTracking().Where(goal => goal.Weight == 187.65m);
         var goal = await goals.SingleAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(1, goal.AgreedTo);
+        Assert.Equal(2, goal.AgreedTo);
         Assert.InRange(goal.AgreedAtUtc, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow);
 
         // A later change isn't a new agreement.
@@ -106,11 +106,37 @@ public class GoalTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         Assert.False(await goals.AnyAsync(TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task A_goal_also_starts_and_deletes_the_weights()
+    {
+        var http = app.SignedIn();
+        async Task<WeightState> GetWeightsAsync() =>
+            (await http.GetFromJsonAsync<WeightState>("/api/weights", TestContext.Current.CancellationToken))!;
+
+        (await SaveAsync(http, ("weight", 80), ("inKilograms", true))).EnsureSuccessStatusCode();
+        var weights = await GetWeightsAsync();
+        Assert.Equal((true, true), (weights.IsTracked, weights.InKilograms)); // In the unit of the goal.
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        (await http.PutAsJsonAsync("/api/weights", new { date = today, weight = 80, inKilograms = true })).EnsureSuccessStatusCode();
+        Assert.Single((await GetWeightsAsync()).Weights);
+
+        (await http.DeleteAsync(Address)).EnsureSuccessStatusCode();
+        weights = await GetWeightsAsync();
+        Assert.False(weights.IsTracked);
+        Assert.Empty(weights.Weights);
+
+        // Deleting only the weights keeps the goal, and changing the goal doesn't start them again.
+        (await SaveAsync(http)).EnsureSuccessStatusCode();
+        (await http.DeleteAsync("/api/weights")).EnsureSuccessStatusCode();
+        (await ChangeAsync(http)).EnsureSuccessStatusCode();
+        Assert.False((await GetWeightsAsync()).IsTracked);
+    }
+
     public static TheoryData<string, object?> Wrong => new()
     {
         { "kind", null }, { "kind", "Fly" }, { "kind", 9 }, { "kind", "Maintain" }, // The last one can't have a pace.
         { "pace", null }, { "birthYear", 1899 }, { "birthYear", null }, { "birthYear", DateTime.UtcNow.Year - 17 },
-        { "height", 99 }, { "height", 251 }, { "height", null }, { "weight", 55 }, { "weight", 882 }, { "weight", null },
+        { "height", 99 }, { "height", 251 }, { "height", 177.85 }, { "height", null }, { "weight", 55 }, { "weight", 882 }, { "weight", 180.125 }, { "weight", null },
         { "inKilograms", null }, { "activity", null }, { "activity", 7 }, { "formula", null }, { "canUseNumbers", false },
         { "weight", 128 }, // Underweight at this height, so losing more isn't offered.
     };

@@ -1,3 +1,4 @@
+using System.Globalization;
 using LoginServer.Tests;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
@@ -331,8 +332,31 @@ public class AccessibilityTests(Apps apps)
         }
 
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
-        await HasHeadingAsync(page, "Your workouts"); // With the numbers of the goal.
+        await HasHeadingAsync(page, "Your workouts"); // With the numbers of the goal, and a field for today's weight.
+        await PressAsync(page, "Save weight");
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(1);
         await page.IsAccessibleAsync();
+        await page.GetByLabel("Weight today (lb)").FillAsync("176");
+        await PressAsync(page, "Save weight");
+        await Expect(page.GetByText("Today: 176 lb.")).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "All weights" }).ClickAsync();
+        await HasHeadingAsync(page, "Your weight");
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { NameRegex = new("^Delete ") }).ClickAsync();
+        await HasHeadingAsync(page, $"Delete the weight of {DateTime.Today.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)}?");
+        await page.IsAccessibleAsync();
+        await PressAsync(page, "Delete weight");
+        await HasHeadingAsync(page, "Your weight");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Stop and delete all weights" }).ClickAsync();
+        await HasHeadingAsync(page, "Delete all your weights?");
+        await page.IsAccessibleAsync();
+        await PressAsync(page, "Delete weights");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Track your weight" }).ClickAsync();
+        await HasHeadingAsync(page, "Track your weight");
+        await PressAsync(page, "Save weight");
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(2);
+        await page.IsAccessibleAsync(); // With the agreement and errors.
 
         // Someone who just finished a program.
         page = await apps.NewPageAsync();

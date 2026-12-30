@@ -22,12 +22,9 @@ public sealed record GoalInput(
     [Required, EnumDataType(typeof(Activity))] Activity? Activity,
     [Required, EnumDataType(typeof(Formula))] Formula? Formula,
     bool CanUseNumbers,
-    int? AgreedTo,
+    [Agreement] int? AgreedTo,
     DateTimeOffset? UpdatedAtUtc) : IValidatableObject
 {
-    /// <summary>The version of the text in web/src/GoalForm.tsx. Raise both when what it says changes.</summary>
-    public const int Agreement = 1;
-
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (!CanUseNumbers || DateTime.UtcNow.Year - BirthYear < Nutrition.AdultAge)
@@ -40,19 +37,19 @@ public sealed record GoalInput(
             yield return new("A new goal needs an agreement, and a change needs the version that was changed.", [nameof(AgreedTo)]);
         }
 
-        if (AgreedTo is not null and not Agreement)
-        {
-            yield return new("The text that you agree to has changed. Reload the page to read it.", [nameof(AgreedTo)]);
-        }
-
         if (Kind is GoalKind.LoseWeight != Pace is not null)
         {
             yield return new("Only losing weight has a pace, and it needs one.", [nameof(Pace)]);
         }
 
-        if (Weights.ToKilograms(Weight!.Value, InKilograms!.Value) is < 25 or > 400)
+        if (decimal.Round(Height!.Value, 1) != Height)
         {
-            yield return new("Enter a weight from 25 to 400 kg, or 56 to 881 lb.", [nameof(Weight)]);
+            yield return new("Enter a height with up to 1 decimal.", [nameof(Height)]);
+        }
+
+        if (!Weights.IsOfAdult(Weight!.Value, InKilograms!.Value))
+        {
+            yield return new(Weights.AdultLimits, [nameof(Weight)]);
         }
         else if (Kind is GoalKind.LoseWeight && Nutrition.IsUnderweight(Height!.Value, Weight.Value, InKilograms.Value))
         {

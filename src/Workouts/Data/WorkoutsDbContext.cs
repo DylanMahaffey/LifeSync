@@ -14,6 +14,7 @@ public class WorkoutsDbContext(DbContextOptions<WorkoutsDbContext> options) : Db
     public DbSet<Workout> Workouts => Set<Workout>();
     public DbSet<LoggedMovement> LoggedMovements => Set<LoggedMovement>();
     public DbSet<Goal> Goals => Set<Goal>();
+    public DbSet<BodyWeight> BodyWeights => Set<BodyWeight>();
 
     /// <summary>
     /// Remembers the username that the login server gave, each time someone signs in, and gives new people a program
@@ -146,5 +147,9 @@ public class WorkoutsDbContext(DbContextOptions<WorkoutsDbContext> options) : Db
         goal.Property(g => g.Pace).HasConversion<string>();
         goal.Property(g => g.Activity).HasConversion<string>();
         goal.Property(g => g.Formula).HasConversion<string>();
+
+        var bodyWeight = modelBuilder.Entity<BodyWeight>();
+        bodyWeight.HasIndex(w => new { w.OwnerId, w.Date }).IsUnique();
+        bodyWeight.HasOne<Person>().WithMany().HasForeignKey(w => w.OwnerId).OnDelete(DeleteBehavior.Cascade);
     }
 }

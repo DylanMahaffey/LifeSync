@@ -36,4 +36,18 @@ public class Person
 
     /// <summary>Whether the start page no longer asks for a goal.</summary>
     public bool HidesGoal { get; set; }
+
+    /// <summary>The version of the text that they agreed to before their weights were stored. Null when they didn't agree.</summary>
+    public int? WeightAgreedTo { get; set; }
+
+    public DateTime? WeightAgreedAtUtc { get; set; }
+
+    /// <summary>Remembers the first agreement to store their weights. Null changes nothing.</summary>
+    public void AgreeToWeights(int? version, DateTime now)
+    {
+        if (WeightAgreedTo is null && version is not null)
+        {
+            (WeightAgreedTo, WeightAgreedAtUtc) = (version, now);
+        }
+    }
 }

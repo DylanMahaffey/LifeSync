@@ -28,6 +28,7 @@ The limits:
 - No goal to lose weight for people who are underweight, which is a body mass index below 18.5.
 - No streaks, warnings or colors about someone's weight, because apps like this are
   [linked to eating disorders](https://news.flinders.edu.au/blog/2025/02/22/fitness-apps-fuelling-disordered-eating/).
+  People who log their weight only see how the average of this week differs from last week's.
 
 ## Other options
 
@@ -39,6 +40,7 @@ The limits:
 ## What it costs
 
 - The formula can be off for one person, so the page says that these are estimates.
-- The app stores health data. People agree first, and can delete all of it at once.
+- The app stores health data. People agree first, and can delete all of it at once. Deleting a goal also deletes the
+  weights that they logged.
 - The server checks that someone is an adult by their year of birth, which can be off by a year. A checkbox covers the
   rest.
