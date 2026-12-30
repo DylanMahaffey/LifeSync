@@ -140,9 +140,7 @@ public static class WorkoutEndpoints
             Sets = [.. movement.Sets!.Select(set => set.ToTarget())],
         }));
 
-        // PostgreSQL keeps microseconds. Without rounding, the version in the answer wouldn't be the one that is stored.
-        var now = DateTime.UtcNow;
-        workout.UpdatedAtUtc = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
+        workout.UpdatedAtUtc = Versions.Now();
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new SavedWorkout(workout.Id, workout.UpdatedAtUtc);

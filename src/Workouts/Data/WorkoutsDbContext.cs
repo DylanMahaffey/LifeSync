@@ -13,6 +13,7 @@ public class WorkoutsDbContext(DbContextOptions<WorkoutsDbContext> options) : Db
     public DbSet<PlannedMovement> PlannedMovements => Set<PlannedMovement>();
     public DbSet<Workout> Workouts => Set<Workout>();
     public DbSet<LoggedMovement> LoggedMovements => Set<LoggedMovement>();
+    public DbSet<Goal> Goals => Set<Goal>();
 
     /// <summary>
     /// Remembers the username that the login server gave, each time someone signs in, and gives new people a program
@@ -135,5 +136,15 @@ public class WorkoutsDbContext(DbContextOptions<WorkoutsDbContext> options) : Db
         logged.HasOne<Movement>().WithMany().HasForeignKey(m => m.MovementId).OnDelete(DeleteBehavior.Restrict);
         logged.OwnsMany(m => m.Targets, target => target.ToJson());
         logged.OwnsMany(m => m.Sets, set => set.ToJson());
+
+        var goal = modelBuilder.Entity<Goal>();
+        goal.HasIndex(g => g.OwnerId).IsUnique();
+        goal.HasOne<Person>().WithMany().HasForeignKey(g => g.OwnerId).OnDelete(DeleteBehavior.Cascade);
+
+        // As words, so that a new choice in between doesn't change what is stored.
+        goal.Property(g => g.Kind).HasConversion<string>();
+        goal.Property(g => g.Pace).HasConversion<string>();
+        goal.Property(g => g.Activity).HasConversion<string>();
+        goal.Property(g => g.Formula).HasConversion<string>();
     }
 }

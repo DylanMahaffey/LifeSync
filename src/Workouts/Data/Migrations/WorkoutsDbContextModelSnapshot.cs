@@ -52,6 +52,68 @@ namespace Workouts.Data.Migrations
                     b.ToTable("Days");
                 });
 
+            modelBuilder.Entity("Workouts.Data.Goal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Activity")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("AgreedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("AgreedTo")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BirthYear")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Formula")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Height")
+                        .HasColumnType("numeric");
+
+                    b.Property<bool>("InKilograms")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int?>("OwnCalories")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("OwnProteinFrom")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("OwnProteinTo")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Pace")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Weight")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId")
+                        .IsUnique();
+
+                    b.ToTable("Goals");
+                });
+
             modelBuilder.Entity("Workouts.Data.LoggedMovement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -109,6 +171,9 @@ namespace Workouts.Data.Migrations
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("HidesGoal")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("HidesSuggestions")
                         .HasColumnType("boolean");
@@ -284,6 +349,15 @@ namespace Workouts.Data.Migrations
                     b.HasIndex("OwnerId", "Date");
 
                     b.ToTable("Workouts");
+                });
+
+            modelBuilder.Entity("Workouts.Data.Goal", b =>
+                {
+                    b.HasOne("Workouts.Data.Person", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Workouts.Data.LoggedMovement", b =>

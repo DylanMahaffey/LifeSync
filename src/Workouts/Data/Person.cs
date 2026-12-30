@@ -33,4 +33,7 @@ public class Person
 
     /// <summary>The end of the newest round that they closed the message about. Null when they never did.</summary>
     public DateOnly? SeenRoundEnd { get; set; }
+
+    /// <summary>Whether the start page no longer asks for a goal.</summary>
+    public bool HidesGoal { get; set; }
 }
