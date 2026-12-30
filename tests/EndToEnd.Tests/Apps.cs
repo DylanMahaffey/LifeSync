@@ -34,6 +34,7 @@ public sealed class Apps : IAsyncLifetime
     private WorkoutsApp? _workouts;
     private IPlaywright? _playwright;
     private IBrowser? _browser;
+    private readonly ConcurrentQueue<string> _errors = new();
 
     public string LoginUrl { get; } = $"https://localhost:{FreePort()}";
     public string SampleUrl { get; } = $"https://localhost:{FreePort()}";
@@ -66,6 +67,16 @@ public sealed class Apps : IAsyncLifetime
             ViewportSize = phone ? new() { Width = PhoneWidth, Height = 812 } : null,
         });
         context.SetDefaultTimeout(15_000);
+        var test = TestContext.Current.Test?.TestDisplayName;
+        context.WebError += (_, failure) => _errors.Enqueue($"{test}: {failure.Error}");
+        context.Console += (_, message) =>
+        {
+            // The browser reports every answer that isn't a success. Tests cause those on purpose, and check what the page says.
+            if (message.Type == "error" && !message.Text.StartsWith("Failed to load resource", StringComparison.Ordinal))
+            {
+                _errors.Enqueue($"{test}: {message.Text}");
+            }
+        };
         return await context.NewPageAsync();
     }
 
@@ -107,7 +118,10 @@ public sealed class Apps : IAsyncLifetime
     {
         foreach (var weekday in Weekdays)
         {
-            await page.GetByLabel(weekday, new() { Exact = true }).SelectOptionAsync(title);
+            // Waits until it is saved, because opening another page right away could cancel that.
+            await page.RunAndWaitForResponseAsync(
+                () => page.GetByLabel(weekday, new() { Exact = true }).SelectOptionAsync(title),
+                answer => answer.Request.Method == "PUT" && answer.Url.Contains("/api/program/weeks/", StringComparison.Ordinal));
         }
     }
 
@@ -211,6 +225,7 @@ public sealed class Apps : IAsyncLifetime
         if (_sample is not null) await _sample.DisposeAsync();
         if (_login is not null) await _login.DisposeAsync();
         _certificate.Dispose();
+        Assert.True(_errors.IsEmpty, $"Pages wrote errors to the browser console:\n{string.Join('\n', _errors.Distinct())}");
     }
 
     private void Start<T>(WebApplicationFactory<T> app, string url)
