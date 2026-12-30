@@ -130,8 +130,9 @@ it to the recipe app. LifeSync itself contains no AI.
 
 ## Paid accounts
 
-These ideas wait until the apps are deployed and people use them. Each needs its own plan first. What is free stays free,
-and people never lose their own recipes, programs or logs.
+Everything is free when the apps are deployed, to get people to use them first. Paid accounts come soon after that, once
+enough people do. Each of these ideas needs its own plan first. What is free stays free, and people never lose their own
+recipes, programs or logs.
 
 **Trainers, in the workout app**
 
