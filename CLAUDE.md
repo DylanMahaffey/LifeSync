@@ -40,10 +40,12 @@ agent that path and what the change is meant to do, and nothing else. Then it ch
 the real problems before the tests run. The pull request says what the agent found.
 
 For a change that takes input or changes how it is checked, the agent compares every value in the form and on
-the server in a table. In every review, it also lists the possible faults that it considers harmless. Claude judges
-each of those itself, and tells the user which ones it leaves as they are and why.
+the server in a table. In every review, it also lists the possible faults that it considers harmless, couldn't confirm,
+or that are older than the change. Claude judges each of those itself, and tells the user which ones it leaves as they
+are and why.
 
-After fixes, the agent only looks at them, not at everything again. Rule 12 limits the rounds.
+After fixes, Claude tells the agent what was fixed, and it only looks at that, not at everything again. Rule 12
+limits the rounds.
 
 Documents need a review when their meaning changes, such as a new decision, rule or order in the roadmap. Small fixes to
 wording, spelling or links don't.
