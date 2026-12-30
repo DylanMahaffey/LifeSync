@@ -117,6 +117,23 @@ public class LoggingTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         Assert.Single(await ListAsync(http));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Beginning_works_while_the_open_workout_is_finished_or_deleted(bool finishes)
+    {
+        var http = app.SignedIn();
+        for (var round = 0; round < 30; round++)
+        {
+            var open = await AddAsync(http, Open(Did("Dips")));
+            var close = finishes ? EditAsync(http, open, Finished(Did("Dips", Reps(8)))) : http.DeleteAsync($"{Address}/{open.Id}");
+            await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => AddAsync(http, Open(Did("Squat")))));
+            Assert.True((await close).IsSuccessStatusCode);
+        }
+
+        Assert.InRange((await ListAsync(http)).Count(workout => !workout.IsFinished), 0, 1);
+    }
+
     [Fact]
     public async Task The_newest_day_comes_first()
     {

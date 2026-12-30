@@ -4,7 +4,6 @@ using LifeSync;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Workouts.Data;
 
 namespace Workouts;
@@ -64,17 +63,19 @@ public static class WorkoutEndpoints
     private static async Task<Ok<SavedWorkout>> AddAsync(
         WorkoutInput input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
-        var workout = new Workout { OwnerId = user.GetId() };
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var person = await db.LockPersonAsync(user.GetId(), cancellationToken); // So that they never get two open ones.
+        if (!input.IsFinished!.Value
+            && await Own(db, user).SingleOrDefaultAsync(open => !open.IsFinished, cancellationToken) is { } begun)
+        {
+            return TypedResults.Ok(new SavedWorkout(begun.Id, begun.UpdatedAtUtc));
+        }
+
+        var workout = new Workout { OwnerId = person.Id };
         db.Add(workout);
-        try
-        {
-            return TypedResults.Ok(await SaveAsync(workout, input, db, cancellationToken));
-        }
-        catch (DbUpdateException failure) when (failure.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            return TypedResults.Ok(await Own(db, user).Where(open => !open.IsFinished)
-                .Select(open => new SavedWorkout(open.Id, open.UpdatedAtUtc)).SingleAsync(cancellationToken));
-        }
+        var saved = await SaveAsync(workout, input, db, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.Ok(saved);
     }
 
     /// <summary>
@@ -105,7 +106,10 @@ public static class WorkoutEndpoints
 
         try
         {
-            return TypedResults.Ok(await SaveAsync(workout, edit.Workout!, db, cancellationToken));
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            var saved = await SaveAsync(workout, edit.Workout!, db, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return TypedResults.Ok(saved);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -120,11 +124,10 @@ public static class WorkoutEndpoints
         return deleted == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
     }
 
-    /// <summary>Saves the workout and its movements together, or neither.</summary>
+    /// <summary>Needs a transaction, so that the workout and its movements are saved together, or neither.</summary>
     private static async Task<SavedWorkout> SaveAsync(
         Workout workout, WorkoutInput input, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var movementIds = await db.SaveMovementsAsync(
             workout.OwnerId, [.. input.Movements!.Select(movement => movement.Name!)], cancellationToken);
         workout.Date = input.Date!.Value;
@@ -142,7 +145,6 @@ public static class WorkoutEndpoints
 
         workout.UpdatedAtUtc = Versions.Now();
         await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
         return new SavedWorkout(workout.Id, workout.UpdatedAtUtc);
     }
 
