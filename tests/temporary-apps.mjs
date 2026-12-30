@@ -1,6 +1,6 @@
 // Runs every app with a new, empty database, apart from your own copy and its data. Removes everything afterwards.
 //
-//   node tests/temporary-apps.mjs                 keeps them running until Ctrl+C
+//   node tests/temporary-apps.mjs                 creates an account, and keeps them running until Ctrl+C
 //   node tests/temporary-apps.mjs <command...>    runs a command against them, then stops
 //
 // --for-load-tests, before the command, lifts the sign-in rate limit and confirms new accounts without an email.
@@ -8,7 +8,7 @@
 // Needs Docker, and the trusted local HTTPS certificate from the README.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { get } from "node:https";
+import { request } from "node:https";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -18,6 +18,7 @@ const sampleUrl = "https://localhost:7111";
 const recipesUrl = "https://localhost:7211";
 const workoutsUrl = "https://localhost:7311";
 const clientSecret = "local-development-only";
+const account = { DisplayName: "Test Person", Email: "test@example.test", Password: "correct horse battery" };
 const root = resolve(import.meta.dirname, "..");
 const folder = mkdtempSync(join(tmpdir(), "temporary-apps-"));
 const args = process.argv.slice(2);
@@ -38,10 +39,37 @@ const finished = (child) => new Promise((done) => {
   child.once("exit", done);
 });
 
-const answers = (url) => new Promise((done) => {
-  get(url, { ca: certificate }, (response) => done(response.resume().statusCode === 200))
-    .on("error", () => done(false));
+const send = (url, options, content) => new Promise((done, fail) => {
+  request(url, { ca: certificate, ...options }, async (response) => {
+    try {
+      let text = "";
+      for await (const part of response) text += part;
+      done({ status: response.statusCode, headers: response.headers, text });
+    } catch (error) {
+      fail(error);
+    }
+  }).on("error", fail).end(content);
 });
+
+const answers = (url) => send(url).then(({ status }) => status === 200, () => false);
+
+const runSql = (sql) => run("docker", "exec", database, "psql", "--username", "postgres", "--dbname", "login", "--command", sql);
+
+// An account that can sign in right away, so that nobody has to sign up by hand for each check.
+async function createAccount() {
+  const address = `${loginUrl}/account/register`;
+  const { headers, text } = await send(address);
+  const token = /name="__RequestVerificationToken"[^>]*value="([^"]+)"/.exec(text)[1];
+  const { status } = await send(address, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Cookie: headers["set-cookie"].map((cookie) => cookie.split(";")[0]).join("; "),
+    },
+  }, new URLSearchParams({ ...account, __RequestVerificationToken: token }).toString());
+  if (status !== 302) throw new Error(`The account was not created: ${status}`);
+  runSql(`UPDATE "AspNetUsers" SET "EmailConfirmed" = true, "Handle" = 'tester'`);
+}
 
 // The login server's settings for an app that signs people in.
 const client = (index, id, url, signInPath) => Object.fromEntries(Object.entries({
@@ -94,7 +122,7 @@ async function main() {
     ...(forLoadTests && { LoginServer__AccountPostsPerMinute: "1000000", Logging__LogLevel__Default: "Warning" }),
   });
   if (forLoadTests) {
-    run("docker", "exec", database, "psql", "--username", "postgres", "--dbname", "login", "--command", confirmNewUsers);
+    runSql(confirmNewUsers);
   }
 
   await start("samples/SampleApp", sampleUrl, sampleUrl, signInAs("sample-app"));
@@ -108,7 +136,8 @@ async function main() {
   });
 
   if (!command) {
-    console.log(`\nReady: ${recipesUrl}, ${workoutsUrl}, ${sampleUrl} and ${loginUrl}. Emails are printed here. Press Ctrl+C to stop.\n`);
+    await createAccount();
+    console.log(`\nReady: ${recipesUrl}, ${workoutsUrl}, ${sampleUrl} and ${loginUrl}.\nSign in as ${account.Email} with the password "${account.Password}". Emails are printed here. Press Ctrl+C to stop.\n`);
     await new Promise((done) => process.once("SIGINT", done));
     return 0;
   }
