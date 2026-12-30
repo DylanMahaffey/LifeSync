@@ -133,7 +133,7 @@ test("adds a week to the program that is open", async () => {
   press("Add a week");
 
   await heading("Cut: week 2");
-  expect(sent("POST")).toEqual(["/api/program/weeks", { programId: "p2", today: "2026-12-30" }]);
+  expect(sent("POST")).toEqual(["/api/program/weeks", { programId: "p2", lastWeekId: "c2", today: "2026-12-30" }]);
 });
 
 test("stays in the same program after deleting a week", async () => {

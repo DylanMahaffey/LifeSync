@@ -109,7 +109,7 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
             await http.PutAsJsonAsync($"{week}/1", new JsonObject { ["dayId"] = Guid.CreateVersion7() }),
             await http.DeleteAsync($"{week}/1"),
             await http.DeleteAsync($"{week}?today={WeekTests.Today:O}"),
-            await http.PostAsJsonAsync($"{Programs.Address}/weeks", new { programId = Guid.CreateVersion7(), WeekTests.Today }),
+            await http.AddWeekAsync(Guid.CreateVersion7(), Guid.CreateVersion7()),
             await http.PutAsJsonAsync($"{Programs.Address}/current", new { weekId = Guid.CreateVersion7(), WeekTests.Today }),
         ];
         Assert.All(responses, response => Assert.False(response.IsSuccessStatusCode));

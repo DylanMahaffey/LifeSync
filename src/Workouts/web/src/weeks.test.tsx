@@ -97,7 +97,7 @@ test("adds a week after the choices before it are saved, and opens it", async ()
 
   await heading("My program: week 4");
   expect(saved).toEqual(["choice", "add"]);
-  expect(sent("POST")).toEqual(["/api/program/weeks", { programId: "p1", today: "2026-12-30" }]);
+  expect(sent("POST")).toEqual(["/api/program/weeks", { programId: "p1", lastWeekId: "w3", today: "2026-12-30" }]);
   expect(document.activeElement?.textContent).toBe("My program: week 4");
 });
 

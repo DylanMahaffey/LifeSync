@@ -11,8 +11,8 @@ public class WeekTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
 {
     public static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
 
-    private static async Task<HttpResponseMessage> AddAsync(HttpClient http, DateOnly? today) =>
-        await http.PostAsJsonAsync($"{Programs.Address}/weeks", new { programId = (await http.GetProgramAsync()).Id, today });
+    private static async Task<HttpResponseMessage> AddAsync(HttpClient http, DateOnly today) =>
+        await http.AddWeekAsync((await http.GetProgramAsync()).Id, today: today);
 
     private static async Task AddAsync(HttpClient http, int weeks)
     {
@@ -120,16 +120,43 @@ public class WeekTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         refused = await AddAsync(http, Today);
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.Contains("A program can have up to 52 weeks.", await refused.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(ProgramEndpoints.MostWeeks, (await WeekIdsAsync(http)).Count);
+        var weekIds = await WeekIdsAsync(http);
+        Assert.Equal(ProgramEndpoints.MostWeeks, weekIds.Count);
+        Assert.Equal(HttpStatusCode.OK, (await http.AddWeekAsync((await http.GetProgramAsync()).Id, weekIds[^2])).StatusCode); // It is already there.
     }
 
     [Fact]
-    public async Task Weeks_added_at_the_same_time_all_count()
+    public async Task Adding_a_week_again_returns_the_one_that_was_added()
     {
         var http = app.SignedIn();
-        await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => AddAsync(http, Today)));
-        Assert.Equal(6, (await WeekIdsAsync(http)).Count);
+        var programId = (await http.GetProgramAsync()).Id;
+        var first = Assert.Single(await WeekIdsAsync(http));
+        var added = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => http.AddWeekAsync(programId, first)));
+        var second = Assert.Single((await Task.WhenAll(added.Select(ReadIdAsync))).Distinct());
+        Assert.Equal([first, second], await WeekIdsAsync(http));
         Assert.Equal(0, await CurrentAsync(http));
+
+        // The page still shows only the first week, while there are more.
+        var third = await ReadIdAsync(await http.AddWeekAsync(programId, second));
+        Assert.Equal(second, await ReadIdAsync(await http.AddWeekAsync(programId, first)));
+        Assert.Equal([first, second, third], await WeekIdsAsync(http));
+
+        static async Task<Guid> ReadIdAsync(HttpResponseMessage response) => (await response.Content.ReadFromJsonAsync<SavedWeek>())!.Id;
+    }
+
+    [Fact]
+    public async Task A_week_is_not_added_after_one_that_is_gone()
+    {
+        var http = app.SignedIn();
+        await AddAsync(http, 1);
+        var weekIds = await WeekIdsAsync(http);
+        await DeleteAsync(http, weekIds[1]);
+
+        var programId = (await http.GetProgramAsync()).Id;
+        var refused = await http.AddWeekAsync(programId, weekIds[1]);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("The last week on this page has been deleted.", await refused.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal([weekIds[0]], await WeekIdsAsync(http));
     }
 
     [Fact]
@@ -219,7 +246,7 @@ public class WeekTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         Assert.Equal(HttpStatusCode.NotFound, await SetCurrentAsync(grace, weekIds[1]));
         Assert.Equal(HttpStatusCode.NotFound, await DeleteAsync(grace, weekIds[1]));
         Assert.Equal(HttpStatusCode.NotFound, (await grace.GetAsync($"{Programs.Address}/weeks/{weekIds[1]}")).StatusCode);
-        var added = await grace.PostAsJsonAsync($"{Programs.Address}/weeks", new { programId = (await ada.GetProgramAsync()).Id, Today });
+        var added = await grace.AddWeekAsync((await ada.GetProgramAsync()).Id, weekIds[1]);
         Assert.Equal(HttpStatusCode.NotFound, added.StatusCode);
         Assert.Equal(weekIds, await WeekIdsAsync(ada));
         Assert.Equal(0, await CurrentAsync(ada));
@@ -238,7 +265,9 @@ public class WeekTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
             Assert.Equal(HttpStatusCode.BadRequest, await DeleteAsync(http, weekIds[1], today));
         }
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await AddAsync(http, null)).StatusCode);
+        var programId = (await http.GetProgramAsync()).Id;
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync($"{Programs.Address}/weeks", new { programId, lastWeekId = weekIds[1] })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync($"{Programs.Address}/weeks", new { programId, Today })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, await SetCurrentAsync(http, null));
         Assert.Equal(weekIds, await WeekIdsAsync(http));
     }

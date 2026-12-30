@@ -166,7 +166,7 @@ public class SuggestionTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactor
     private static async Task<IReadOnlyList<WeekDetails>> AddWeekAsync(HttpClient http)
     {
         var programId = (await http.GetProgramAsync()).Id;
-        (await http.PostAsJsonAsync($"{Programs.Address}/weeks", new { programId, WeekTests.Today })).EnsureSuccessStatusCode();
+        (await http.AddWeekAsync(programId)).EnsureSuccessStatusCode();
         return (await http.GetProgramAsync()).Weeks;
     }
 

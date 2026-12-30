@@ -25,9 +25,6 @@ public class SavedProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFact
     private static async Task<ProgramDetails> OpenAsync(HttpClient http, Guid weekId) =>
         (await http.GetFromJsonAsync<ProgramDetails>($"{Programs.Address}/weeks/{weekId}", TestContext.Current.CancellationToken))!;
 
-    private static Task<HttpResponseMessage> AddWeekAsync(HttpClient http, Guid programId) =>
-        http.PostAsJsonAsync($"{Programs.Address}/weeks", new { programId, WeekTests.Today });
-
     private static Task<HttpResponseMessage> SwitchAsync(HttpClient http, Guid programId) =>
         http.PutAsJsonAsync($"{Address}/{programId}/current", new { WeekTests.Today });
 
@@ -78,7 +75,7 @@ public class SavedProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFact
             (await http.PutAsJsonAsync($"{address}/numbers", numbers)).EnsureSuccessStatusCode();
             if (week < 6)
             {
-                (await AddWeekAsync(http, original.Id)).EnsureSuccessStatusCode();
+                (await http.AddWeekAsync(original.Id)).EnsureSuccessStatusCode();
                 await http.DeleteAsync($"{Programs.Address}/weeks/{(await http.GetProgramAsync()).Weeks[^1].Id}/{week + 1}");
             }
         }
@@ -94,7 +91,7 @@ public class SavedProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFact
         Assert.Equivalent(original, await http.GetProgramAsync(), strict: true);
 
         // A new week comes after those that were copied.
-        var added = await (await AddWeekAsync(http, copy.Id)).Content.ReadFromJsonAsync<SavedWeek>();
+        var added = await (await http.AddWeekAsync(copy.Id)).Content.ReadFromJsonAsync<SavedWeek>();
         Assert.Equal(added!.Id, (await OpenAsync(http, copy.Weeks[0].Id)).Weeks[^1].Id);
     }
 
@@ -103,7 +100,7 @@ public class SavedProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFact
     {
         var http = app.SignedIn();
         var first = await http.GetProgramAsync();
-        await AddWeekAsync(http, first.Id);
+        await http.AddWeekAsync(first.Id);
         var cut = await AddedAsync(http, "Cut", first.Id);
         first = await http.GetProgramAsync();
         await SetWeekAsync(http, first.Weeks[1].Id);
@@ -129,8 +126,8 @@ public class SavedProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFact
     {
         var http = app.SignedIn();
         var first = await http.GetProgramAsync();
-        await AddWeekAsync(http, first.Id);
-        await AddWeekAsync(http, first.Id);
+        await http.AddWeekAsync(first.Id);
+        await http.AddWeekAsync(first.Id);
         var cut = await AddedAsync(http, "Cut");
 
         // The first program goes on to its second week each time, so that the two have a different start.
@@ -160,12 +157,12 @@ public class SavedProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFact
     {
         var http = app.SignedIn();
         var first = await http.GetProgramAsync();
-        await AddWeekAsync(http, first.Id);
+        await http.AddWeekAsync(first.Id);
         await SetWeekAsync(http, (await http.GetProgramAsync()).Weeks[1].Id);
         var start = (await http.GetProgramAsync()).Start;
 
         var cut = await AddedAsync(http, "Cut");
-        await AddWeekAsync(http, cut.Id);
+        await http.AddWeekAsync(cut.Id);
         Assert.Equal(2, (await OpenAsync(http, cut.Weeks[0].Id)).Weeks.Count);
         Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"{Programs.Address}/weeks/{cut.Weeks[0].Id}?today={WeekTests.Today:O}")).StatusCode);
         Assert.Equal(start, (await http.GetProgramAsync()).Start);
