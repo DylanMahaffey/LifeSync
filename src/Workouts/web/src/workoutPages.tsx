@@ -1,10 +1,10 @@
 import { DeletePage } from "@lifesync/shared/DeletePage";
+import { useNewId } from "@lifesync/shared/ids";
 import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
 import { Page } from "@lifesync/shared/Page";
 import { Link, useLoaderData } from "react-router";
 import { addDays, describeDate, writeDate } from "./dates";
 import { MovementList } from "./DayTemplates";
-import { useNewId } from "./ids";
 import { describeSets, draftLogged, draftNew, draftPlanned } from "./logging";
 import { findDay, findPlace, weekdays, type Program } from "./program";
 import { WorkoutForm, type WorkoutDraft } from "./WorkoutForm";

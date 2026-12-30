@@ -1,10 +1,10 @@
 import { FormPage } from "@lifesync/shared/FormPage";
+import { newId } from "@lifesync/shared/ids";
 import { Page } from "@lifesync/shared/Page";
 import { useForm } from "@lifesync/shared/useForm";
 import { Link, useLoaderData, useNavigate } from "react-router";
 import { useToday } from "./dates";
 import { MovementList } from "./DayTemplates";
-import { newId } from "./ids";
 import { addWorkout, emptyWorkout, planWorkout, type loadStart, type SavedWorkout, type WorkoutContent } from "./workouts";
 
 /** Begins the workout that goes with the pressed button, and opens it. */
