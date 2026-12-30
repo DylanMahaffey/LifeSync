@@ -15,11 +15,12 @@ built, apart from the meal plan for the week.
 1. Workouts: plan programs, log workouts and see progress
 2. Calendar: a weekly planner that shows the workouts, and later the meals
 3. Meal plan for the week, in the recipe app and then in the weekly planner
-4. [Styling](#styling): how all three apps look, and a closer look at accessibility
-5. [Deployment](#deployment): the apps go online for real users
-6. [Trainers and creators](#trainers-and-creators): in the workout app and the recipe app, free at first
-7. [AI interface](#ai-interface): for recipes and workouts. It needs the public address that deployment gives it.
-8. Charging for some of it, once enough people use the apps
+4. [Trainers](#trainers-and-creators), in the workout app, free at first
+5. [Styling](#styling): how all three apps look, and a closer look at accessibility
+6. [Deployment](#deployment): the apps go online for real users
+7. [Creators](#trainers-and-creators), in the recipe app, also free at first
+8. [AI interface](#ai-interface): for recipes and workouts. It needs the public address that deployment gives it.
+9. Charging for some of it, once enough people use the apps
 
 | App | Status |
 |---|---|
@@ -131,14 +132,14 @@ it to the recipe app. LifeSync itself contains no AI.
 
 ## Trainers and creators
 
-These features are built before anyone pays for them, to bring people in. Trainers who join early give feedback and help
-decide what is built. In return, they are grandfathered in: they keep their access when charging starts. What exactly
-they are promised is written down before the first one joins. Each part needs its own plan first, and people never lose
-their own recipes, programs or logs.
+Nobody pays for these features at first, so that they bring people in. The trainer features are ready at the first
+deployment. Trainers who join before charging starts give feedback and help decide what is built. In return, they are
+grandfathered in: the trainer features stay free for them forever. Each part needs its own plan first, and people never
+lose their own recipes, programs or logs.
 
 **Trainers, in the workout app**
 
-- Trainers will pay once charging starts, and their clients won't
+- Trainers who join after charging starts will pay, and clients never do
 - Clients accept an invitation, see what their trainer can see, and can stop sharing at any time
 - Trainers build programs for their clients, and see what was done compared with what was planned
 - Trainers send meal plans. These can have a snack allowance: any food, up to a number of calories.
@@ -157,7 +158,7 @@ their own recipes, programs or logs.
 
 ## Styling
 
-Starts when all three apps do what their first versions should. This is also when accessibility gets a closer look:
+Starts when all three apps do what their first versions should, and the trainer features work. This is also when accessibility gets a closer look:
 
 - Every page with text enlarged to 200%
 - Every page with a real screen reader
