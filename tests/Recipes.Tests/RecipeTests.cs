@@ -11,7 +11,7 @@ namespace Recipes.Tests;
 
 public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
 {
-    private const string Address = "/api/recipes";
+    private const string Address = NewRecipes.Address;
 
     private static JsonObject Pancakes() => new()
     {
@@ -46,7 +46,7 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
     /// <summary>Saves a new recipe, and returns the address to read it from.</summary>
     private static async Task<string> AddAsync(HttpClient http, JsonObject recipe)
     {
-        var response = await http.PostAsJsonAsync(Address, recipe);
+        var response = await http.SendRecipeAsync(recipe);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var saved = (await response.Content.ReadFromJsonAsync<SavedRecipe>())!;
         var address = response.Headers.Location!.OriginalString;
@@ -303,6 +303,44 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
     }
 
     [Fact]
+    public async Task Adding_a_recipe_again_replaces_it()
+    {
+        var http = app.SignedIn();
+        var id = Guid.CreateVersion7();
+        var added = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => http.SendRecipeAsync(Titled("Suop"), id)));
+        Assert.All(added, response => Assert.Equal(HttpStatusCode.Created, response.StatusCode));
+        var first = Assert.Single(added.Select(response => response.Headers.Location!.OriginalString).Distinct());
+        Assert.EndsWith("/suop", first, StringComparison.Ordinal);
+
+        // With another title it gets another address, and the first one still works.
+        var again = await http.SendRecipeAsync(Titled("Soup"), id);
+        Assert.EndsWith("/soup", again.Headers.Location!.OriginalString, StringComparison.Ordinal);
+        Assert.Single((await ListAsync(http)).AsArray());
+        var opened = await OpenAsync(http, first);
+        Assert.Equal(($"{id}", "soup"), (opened.Id, opened.Slug));
+        AssertSame(Titled("Soup"), opened.Recipe);
+
+        // Someone else can't replace it.
+        var other = app.SignedIn();
+        Assert.Equal(HttpStatusCode.Conflict, (await other.SendRecipeAsync(Titled("Mine"), id)).StatusCode);
+        AssertSame(new JsonArray(), await ListAsync(other));
+        AssertSame(Titled("Soup"), (await OpenAsync(http, first)).Recipe);
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.SendRecipeAsync(Pancakes(), Guid.NewGuid())).StatusCode);
+    }
+
+    [Fact]
+    public async Task Two_people_cannot_add_a_recipe_with_the_same_ID_at_the_same_moment()
+    {
+        var (ada, grace) = (app.SignedIn(), app.SignedIn());
+        for (var round = 0; round < 10; round++)
+        {
+            var id = Guid.CreateVersion7();
+            var added = await Task.WhenAll(ada.SendRecipeAsync(Pancakes(), id), grace.SendRecipeAsync(Pancakes(), id));
+            Assert.Equal([HttpStatusCode.Created, HttpStatusCode.Conflict], added.Select(response => response.StatusCode).Order());
+        }
+    }
+
+    [Fact]
     public async Task Earlier_addresses_still_lead_to_a_renamed_recipe()
     {
         var http = app.SignedIn();
@@ -391,7 +429,7 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         var http = app.SignedOut();
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync($"{Address}/ada")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync($"{Address}/ada/soup")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await http.PostAsJsonAsync(Address, Pancakes())).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.SendRecipeAsync(Pancakes())).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.DeleteAsync($"{Address}/{Guid.Empty}")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await SendEditAsync(http, $"{Guid.Empty}", "2026-01-01T00:00:00Z", Pancakes())).StatusCode);
@@ -469,7 +507,7 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         recipe[field] = json is null ? null : JsonNode.Parse(json);
         var http = app.SignedIn();
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync(Address, recipe)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.SendRecipeAsync(recipe)).StatusCode);
         AssertSame(new JsonArray(), await ListAsync(http));
     }
 
@@ -497,7 +535,7 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
     [InlineData("application/x-www-form-urlencoded")]
     public async Task Other_sites_cannot_send_a_recipe_with_a_form(string type)
     {
-        using var content = new StringContent(Pancakes().ToJsonString(), Encoding.UTF8, type);
+        using var content = new StringContent(new JsonObject { ["id"] = Guid.CreateVersion7(), ["recipe"] = Pancakes() }.ToJsonString(), Encoding.UTF8, type);
         var http = app.SignedIn();
         Assert.False((await http.PostAsync(Address, content)).IsSuccessStatusCode);
         AssertSame(new JsonArray(), await ListAsync(http));

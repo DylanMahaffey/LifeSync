@@ -1,5 +1,6 @@
 import { Choice, Field } from "@lifesync/shared/Field";
 import { FormPage } from "@lifesync/shared/FormPage";
+import { useNewId } from "@lifesync/shared/ids";
 import { changeRow, withoutRow } from "@lifesync/shared/rows";
 import { useForm } from "@lifesync/shared/useForm";
 import { useState } from "react";
@@ -7,7 +8,7 @@ import { Link, useNavigate } from "react-router";
 import { IngredientFields } from "./IngredientFields";
 import { MacroFields } from "./MacroFields";
 import { changeIngredient, checkDraft, draftOf, macroSources, newDraft, newIngredient, newStep, recallFood, type Draft } from "./recipeDraft";
-import { recipeAddress, saveRecipe, useSuggestions, type Recipe, type RecipeAddress } from "./recipes";
+import { addRecipe, editRecipe, recipeAddress, useSuggestions, type Recipe, type RecipeAddress } from "./recipes";
 import { TagField } from "./TagField";
 
 const mostRows = 100;
@@ -21,6 +22,7 @@ interface RecipeFormProps {
 export function RecipeForm({ heading, saved }: RecipeFormProps) {
   const [opened] = useState(saved); // Stays the version that is being edited, even if a newer one is loaded.
   const [draft, setDraft] = useState(() => (opened ? draftOf(opened) : newDraft()));
+  const getId = useNewId();
   const navigate = useNavigate();
   const known = useSuggestions();
   const linkable = known.recipes.filter(({ id }) => id !== opened?.id);
@@ -28,7 +30,7 @@ export function RecipeForm({ heading, saved }: RecipeFormProps) {
   const { page, errors, saving, changeAndFocus } = useForm({
     thing: "recipe",
     check: () => checkDraft(draft, known.tags),
-    send: (recipe) => saveRecipe(recipe, opened),
+    send: (recipe) => (opened ? editRecipe(opened, recipe) : addRecipe(getId(), recipe)),
     onSaved: (saved) => navigate(recipeAddress(saved as RecipeAddress), { replace: true }), // So that Back doesn't lead to an empty form.
   });
 

@@ -16,6 +16,10 @@ public class RecipesDbContext(DbContextOptions<RecipesDbContext> options) : DbCo
             ON CONFLICT ("Id") DO UPDATE SET "Username" = EXCLUDED."Username"
             """, cancellationToken);
 
+    /// <summary>Locks the person until the transaction ends, so that two changes to their recipes wait for each other.</summary>
+    public Task LockPersonAsync(Guid id, CancellationToken cancellationToken) =>
+        Database.ExecuteSqlAsync($"""SELECT 1 FROM "People" WHERE "Id" = {id} FOR UPDATE""", cancellationToken);
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Person>(person =>

@@ -20,8 +20,7 @@ public static class RecipeLinks
         }
 
         // One at a time for each person, because two recipes that are saved at the same moment could make a loop together.
-        await db.Database.ExecuteSqlAsync(
-            $"""SELECT 1 FROM "People" WHERE "Id" = {recipe.OwnerId} FOR UPDATE""", cancellationToken);
+        await db.LockPersonAsync(recipe.OwnerId, cancellationToken);
         var saved = await db.Recipes.Where(other => other.OwnerId == recipe.OwnerId)
             .Select(other => new LinkedRecipe(
                 other.Id, other.Title, other.Ingredients.Select(ingredient => ingredient.LinkedRecipeId).ToList()))

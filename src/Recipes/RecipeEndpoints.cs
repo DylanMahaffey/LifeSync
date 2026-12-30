@@ -3,6 +3,7 @@ using LifeSync;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Recipes.Data;
 using Recipes.Foods;
 
@@ -96,22 +97,44 @@ public static class RecipeEndpoints
     private static List<Food> FindFoods(IEnumerable<Ingredient> ingredients) =>
         [.. ingredients.Select(ingredient => ingredient.Food?.Id).OfType<int>().Distinct().Select(FoodSearch.Get).OfType<Food>()];
 
-    private static async Task<Results<Created<SavedRecipe>, ValidationProblem>> AddAsync(
-        RecipeInput input, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
+    /// <summary>
+    /// Adds a recipe. When it is already there, the answer got lost and they tried again, so it is replaced with what they
+    /// sent now. A conflict means that it was changed at the same moment, or that the ID is someone else's.
+    /// </summary>
+    private static async Task<Results<Created<SavedRecipe>, Conflict, ValidationProblem>> AddAsync(
+        NewRecipe input, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
     {
-        var recipe = input.ToRecipe(user.GetId());
-        db.Add(recipe);
+        var (id, ownerId) = (input.Id!.Value, user.GetId());
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        if (await db.FindLinkProblemAsync(recipe, cancellationToken) is { } problem)
+        await db.LockPersonAsync(ownerId, cancellationToken); // So that it isn't added twice at once.
+        var recipe = await db.Recipes.SingleOrDefaultAsync(recipe => recipe.Id == id, cancellationToken);
+        if (recipe is null)
         {
-            return RefuseIngredients(problem);
+            recipe = new() { Id = id, OwnerId = ownerId, Title = input.Recipe!.Title! };
+            db.Add(recipe);
+        }
+        else if (recipe.OwnerId != ownerId)
+        {
+            return TypedResults.Conflict();
         }
 
-        await db.SaveWithNewAddressAsync(recipe, cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        var username = Username(user);
-        return TypedResults.Created(
-            $"/api/recipes/{username}/{Uri.EscapeDataString(recipe.Slug)}", new SavedRecipe(username, recipe.Slug));
+        try
+        {
+            if (await SaveAsync(recipe, input.Recipe!, db, cancellationToken) is { } problem)
+            {
+                return RefuseIngredients(problem);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            var username = Username(user);
+            return TypedResults.Created(
+                $"/api/recipes/{username}/{Uri.EscapeDataString(recipe.Slug)}", new SavedRecipe(username, recipe.Slug));
+        }
+        catch (DbUpdateException failure) when (failure is DbUpdateConcurrencyException
+            || failure.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return TypedResults.Conflict();
+        }
     }
 
     // A conflict means that the recipe was changed or deleted somewhere else after this person opened it.
@@ -125,24 +148,12 @@ public static class RecipeEndpoints
         }
 
         db.Entry(recipe).Property(r => r.UpdatedAtUtc).OriginalValue = edit.UpdatedAtUtc!.Value.UtcDateTime;
-        var oldTitle = recipe.Title;
-        edit.Recipe!.CopyTo(recipe);
-        recipe.UpdatedAtUtc = DateTime.UtcNow;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        if (await db.FindLinkProblemAsync(recipe, cancellationToken) is { } problem)
-        {
-            return RefuseIngredients(problem);
-        }
-
         try
         {
-            if (RecipeAddresses.MakeSlug(recipe.Title) == RecipeAddresses.MakeSlug(oldTitle))
+            if (await SaveAsync(recipe, edit.Recipe!, db, cancellationToken) is { } problem)
             {
-                await db.SaveChangesAsync(cancellationToken);
-            }
-            else
-            {
-                await db.SaveWithNewAddressAsync(recipe, cancellationToken);
+                return RefuseIngredients(problem);
             }
 
             await transaction.CommitAsync(cancellationToken);
@@ -152,6 +163,33 @@ public static class RecipeEndpoints
         {
             return TypedResults.Conflict();
         }
+    }
+
+    /// <summary>
+    /// Replaces what is in the recipe, and gives it an address if it is new or has another title now. Returns why it can't be
+    /// saved with its links, or null when it was. Needs a transaction.
+    /// </summary>
+    private static async Task<string?> SaveAsync(
+        Recipe recipe, RecipeInput input, RecipesDbContext db, CancellationToken cancellationToken)
+    {
+        var keepsAddress = recipe.Slug != "" && RecipeAddresses.MakeSlug(recipe.Title) == RecipeAddresses.MakeSlug(input.Title!);
+        input.CopyTo(recipe);
+        recipe.UpdatedAtUtc = DateTime.UtcNow;
+        if (await db.FindLinkProblemAsync(recipe, cancellationToken) is { } problem)
+        {
+            return problem;
+        }
+
+        if (keepsAddress)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        else
+        {
+            await db.SaveWithNewAddressAsync(recipe, cancellationToken);
+        }
+
+        return null;
     }
 
     /// <summary>Says why in the same way as the rules in <see cref="RecipeInput"/>.</summary>

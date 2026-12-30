@@ -55,7 +55,8 @@ const type = (label: string, value: string) => { fireEvent.change(screen.getByLa
 const press = (name: string) => { fireEvent.click(screen.getByRole("button", { name })); };
 const ingredient = (number: number) => within(screen.getByRole("group", { name: `Ingredient ${String(number)}` }));
 const saves = () => server.mock.calls.filter(([address]) => address === "/api/recipes");
-const sent = () => JSON.parse(saves()[0]?.[1].body as string) as unknown;
+const added = () => saves().map(([, request]) => JSON.parse(request.body as string) as { id: string; recipe: unknown });
+const sent = () => added()[0]?.recipe;
 
 const fillInWhatIsNeeded = () => { type("Title", "Soup"); };
 
@@ -78,6 +79,19 @@ test("saves without tags, servings, ingredients or steps", async () => {
   expect(sent()).toEqual({
     title: "Soup", description: null, tags: [], servings: null, macros: null, ingredients: [], steps: [],
   });
+});
+
+test("keeps the ID of a recipe when it is saved again, so that it isn't added twice", async () => {
+  server.mockRejectedValueOnce(new Error("The answer got lost."));
+  type("Title", "Suop");
+  press("Save recipe");
+  await screen.findByRole("alert");
+  type("Title", "Soup");
+  press("Save recipe");
+
+  await screen.findByText("Saved");
+  const [first, again] = added();
+  expect(again).toMatchObject({ id: first?.id, recipe: { title: "Soup" } });
 });
 
 test("sends everything that is filled in, and leaves out empty rows", async () => {

@@ -10,7 +10,7 @@ namespace Recipes.Tests;
 /// <summary>Recipes that are an ingredient of another recipe.</summary>
 public class RecipeLinkTests(RecipesFactory app) : IClassFixture<RecipesFactory>
 {
-    private const string Address = "/api/recipes";
+    private const string Address = NewRecipes.Address;
 
     private static JsonObject Recipe(string title, params string?[] linkedIds) => new()
     {
@@ -29,14 +29,11 @@ public class RecipeLinkTests(RecipesFactory app) : IClassFixture<RecipesFactory>
 
     private static async Task<Saved> AddAsync(HttpClient http, string title, params string?[] linkedIds)
     {
-        var response = await SendAsync(http, Recipe(title, linkedIds));
+        var response = await http.SendRecipeAsync(Recipe(title, linkedIds));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var address = response.Headers.Location!;
         return new((await OpenAsync(http, address))["id"]!.GetValue<string>(), address);
     }
-
-    private static Task<HttpResponseMessage> SendAsync(HttpClient http, JsonObject recipe) =>
-        http.PostAsJsonAsync(Address, recipe, TestContext.Current.CancellationToken);
 
     /// <summary>Replaces a recipe, as if it was just opened.</summary>
     private static async Task<HttpResponseMessage> EditAsync(HttpClient http, Saved saved, JsonObject recipe)
@@ -172,7 +169,7 @@ public class RecipeLinkTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         var reason = "The ingredient \"the other one\" links to a recipe that you don't have. Remove its link.";
         foreach (var id in new[] { secret.Id, Guid.CreateVersion7().ToString() })
         {
-            await AssertRefusedAsync(reason, await SendAsync(other, Recipe("Pasta with sauce", id)));
+            await AssertRefusedAsync(reason, await other.SendRecipeAsync(Recipe("Pasta with sauce", id)));
             await AssertRefusedAsync(reason, await EditAsync(other, pasta, Recipe("Pasta", id)));
         }
 
