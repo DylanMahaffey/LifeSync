@@ -13,17 +13,20 @@ built, apart from the meal plan for the week.
 **The order:**
 
 1. Workouts: plan programs, log workouts and see progress
-2. [AI interface](#ai-interface): for recipes and workouts
-3. Meal plan for the week, in the recipe app
-4. Calendar: a weekly planner that shows the meals and the workouts
+2. Calendar: a weekly planner that shows the workouts, and later the meals
+3. Meal plan for the week, in the recipe app and then in the weekly planner
+4. [Styling](#styling): how all three apps look, and a closer look at accessibility
+5. [Deployment](#deployment): the apps go online for real users
+6. [AI interface](#ai-interface): for recipes and workouts. It needs the public address that deployment gives it.
+7. [Paid accounts](#paid-accounts): trainers in the workout app and creators in the recipe app
 
 | App | Status |
 |---|---|
 | Login server | Built |
 | Recipes | Built, apart from the meal plan for the week |
 | Workouts | Being built |
-| AI interface | Not started. It comes after the first version of workouts. |
-| Calendar | On hold. It needs the meal plan and the workout programs first, and building those may bring new ideas for it. |
+| Calendar | Not started. It comes after the first version of workouts. |
+| AI interface | Not started. It comes after deployment. |
 
 ## Recipes
 
@@ -40,13 +43,14 @@ built, apart from the meal plan for the week.
   ingredients with imported food data. That needs a weight for every ingredient that isn't optional.
 - Link an ingredient to another of your own recipes, such as a pizza dough. A recipe can't use itself, also not through
   other recipes. Calculated macros count it by servings instead of by weight, and follow changes to the other recipe.
-- Plan the week's meals, so that the calendar has something to show. This comes after the AI interface.
+- Plan the week's meals, so that the calendar can show them. This comes after the first version of the calendar.
 
 **Target**
 
 - Private or public recipes
 - Public recipes can be viewed without signing in
 - Other users can search public recipes in the same ways, like or dislike them, and comment on them
+- Creators that people can follow, and later subscribe to. See [Paid accounts](#paid-accounts).
 - Shopping lists that leave out what is already in the pantry
 - Suggestions on whether the planned meals fit the goal set in the workout app
 - Days of eating out and what was eaten, to track the week's calories. This might fit the workout app better.
@@ -62,14 +66,16 @@ built, apart from the meal plan for the week.
   title and movements. The sets, the reps or time, and the weights are set in the program. A program has one week or
   more, and starts over after the last one until it is changed.
 - **Copies:** a new template or program can start as a copy of another one.
-- **Progression**, chosen for the whole program or for one movement:
-  - Keep it the same.
-  - Follow the weeks as written. The weight goes up when the program starts over, if the targets were reached.
-  - Progress from the results: add reps up to a limit, then add weight and start again with fewer reps.
+- **Progression**, as suggestions at the end of a program, which people can turn off. The program then opens with a plus
+  at the movements that reached their goal every time, and a minus at those that fell short on more than one day. Each
+  movement is only compared with its own goal, so it fits every kind of program. What to change, and by how much, is up
+  to the person.
 - **Logging** what was really done, one set at a time, or all at once afterwards for people who don't want their phone
   out while they train. The program suggests, and the log is what counts: any movement can
   be swapped, skipped or added, and the whole day can be replaced. That doesn't change the program.
-- **A dashboard** with today's workout, this week, progress on one movement, and recent workouts
+- **Height and body weight**, for those who want it: the height once, and the weight on any day. What counts is the
+  average of a week, because single days differ.
+- **A dashboard** with today's workout, this week, progress on one movement, body weight, and recent workouts
 
 It is built in this order, and the details of each step are settled when it starts:
 
@@ -83,15 +89,21 @@ It is built in this order, and the details of each step are settled when it star
    the rest needs.
 7. Several weeks in a program, then several programs to switch between
 8. Progression, which needs logs to work from
-9. The dashboard
+9. Height and body weight
+10. The dashboard
 
 **Target**
 
-- Log the week's fatigue and get a suggested change, from simple rules and not AI
+- More to fill in for those who want it, with or without a trainer:
+  - A short check-in each week: sleep, soreness, stress, energy and pain. Simple rules, and not AI, can then suggest a
+    change, such as more rest.
+  - The effort of a set: how many more reps would have been possible
+  - Once: goal, experience, available days, equipment, injuries and a standard health screening
+  - Waist size
+- Trainers with clients. See [Paid accounts](#paid-accounts).
 - Count the week's sets for each muscle
 - Rename or remove a movement of your own
 - Something of its own for stretches
-- Track body weight and BMI
 - Set a goal: lose weight, maintain physique or gain muscle
 - Log without an internet connection
 
@@ -108,13 +120,37 @@ it to the recipe app. LifeSync itself contains no AI.
 
 **First version**
 
-- A weekly planner with the meals planned in the recipe app and the program from the workout app
+- A weekly planner with the program from the workout app. The meals follow when the recipe app can plan them.
 - Sync with a Google or Apple calendar. These two connect in different ways, so each is a separate step.
 
 **Target**
 
 - Events, upcoming activities, bills that are due, and custom entries
 - Calendars shared with other people
+
+## Paid accounts
+
+These ideas wait until the apps are deployed and people use them. Each needs its own plan first. What is free stays free,
+and people never lose their own recipes, programs or logs.
+
+**Trainers, in the workout app**
+
+- Trainers pay, and their clients don't
+- Clients accept an invitation, see what their trainer can see, and can stop sharing at any time
+- Trainers build programs for their clients, and see what was done compared with what was planned
+- Trainers send meal plans. These can have a snack allowance: any food, up to a number of calories.
+
+**Creators, in the recipe app**
+
+- People can follow a creator. With enough followers, a creator can offer a subscription. How many is still open.
+- Subscribers can open all of the creator's recipes, also new ones, for as long as they subscribe
+- LifeSync could keep a share of each subscription
+
+**Needed first**
+
+- One shared place that knows who has paid and who trains whom, because more than one app needs it
+- A payment service that can also pay creators
+- The meal plan, for trainers, and public recipes, for creators
 
 ## Styling
 
@@ -123,12 +159,25 @@ Starts when all three apps do what their first versions should. This is also whe
 - Every page with text enlarged to 200%
 - Every page with a real screen reader
 
+## Deployment
+
+The first deployment should be ready for serious use, and cost as little as possible until there is income. These are
+decided together when it starts:
+
+- Where the apps, their databases and their backups run
+- How a change gets from a pull request to the real apps, and back again when something is wrong
+- Which branches there are
+
 ## Needed along the way
 
+- **Before storing height, weight or anything else about someone's body or health:** the person agrees to terms that say
+  what is stored, what for, and who can see it. Nothing of it is required, and people can delete it. Sharing it with a
+  trainer needs its own consent.
 - **Before the AI interface and the calendar:** tokens that work for only one service. See
   [decision 5](decisions/0005-short-lived-tokens.md).
 - **Before public recipes and comments:** a way to report and remove content.
-- **Before real users:** a way for people to delete their account and their data in every app.
+- **Before real users:** a way for people to delete their account and their data in every app. The terms and the privacy
+  policy are reviewed, also by a lawyer, because some places have their own laws for health data.
 - **Before running more than one copy of an app** behind a load balancer:
   - Share the keys that protect sign-in cookies between all copies, or people are signed out at random. The login server
     has a setting for where its keys are kept. The other apps need one too.
