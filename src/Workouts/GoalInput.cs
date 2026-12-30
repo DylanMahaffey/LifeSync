@@ -42,6 +42,11 @@ public sealed record GoalInput(
             yield return new("Only losing weight has a pace, and it needs one.", [nameof(Pace)]);
         }
 
+        if (decimal.Round(Height!.Value, 1) != Height)
+        {
+            yield return new("Enter a height with up to 1 decimal.", [nameof(Height)]);
+        }
+
         if (!Weights.IsOfAdult(Weight!.Value, InKilograms!.Value))
         {
             yield return new(Weights.AdultLimits, [nameof(Weight)]);

@@ -8,7 +8,7 @@ import { Link, useLoaderData, useParams, useRevalidator } from "react-router";
 import { Check } from "./Check";
 import { describeDate, useToday } from "./dates";
 import { showWeight, unitOf } from "./numbers";
-import { checkEntry, compareWeeks, deleteWeight, deleteWeights, describeWeight, saveWeight, type WeightState } from "./weight";
+import { checkEntry, compareWeeks, deleteWeight, deleteWeights, describeWeight, firstDate, saveWeight, type WeightState } from "./weight";
 
 /** Every weight, and a form to add or correct one. The first one needs an agreement, because this is health data. */
 export function WeightPage() {
@@ -49,7 +49,7 @@ export function WeightPage() {
         <button type="button" className="button secondary" onClick={() => { setIsMetric(!isMetric); }}>Use {isMetric ? "pounds" : "kilograms"}</button>
       </div>
       <Field name="date" label="Date" error={errors["date"]}>
-        {(attributes) => <input {...attributes} type="date" required max={today} value={date} onChange={(event) => { setOtherDate(event.target.value === today ? null : event.target.value); }} />}
+        {(attributes) => <input {...attributes} type="date" required min={firstDate} max={today} value={date} onChange={(event) => { setOtherDate(event.target.value === today ? null : event.target.value); }} />}
       </Field>
       <Field name="weight" label={`Weight (${unitOf(isMetric)})`} error={errors["weight"]}>
         {(attributes) => <input {...attributes} className="short" inputMode="decimal" required value={showWeight(draft, isMetric)} onChange={(event) => { setDraft({ weight: event.target.value, inKilograms: isMetric }); }} />}

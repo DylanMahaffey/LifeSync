@@ -30,6 +30,9 @@ interface WeightEntry extends Weight {
 
 const address = "/api/weights";
 
+/** The first day that can have a weight. The same as in src/Workouts/WeightInput.cs. Change both together. */
+export const firstDate = "2000-01-01";
+
 /** Null when nobody is signed in. */
 export const loadWeights = async ({ context }: LoaderFunctionArgs) => (await getOwnJson(context, address)) as WeightState | null;
 
@@ -46,7 +49,7 @@ export const deleteWeights = () => fetch(address, { method: "DELETE" });
 /** What is wrong with the weight of an adult, or null. The limits are the same as in src/Workouts/Weights.cs. Change both together. */
 export function checkWeight(weight: number | null, inKilograms: boolean) {
   const kilograms = convertExactly(weight ?? 0, inKilograms, true);
-  return kilograms >= 25 && kilograms <= 400 ? null : inKilograms ? "Enter a weight from 25 to 400 kg." : "Enter a weight from 56 to 881 lb.";
+  return kilograms >= 25 && kilograms <= 400 ? null : inKilograms ? "Enter a weight from 25 to 400 kg, with up to 2 decimals." : "Enter a weight from 56 to 881 lb, with up to 2 decimals.";
 }
 
 /** Returns what to save, or what is wrong with it. The weight is as it was typed. */
@@ -56,7 +59,9 @@ export function checkEntry(
   const weight = parseWeight(typed);
   const problem = checkWeight(weight, inKilograms);
   const errors: Errors = {
-    ...(date === "" ? { date: "Enter the date." } : date > today && { date: "Choose today or an earlier date." }),
+    ...(date === "" ? { date: "Enter the date." }
+      : date > today ? { date: "Choose today or an earlier date." }
+      : date < firstDate && { date: "Choose a date from January 1, 2000 on." }),
     ...(problem !== null && { weight: problem }),
     ...(!agrees && { agrees: "You need to agree before anything can be stored." }),
   };

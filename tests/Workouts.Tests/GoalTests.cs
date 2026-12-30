@@ -136,7 +136,7 @@ public class GoalTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     {
         { "kind", null }, { "kind", "Fly" }, { "kind", 9 }, { "kind", "Maintain" }, // The last one can't have a pace.
         { "pace", null }, { "birthYear", 1899 }, { "birthYear", null }, { "birthYear", DateTime.UtcNow.Year - 17 },
-        { "height", 99 }, { "height", 251 }, { "height", null }, { "weight", 55 }, { "weight", 882 }, { "weight", null },
+        { "height", 99 }, { "height", 251 }, { "height", 177.85 }, { "height", null }, { "weight", 55 }, { "weight", 882 }, { "weight", 180.125 }, { "weight", null },
         { "inKilograms", null }, { "activity", null }, { "activity", 7 }, { "formula", null }, { "canUseNumbers", false },
         { "weight", 128 }, // Underweight at this height, so losing more isn't offered.
     };

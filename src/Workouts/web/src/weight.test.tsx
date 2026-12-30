@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { field, heading, open, press, sent, signedIn, type } from "./testApp";
-import { checkWeight, compareWeeks, type Weight, type WeightState } from "./weight";
+import { checkEntry, checkWeight, compareWeeks, type Weight, type WeightState } from "./weight";
 
 const today = "2026-12-30"; // A Wednesday.
 const lb = (date: string, weight: number): Weight => ({ date, weight, inKilograms: false });
@@ -57,8 +57,21 @@ test("a week goes from Monday to Sunday", () => {
 
 test("has the same limits as the server", () => {
   expect([25, 400].map((weight) => checkWeight(weight, true))).toEqual([null, null]);
-  expect([24.99, 400.01].map((weight) => checkWeight(weight, true))).toEqual(Array(2).fill("Enter a weight from 25 to 400 kg."));
-  expect([null, 55.11, 881.85].map((weight) => checkWeight(weight, false))).toEqual(Array(3).fill("Enter a weight from 56 to 881 lb."));
+  expect([24.99, 400.01].map((weight) => checkWeight(weight, true))).toEqual(Array(2).fill("Enter a weight from 25 to 400 kg, with up to 2 decimals."));
+  expect([null, 55.11, 881.85].map((weight) => checkWeight(weight, false))).toEqual(Array(3).fill("Enter a weight from 56 to 881 lb, with up to 2 decimals."));
+});
+
+test.each([
+  ["1999-12-31", "180", { date: "Choose a date from January 1, 2000 on." }],
+  ["0001-01-01", "180", { date: "Choose a date from January 1, 2000 on." }],
+  ["2026-12-31", "180", { date: "Choose today or an earlier date." }],
+  [today, "180.125", { weight: "Enter a weight from 56 to 881 lb, with up to 2 decimals." }],
+])("refuses what the server refuses: %s, %s", (date, weight, errors) => {
+  expect(checkEntry({ date, weight, inKilograms: false }, today)).toEqual({ errors });
+});
+
+test.each([["2000-01-01", "180.12", 180.12], [today, "180", 180]])("accepts what the server accepts: %s, %s", (date, typed, weight) => {
+  expect(checkEntry({ date, weight: typed, inKilograms: false }, today)).toEqual({ content: { date, weight, inKilograms: false, agreedTo: null } });
 });
 
 test("asks for today's weight on the start page once", async () => {
@@ -68,7 +81,7 @@ test("asks for today's weight on the start page once", async () => {
   expect(field("Weight today (lb)").required).toBe(true);
 
   press("Save weight");
-  expect(screen.getByRole("textbox", { name: "Weight today (lb)", description: "Enter a weight from 56 to 881 lb." })).toBe(document.activeElement);
+  expect(screen.getByRole("textbox", { name: "Weight today (lb)", description: "Enter a weight from 56 to 881 lb, with up to 2 decimals." })).toBe(document.activeElement);
   expect(document.title).toBe("Error: Your workouts - LifeSync Workouts");
   expect(sent("PUT")).toBeUndefined();
 
@@ -142,6 +155,7 @@ test("adds a weight for an earlier day, also in the other unit", async () => {
   open("/weight", signedIn, answers({ weights: [lb("2026-12-22", 178)] }));
   await heading("Your weight");
   expect(field("Date").value).toBe(today);
+  expect([field("Date").min, field("Date").max]).toEqual(["2000-01-01", today]);
   type("Date", "2026-12-31");
   type("Weight (lb)", "177");
   press("Save weight");

@@ -91,11 +91,12 @@ public class WeightTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     public async Task Wrong_weights_are_refused()
     {
         var http = app.SignedIn();
-        (await SaveAsync(http, Today.AddDays(-1), 25, true, 2)).EnsureSuccessStatusCode();
+        (await SaveAsync(http, new(2000, 1, 1), 25, true, 2)).EnsureSuccessStatusCode();
         foreach (var (date, weight, inKilograms) in new (DateOnly?, decimal?, bool?)[]
         {
             (null, 180, false), (Today.AddDays(3), 180, false), (Today, null, false), (Today, 180, null),
             (Today, 55.11m, false), (Today, 881.85m, false), (Today, 24.99m, true), (Today, 400.01m, true),
+            (new(1999, 12, 31), 180, false), (DateOnly.MinValue, 180, false), (Today, 180.125m, false),
         })
         {
             Assert.Equal(HttpStatusCode.BadRequest, (await SaveAsync(http, date, weight, inKilograms)).StatusCode);
