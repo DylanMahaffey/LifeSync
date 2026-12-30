@@ -111,6 +111,51 @@ public sealed class Apps : IAsyncLifetime
         }
     }
 
+    /// <summary>Signs in someone new who does the same workout, with two movements, on every day of the week.</summary>
+    public async Task SignInWithFullWeekAsync(IPage page)
+    {
+        var email = await RegisterAsync(page);
+        await page.GotoAsync($"{WorkoutsUrl}/sign-in");
+        await SignInAsync(page, email);
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Your workouts" })).ToBeVisibleAsync();
+        await page.GotoAsync($"{WorkoutsUrl}/days/new");
+        await page.GetByLabel("Title").FillAsync("Push A");
+        await page.GetByLabel("Movement 1", new() { Exact = true }).FillAsync("Test Press");
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.TypeAsync("Test Dips");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save day template" }).ClickAsync();
+        await FillWeekAsync(page, "Push A");
+    }
+
+    /// <summary>
+    /// Plans one set of 5 of both movements of today's workout. Logs it a week and two weeks ago, with too few reps of the
+    /// second one. The workout has to be on this day of the week in a program of one week.
+    /// </summary>
+    public async Task LogTwoRoundsAsync(IPage page, string secondMovement)
+    {
+        async Task PressAsync(string button) => await page.GetByRole(AriaRole.Button, new() { Name = button, Exact = true }).ClickAsync();
+
+        await page.GotoAsync($"{WorkoutsUrl}/program");
+        await page.GetByRole(AriaRole.Link, new() { Name = $"Set the numbers for {DateTime.Today.DayOfWeek}" }).ClickAsync();
+        for (var movement = 0; movement < 2; movement++)
+        {
+            await page.GetByLabel("Sets").Nth(movement).FillAsync("1");
+            await page.GetByLabel("Reps from").Nth(movement).FillAsync("5");
+        }
+
+        await PressAsync("Save numbers");
+        await Assertions.Expect(page.GetByLabel("Monday", new() { Exact = true })).ToBeVisibleAsync();
+        foreach (var daysAgo in new[] { 14, 7 })
+        {
+            await page.GotoAsync($"{WorkoutsUrl}/workouts/new");
+            await page.GetByLabel("Date", new() { Exact = true }).FillAsync($"{DateTime.Today.AddDays(-daysAgo):yyyy-MM-dd}");
+            await PressAsync($"Change {secondMovement}");
+            await page.GetByLabel("Set 1: reps").FillAsync("4");
+            await PressAsync("Save workout");
+            await Assertions.Expect(page.GetByText($"{secondMovement}: 1 set of 4")).ToBeVisibleAsync();
+        }
+    }
+
     /// <summary>Fills in the login server's sign-in page.</summary>
     public static async Task SignInAsync(IPage page, string email, string password = Password)
     {

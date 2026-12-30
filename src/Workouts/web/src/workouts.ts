@@ -3,6 +3,7 @@ import { getOwnJson } from "@lifesync/shared/user";
 import { redirect, type LoaderFunctionArgs } from "react-router";
 import { noNumbers, type Numbers, type Target } from "./numbers";
 import { findDay, findPlace, loadProgram, loadSchedule, type Program } from "./program";
+import { loadSuggestions } from "./suggestions";
 
 /** A movement of a workout: what was planned, and the sets that were done. None when it was skipped. */
 export interface LoggedMovement {
@@ -44,6 +45,11 @@ export const loadWorkouts = async ({ context }: LoaderFunctionArgs) =>
 export async function loadStart(args: LoaderFunctionArgs) {
   const [program, workouts] = await Promise.all([loadProgram(args), loadWorkouts(args)]);
   return { program, workouts };
+}
+
+export async function loadDashboard(args: LoaderFunctionArgs) {
+  const [start, suggestions] = await Promise.all([loadStart(args), loadSuggestions(args.context)]);
+  return { ...start, suggestions };
 }
 
 /** A workout, or null when there is no such one, and the unit to show its weights in. */

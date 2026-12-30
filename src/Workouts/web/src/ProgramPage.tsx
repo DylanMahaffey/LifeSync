@@ -7,21 +7,25 @@ import { useRef, useState } from "react";
 import { Link, Navigate, useLoaderData, useNavigate, useRevalidator } from "react-router";
 import { dayChoices } from "./days";
 import { DayTemplates } from "./DayTemplates";
+import { isTimedPlan } from "./numbers";
 import { addWeek, deleteWeek, mostWeeks, numbersAddress, saveChoice, setCurrentWeek, useWeek, weekAddress, weekdays, type Program, type Week } from "./program";
 import { switchProgram } from "./programs";
+import { SuggestionMark } from "./SuggestionMark";
+import { suggestionsFor, turnSuggestions, type loadSuggestedProgram, type Suggestions } from "./suggestions";
 
 /**
  * Where people build their weeks, one at a time, out of day templates that they make on the same page. When the week has
  * been deleted, such as in another tab, it opens the current one.
  */
 export function ProgramPage() {
-  const program = useLoaderData<Program>();
+  const { program, suggestions } = useLoaderData<typeof loadSuggestedProgram>();
   const shown = useWeek(program);
-  return shown ? <WeekPage key={shown.week.id} program={program} {...shown} /> : <Navigate to="/program" replace />;
+  return shown ? <WeekPage key={shown.week.id} program={program} suggestions={suggestions} {...shown} /> : <Navigate to="/program" replace />;
 }
 
 interface WeekPageProps {
   program: Program;
+  suggestions: Suggestions | null;
   week: Week;
   /** The place of the week in the program, from 0. */
   index: number;
@@ -29,7 +33,7 @@ interface WeekPageProps {
   current: number | null;
 }
 
-function WeekPage({ program: { id: programId, name: programName, days, weeks }, week, index, current }: WeekPageProps) {
+function WeekPage({ program: { id: programId, name: programName, days, weeks }, suggestions, week, index, current }: WeekPageProps) {
   const [chosen, setChosen] = useState(() => week.days.map(({ dayId }) => dayId));
   const [errors, setErrors] = useState<Errors>({});
   const [news, setNews] = useState(""); // Tells people who can't see it whether a choice was saved.
@@ -44,6 +48,7 @@ function WeekPage({ program: { id: programId, name: programName, days, weeks }, 
       switch (button) {
         case "add": return addWeek(programId);
         case "switch": return switchProgram(programId);
+        case "suggest": return turnSuggestions(!suggestions?.isOn);
         default: return setCurrentWeek(week.id);
       }
     },
@@ -52,7 +57,11 @@ function WeekPage({ program: { id: programId, name: programName, days, weeks }, 
         await navigate(weekAddress((answer as { id: string }).id));
       } else {
         await revalidate();
-        title.current?.focus(); // Because the button is gone.
+        if (button === "suggest") {
+          setNews(`Suggestions are now ${suggestions?.isOn ? "off" : "on"}.`);
+        }
+
+        title.current?.focus(); // Because the button is gone, or can't have it while saving.
       }
     },
   });
@@ -84,7 +93,7 @@ function WeekPage({ program: { id: programId, name: programName, days, weeks }, 
             <nav aria-label="Weeks">
               <ul className="weeks">
                 {weeks.map(({ id }, place) => (
-                  <li key={id}><Link to={weekAddress(id)} aria-current={place === index ? "page" : undefined}>Week {place + 1}{place === current && " (now)"}</Link></li>
+                  <li key={id}><Link to={weekAddress(id)} aria-current={place === index ? "page" : undefined}>Week {place + 1}{place === current && " (now)"}{suggestions?.days.some(({ weekId }) => weekId === id) && ", with suggestions"}</Link></li>
                 ))}
               </ul>
             </nav>
@@ -99,6 +108,9 @@ function WeekPage({ program: { id: programId, name: programName, days, weeks }, 
               <div key={name}>
                 <Choice name={name} label={name} error={errors[name]} value={chosen[weekday] ?? ""} choices={choices} onChange={(dayId) => { void choose(weekday, name, dayId); }} />
                 {chosen[weekday] && <Link to={numbersAddress(week.id, weekday)} aria-label={`Set the numbers for ${name}`}>Set the numbers</Link>}
+                {suggestionsFor(suggestions, week.id, weekday, chosen[weekday] ?? "").map((suggestion, place) => suggestion && (
+                  <SuggestionMark key={place} suggestion={suggestion} isTimed={isTimedPlan(week.days[weekday]?.numbers[place])} name={days.find(({ id }) => id === chosen[weekday])?.movements[place] ?? ""} />
+                ))}
               </div>
             ))}
           </div>
@@ -110,9 +122,11 @@ function WeekPage({ program: { id: programId, name: programName, days, weeks }, 
               {isWaiting && <button className="button" value="switch" disabled={saving}>Switch to this program</button>}
               {!isWaiting && !isCurrent && <button className="button secondary" value="current" disabled={saving}>Make this the current week</button>}
               {weeks.length < mostWeeks && <button className="button secondary" value="add" disabled={saving}>Add a week</button>}
+              {!isWaiting && suggestions && <button className="button secondary" value="suggest" disabled={saving}>Turn {suggestions.isOn ? "off" : "on"} suggestions</button>}
               {hasMore && <Link to={`${weekAddress(week.id)}/delete`}>Delete week {number}</Link>}
             </div>
             {weeks.length < mostWeeks && <p>A new week starts as a copy of {hasMore ? "the last one" : "this one"}, with its numbers.</p>}
+            {!isWaiting && suggestions && <p>{suggestions.isOn ? "After" : "With suggestions on, after"} {hasMore ? "the last week" : "each week"}, your logged workouts say which movements are ready for more, and which need less.</p>}
           </form>
         </>
       )}

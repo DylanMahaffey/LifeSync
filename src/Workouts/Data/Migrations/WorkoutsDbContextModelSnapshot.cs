@@ -110,10 +110,25 @@ namespace Workouts.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("HidesSuggestions")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateOnly?>("LastRoundEnd")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("LastRoundStart")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("LogsCountFrom")
+                        .HasColumnType("date");
+
                     b.Property<DateOnly>("ProgramStart")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("date")
                         .HasDefaultValue(new DateOnly(2026, 1, 5));
+
+                    b.Property<DateOnly?>("SeenRoundEnd")
+                        .HasColumnType("date");
 
                     b.Property<string>("Username")
                         .IsRequired()

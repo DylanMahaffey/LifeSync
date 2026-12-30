@@ -53,14 +53,11 @@ public static class ProgramEndpoints
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         var ownerId = user.GetId();
         var person = await db.People.AsNoTracking().SingleAsync(person => person.Id == ownerId, cancellationToken);
-        var program = await programs.AsNoTracking()
-            .Include(program => program.Weeks.OrderBy(week => week.Id)).ThenInclude(week => week.Days)
-            .Include(program => program.Weeks.OrderBy(week => week.Id)).ThenInclude(week => week.Movements)
-            .AsSplitQuery().SingleOrDefaultAsync(cancellationToken);
-        var templates = await db.Days.Where(template => template.OwnerId == ownerId)
-            .ToDictionaryAsync(template => template.Id, template => template.MovementIds, cancellationToken);
+        var program = await WithContents(programs).SingleOrDefaultAsync(cancellationToken);
+        var templates = await LoadTemplatesAsync(db, ownerId, cancellationToken);
         return program is null ? null : new(program.Id, program.Name, program.IsCurrent, person.UsesKilograms, person.ProgramStart,
-            [.. program.Weeks.Select(week => Describe(week, templates))]);
+            [.. program.Weeks.Select(week => new WeekDetails(week.Id, [.. DaysOf(week, templates)
+                .Select(day => new ProgramDayDetails(day.Weekday, day.DayId, [.. day.Movements.Select(Describe)]))]))]);
     }
 
     /// <summary>Adds a copy of the last week, with its numbers. The current week stays the same.</summary>
@@ -89,7 +86,8 @@ public static class ProgramEndpoints
         db.Add(added);
         if (program.IsCurrent)
         {
-            StartSoThat(person, FindCurrent(person, program.Weeks.Count, input.Today!.Value), input.Today.Value);
+            var current = FindCurrent(person, program.Weeks.Count, input.Today!.Value);
+            await Rounds.MoveSoThatAsync(db, person, program.Weeks.Count, current, input.Today.Value, cancellationToken);
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -118,7 +116,8 @@ public static class ProgramEndpoints
         if (program.IsCurrent)
         {
             var current = FindCurrent(person, program.Weeks.Count, today);
-            StartSoThat(person, program.Weeks.FindIndex(week => week.Id == weekId) < current ? current - 1 : current, today);
+            var place = program.Weeks.FindIndex(week => week.Id == weekId);
+            await Rounds.MoveSoThatAsync(db, person, program.Weeks.Count, place < current ? current - 1 : current, today, cancellationToken);
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -145,7 +144,8 @@ public static class ProgramEndpoints
             return Refusals.Because("You have switched to another program. Reload this page to switch back.");
         }
 
-        StartSoThat(person, program.Weeks.FindIndex(week => week.Id == weekId), input.Today!.Value);
+        var place = program.Weeks.FindIndex(week => week.Id == weekId);
+        await Rounds.MoveSoThatAsync(db, person, program.Weeks.Count, place, input.Today!.Value, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.Ok(new SavedWeek(weekId));
@@ -219,12 +219,14 @@ public static class ProgramEndpoints
     private static IEnumerable<(Guid Id, int Repeat)> CountRepeats(List<Guid> movementIds) =>
         movementIds.Select((id, index) => (id, movementIds.Take(index).Count(earlier => earlier == id)));
 
-    private static WeekDetails Describe(ProgramWeek week, Dictionary<Guid, List<Guid>> templates)
+    /// <summary>The workout days of a week. The movements are in the order of the day template, and null without numbers.</summary>
+    internal static IEnumerable<(int Weekday, Guid DayId, IEnumerable<PlannedMovement?> Movements)> DaysOf(
+        ProgramWeek week, Dictionary<Guid, List<Guid>> templates)
     {
         var planned = week.Movements.ToDictionary(movement => (movement.Weekday, movement.DayTemplateId, movement.MovementId, movement.Repeat));
-        return new(week.Id, [.. week.Days.Where(day => templates.ContainsKey(day.DayTemplateId)).OrderBy(day => day.Weekday)
-            .Select(day => new ProgramDayDetails(day.Weekday, day.DayTemplateId, [.. CountRepeats(templates[day.DayTemplateId])
-                .Select(movement => Describe(planned.GetValueOrDefault((day.Weekday, day.DayTemplateId, movement.Id, movement.Repeat))))]))]);
+        return week.Days.Where(day => templates.ContainsKey(day.DayTemplateId)).OrderBy(day => day.Weekday)
+            .Select(day => (day.Weekday, day.DayTemplateId, CountRepeats(templates[day.DayTemplateId])
+                .Select(movement => planned.GetValueOrDefault((day.Weekday, day.DayTemplateId, movement.Id, movement.Repeat)))));
     }
 
     private static MovementNumbers Describe(PlannedMovement? planned) => new(planned?.Sets,
@@ -239,6 +241,18 @@ public static class ProgramEndpoints
     private static IQueryable<SavedProgram> WithWeek(WorkoutsDbContext db, ClaimsPrincipal user, Guid weekId) =>
         Own(db, user).Where(program => program.Weeks.Any(week => week.Id == weekId));
 
+    /// <summary>Programs with their weeks in order, and with the days and numbers in them.</summary>
+    internal static IQueryable<SavedProgram> WithContents(IQueryable<SavedProgram> programs) => programs.AsNoTracking()
+        .Include(program => program.Weeks.OrderBy(week => week.Id)).ThenInclude(week => week.Days)
+        .Include(program => program.Weeks.OrderBy(week => week.Id)).ThenInclude(week => week.Movements)
+        .AsSplitQuery();
+
+    /// <summary>The movements of each of the person's day templates.</summary>
+    internal static Task<Dictionary<Guid, List<Guid>>> LoadTemplatesAsync(
+        WorkoutsDbContext db, Guid ownerId, CancellationToken cancellationToken) =>
+        db.Days.Where(template => template.OwnerId == ownerId)
+            .ToDictionaryAsync(template => template.Id, template => template.MovementIds, cancellationToken);
+
     /// <summary>Loads a program with its weeks in order, without what is in them.</summary>
     internal static Task<SavedProgram?> LoadAsync(IQueryable<SavedProgram> programs, CancellationToken cancellationToken) =>
         programs.AsNoTracking().Include(program => program.Weeks.OrderBy(week => week.Id)).SingleOrDefaultAsync(cancellationToken);
@@ -250,11 +264,7 @@ public static class ProgramEndpoints
         return ((passed % weeks) + weeks) % weeks; // Also right for a start that is still to come.
     }
 
-    /// <summary>Changes when the program started, so that the week at this place is the current one.</summary>
-    internal static void StartSoThat(Person person, int current, DateOnly today) =>
-        person.ProgramStart = MondayOf(today).AddDays(-7 * current);
-
-    private static DateOnly MondayOf(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
+    internal static DateOnly MondayOf(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
 }
 
 public sealed record ProgramDayInput([Required] Guid? DayId);

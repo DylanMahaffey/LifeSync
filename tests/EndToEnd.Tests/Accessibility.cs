@@ -43,18 +43,22 @@ public static class Accessibility
         }
         """;
 
-    // How often Tab is pressed to pass every control. A date takes 4 times: month, day, year and calendar.
-    private const string CountStops = """
-        () => [...document.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea")]
-            .filter(control => control.checkVisibility()).reduce((stops, control) => stops + (control.type === "date" ? 4 : 1), 0)
+    // Behind an open popup, nothing can be reached. That is how it should be.
+    private const string Controls = """
+        [...(document.querySelector("dialog:modal") ?? document).querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea")]
+            .filter(control => control.checkVisibility())
         """;
 
-    private const string CountControls = """
+    // How often Tab is pressed to pass every control. A date takes 4 times: month, day, year and calendar.
+    private const string CountStops = $"""
+        () => {Controls}.reduce((stops, control) => stops + (control.type === "date" ? 4 : 1), 0)
+        """;
+
+    private const string CountControls = $$"""
         () => {
             document.activeElement.blur();
             window.reached = new Set();
-            return [...document.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea")]
-                .filter(control => control.checkVisibility()).length;
+            return {{Controls}}.length;
         }
         """;
 
