@@ -17,8 +17,8 @@ The rules:
 
 - Every item that people create, such as a recipe or a workout, gets a version 7 UUID from the app that owns it.
 - A page that adds an item may make its ID, and sends the same one when it tries again. So a lost answer doesn't lead to a
-  second item. The server checks that it is a version 7 UUID, and that no one else's item has it. Logged workouts work
-  this way.
+  second item. The server checks that it is a version 7 UUID from at most a day in the future, and that no one else's item
+  has it. Logged workouts work this way.
 - Entity Framework makes one when a new item's `Guid` ID is left empty. Elsewhere, use `Guid.CreateVersion7()` and not
   `Guid.NewGuid()`, which is fully random.
 - An ID is not a secret. Every request still checks that the person may see or change the item.

@@ -112,17 +112,24 @@ public class LoggingTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     }
 
     [Fact]
-    public async Task A_new_workout_needs_a_version_7_id()
+    public async Task A_new_workout_needs_a_version_7_id_that_is_not_from_the_future()
     {
         var http = app.SignedIn();
         var workout = Finished(Did("Dips", Reps(8)));
-        foreach (var id in new Guid?[] { null, Guid.Empty, Guid.NewGuid() })
+        var now = DateTimeOffset.UtcNow;
+        var otherVariant = Guid.Parse($"{Guid.CreateVersion7().ToString()[..19]}7{Guid.NewGuid().ToString()[20..]}");
+        foreach (var id in new Guid?[] { null, Guid.Empty, Guid.NewGuid(), otherVariant, Guid.CreateVersion7(now.AddDays(1).AddMinutes(5)) })
         {
             Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(http, id, workout)).StatusCode);
         }
 
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(http, Guid.CreateVersion7(), null)).StatusCode);
         Assert.Empty(await ListAsync(http));
+
+        // The clock of the device can be off, and a form can stay open for a long time.
+        await AddAsync(http, workout, Guid.CreateVersion7(now.AddDays(1).AddMinutes(-5)));
+        await AddAsync(http, workout, Guid.CreateVersion7(now.AddYears(-1)));
+        Assert.Equal(2, (await ListAsync(http)).Count);
     }
 
     [Fact]

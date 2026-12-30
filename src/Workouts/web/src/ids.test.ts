@@ -1,5 +1,10 @@
-import { expect, test } from "vitest";
-import { newId } from "./ids";
+import { renderHook } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { newId, useNewId } from "./ids";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 test("makes version 7 IDs that start with the time", () => {
   const before = Date.now();
@@ -13,4 +18,18 @@ test("makes version 7 IDs that start with the time", () => {
     expect(time).toBeGreaterThanOrEqual(before);
     expect(time).toBeLessThanOrEqual(after);
   }
+});
+
+test("keeps an ID until the clock turns out to have been more than a day ahead", () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 30, 12) });
+  const { result: { current: getId } } = renderHook(() => useNewId());
+  const first = getId();
+  vi.setSystemTime(new Date(2026, 11, 29, 12)); // The server still accepts an ID that is a day ahead.
+  expect(getId()).toBe(first);
+
+  vi.setSystemTime(new Date(2026, 11, 28, 12));
+  const second = getId();
+  expect(second).not.toBe(first);
+  vi.setSystemTime(new Date(2027, 0, 30, 12));
+  expect(getId()).toBe(second);
 });
