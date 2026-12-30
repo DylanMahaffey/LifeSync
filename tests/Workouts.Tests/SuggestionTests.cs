@@ -152,7 +152,7 @@ public class SuggestionTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactor
         (await http.DeleteAsync($"{Programs.Address}/weeks/{weeks[1].Id}?today={WeekTests.Today:O}")).EnsureSuccessStatusCode();
         Assert.True((await GetAsync(http)).IsNew);
 
-        var copy = await http.PostAsJsonAsync(SavedProgramTests.Address, new { name = "Copy", copyOf = (await http.GetProgramAsync()).Id });
+        var copy = await http.PostAsJsonAsync(SavedProgramTests.Address, new { id = Guid.CreateVersion7(), name = "Copy", copyOf = (await http.GetProgramAsync()).Id });
         copy.EnsureSuccessStatusCode();
         var copied = (await http.GetFromJsonAsync<List<ProgramSummary>>(SavedProgramTests.Address))!.Single(program => !program.IsCurrent);
         (await http.PutAsJsonAsync($"{SavedProgramTests.Address}/{copied.Id}/current", new { WeekTests.Today })).EnsureSuccessStatusCode();

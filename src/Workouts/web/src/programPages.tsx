@@ -1,6 +1,7 @@
 import { DeletePage } from "@lifesync/shared/DeletePage";
 import { Choice, Field } from "@lifesync/shared/Field";
 import { FormPage } from "@lifesync/shared/FormPage";
+import { useNewId } from "@lifesync/shared/ids";
 import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
 import { Page } from "@lifesync/shared/Page";
 import { useForm } from "@lifesync/shared/useForm";
@@ -69,9 +70,10 @@ function NameForm({ heading, startName = "", send, next, children }: NameFormPro
 export function AddProgramPage() {
   const programs = useLoaderData<ProgramSummary[]>();
   const [copyOf, setCopyOf] = useState("");
+  const getId = useNewId();
   const choices = { "": "Don't copy", ...Object.fromEntries(programs.map(({ id, name }) => [id, name])) };
   return (
-    <NameForm heading="Create a program" send={(name) => addProgram(name, copyOf)} next={(answer) => weekAddress((answer as { id: string }).id)}>
+    <NameForm heading="Create a program" send={(name) => addProgram(getId(copyOf), name, copyOf)} next={(answer) => weekAddress((answer as { id: string }).id)}>
       <Choice name="copy" label="Copy another program" hint="Starts with all of its weeks and numbers, for you to change." error={undefined} value={copyOf} choices={choices} onChange={setCopyOf} />
     </NameForm>
   );

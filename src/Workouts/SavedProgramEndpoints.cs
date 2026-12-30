@@ -32,12 +32,26 @@ public static class SavedProgramEndpoints
             program.Weeks.SelectMany(week => week.Days).Select(day => day.DayTemplateId).Distinct().ToList()))
             .ToListAsync(cancellationToken));
 
-    /// <summary>Adds a program next to the current one, and returns its first week.</summary>
-    private static async Task<Results<Ok<SavedWeek>, ValidationProblem>> AddAsync(
+    /// <summary>
+    /// Adds a program next to the current one, and returns its first week. When it is already there, the answer got lost and
+    /// they tried again, so it only gets the name that they sent now. A conflict means that the ID is someone else's.
+    /// </summary>
+    private static async Task<Results<Ok<SavedWeek>, Conflict, ValidationProblem>> AddAsync(
         NewProgramInput input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var person = await db.LockPersonAsync(user.GetId(), cancellationToken);
+        var (id, name) = (input.Id!.Value, input.Name!.Trim());
+        var existing = await ProgramEndpoints.Own(db, user).Include(program => program.Weeks.OrderBy(week => week.Id))
+            .SingleOrDefaultAsync(program => program.Id == id, cancellationToken);
+        if (existing is not null)
+        {
+            existing.Name = name;
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return TypedResults.Ok(new SavedWeek(existing.Weeks[0].Id));
+        }
+
         if (await ProgramEndpoints.Own(db, user).CountAsync(cancellationToken) >= MostPrograms)
         {
             return Refusals.Because($"You can have up to {MostPrograms} programs.");
@@ -61,14 +75,22 @@ public static class SavedProgramEndpoints
         var start = DateTimeOffset.UtcNow.AddMilliseconds(-weeks.Count);
         var added = new SavedProgram
         {
+            Id = id,
             OwnerId = person.Id,
-            Name = input.Name!.Trim(),
+            Name = name,
             Weeks = [.. weeks.Select((week, index) => week.Copy(Guid.CreateVersion7(start.AddMilliseconds(index))))],
         };
         db.Add(added);
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Ok(new SavedWeek(added.Weeks[0].Id));
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return TypedResults.Ok(new SavedWeek(added.Weeks[0].Id));
+        }
+        catch (DbUpdateException failure) when (WorkoutsDbContext.IsConflict(failure))
+        {
+            return TypedResults.Conflict();
+        }
     }
 
     // Someone else's program looks the same as one that doesn't exist.

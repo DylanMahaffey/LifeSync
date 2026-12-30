@@ -46,9 +46,12 @@ export async function loadDayInPrograms(args: LoaderFunctionArgs) {
 
 const address = (id: string) => `/api/programs/${encodeURIComponent(id)}`;
 
-/** Adds a program with one week of rest days, or with the weeks of the one to copy. The answer is its first week. */
-export const addProgram = (name: string, copyOf: string) =>
-  saveInTurn(() => sendJson("POST", "/api/programs", { name, copyOf: copyOf || null }));
+/**
+ * Adds a program with one week of rest days, or with the weeks of the one to copy. The answer is its first week. Sending it
+ * again with the same ID only changes its name, instead of adding it twice.
+ */
+export const addProgram = (id: string, name: string, copyOf: string) =>
+  saveInTurn(() => sendJson("POST", "/api/programs", { id, name, copyOf: copyOf || null }));
 
 /** Makes this the current program, from its first week. */
 export const switchProgram = (id: string) =>

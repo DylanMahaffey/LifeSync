@@ -102,7 +102,7 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
             await http.GetAsync(Programs.Address),
             await http.GetAsync(week),
             await http.GetAsync(SavedProgramTests.Address),
-            await http.PostAsJsonAsync(SavedProgramTests.Address, new { name = "Cut" }),
+            await http.PostAsJsonAsync(SavedProgramTests.Address, new { id = Guid.CreateVersion7(), name = "Cut" }),
             await http.PutAsJsonAsync($"{SavedProgramTests.Address}/{Guid.CreateVersion7()}", new { name = "Cut" }),
             await http.PutAsJsonAsync($"{SavedProgramTests.Address}/{Guid.CreateVersion7()}/current", new { WeekTests.Today }),
             await http.DeleteAsync($"{SavedProgramTests.Address}/{Guid.CreateVersion7()}"),
