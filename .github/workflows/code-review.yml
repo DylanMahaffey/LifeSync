@@ -38,10 +38,14 @@ jobs:
             The rules are in CLAUDE.md, and AGENTS.md says where things are. Look for:
             - bugs, including wrong results, missed errors and requests that can overlap
             - security problems, such as missing permission checks, unsafe input and leaked secrets
+            - limits, rounding or conversions that differ between a form and the server. Work out what happens
+              just inside and just outside each limit
+            - extreme values in a request, such as a date far in the future, that are accepted and cause harm later
             - behavior that no test covers
             - pages that can't be used with a keyboard or a screen reader
             - code that nothing uses, or that repeats code the project already has
             - other broken rules, and documents that the change makes wrong
+            - documents that contradict themselves or each other, or plan a step before what it needs
 
             Only report problems that this pull request adds and that you have confirmed by reading the code. Leave out
             praise, matters of taste, and anything the build, linters or formatting check would catch.
