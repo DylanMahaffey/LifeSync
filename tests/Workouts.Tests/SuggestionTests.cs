@@ -19,21 +19,27 @@ public class SuggestionTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactor
         (await http.GetFromJsonAsync<SuggestionsDetails>($"{Address}?today={today ?? WeekTests.Today:O}", TestContext.Current.CancellationToken))!;
 
     /// <summary>Someone who does two movements every Monday, each for one set of five.</summary>
-    private async Task<HttpClient> WithMondayAsync()
+    private Task<HttpClient> WithMondayAsync() => WithDaysAsync(1);
+
+    /// <summary>Someone who does two movements on each of these days, each for one set of five.</summary>
+    private async Task<HttpClient> WithDaysAsync(params int[] weekdays)
     {
         var http = app.SignedIn();
         var added = await http.PostAsJsonAsync("/api/days", new JsonObject { ["title"] = "Push", ["movements"] = new JsonArray("Press", "Dips") });
         var day = (await http.GetFromJsonAsync<DayDetails>(added.Headers.Location))!;
-        var monday = await http.DayAddressAsync(1);
-        (await http.PutAsJsonAsync(monday, new { dayId = day.Id })).EnsureSuccessStatusCode();
-        await SaveNumbersAsync(http, FiveReps, FiveReps);
+        foreach (var weekday in weekdays)
+        {
+            (await http.PutAsJsonAsync(await http.DayAddressAsync(weekday), new { dayId = day.Id })).EnsureSuccessStatusCode();
+            await SaveNumbersAsync(http, weekday, FiveReps, FiveReps);
+        }
+
         return http;
     }
 
-    private static async Task SaveNumbersAsync(HttpClient http, params MovementNumbers[] movements)
+    private static async Task SaveNumbersAsync(HttpClient http, int weekday, params MovementNumbers[] movements)
     {
         var day = (await http.GetFromJsonAsync<List<DayDetails>>("/api/days"))!.Single();
-        (await http.PutAsJsonAsync($"{await http.DayAddressAsync(1)}/numbers", new { dayUpdatedAtUtc = day.UpdatedAtUtc, usesKilograms = false, movements }))
+        (await http.PutAsJsonAsync($"{await http.DayAddressAsync(weekday)}/numbers", new { dayUpdatedAtUtc = day.UpdatedAtUtc, usesKilograms = false, movements }))
             .EnsureSuccessStatusCode();
     }
 
@@ -94,6 +100,24 @@ public class SuggestionTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactor
         var suggestions = await GetAsync(http);
         Assert.Equal((true, false), (suggestions.IsOn, suggestions.IsNew));
         Assert.Empty(suggestions.Days);
+    }
+
+    [Fact]
+    public async Task The_same_movement_on_several_days_counts_as_one()
+    {
+        // Each day has one bad workout, which together are two for the second movement.
+        var http = await WithDaysAsync(1, 4);
+        await LogAsync(http, ThisMonday.AddDays(-7), 5, 4);
+        await LogAsync(http, ThisMonday.AddDays(-4), 5, 4);
+        var days = (await GetAsync(http)).Days;
+        Assert.Equal([1, 4], days.Select(day => day.Weekday));
+        Assert.All(days, day => Assert.Equal([Suggestion.Up, Suggestion.Down], day.Movements));
+
+        // With its own numbers, a day only has its own logs, and these had other numbers as their plan.
+        await SaveNumbersAsync(http, 4, new(1, [new(8, null, null, 80, false)]), FiveReps);
+        days = (await GetAsync(http)).Days;
+        Assert.Equal([Suggestion.Up, Suggestion.Down], days[0].Movements);
+        Assert.Equal([null, Suggestion.Down], days[1].Movements);
     }
 
     [Fact]
@@ -210,7 +234,7 @@ public class SuggestionTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactor
     {
         var http = await WithMondayAsync();
         await LogAsync(http, ThisMonday.AddDays(-7), 5, 5);
-        await SaveNumbersAsync(http, new(1, [new(5, null, null, 105, false)]), FiveReps);
+        await SaveNumbersAsync(http, 1, new(1, [new(5, null, null, 105, false)]), FiveReps);
         Assert.Equal([null, Suggestion.Up], Assert.Single((await GetAsync(http)).Days).Movements);
     }
 

@@ -16,7 +16,8 @@ public enum Suggestion
 
 /// <summary>
 /// The rules for suggestions. A movement is only compared with its own numbers, so they fit heavy sets of a few reps as
-/// well as light sets of many.
+/// well as light sets of many. A movement with the same numbers on several days or in several weeks counts as one: all its
+/// logs are taken together, and every place gets the same suggestion.
 /// </summary>
 public static class Progression
 {
