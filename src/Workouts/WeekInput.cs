@@ -16,8 +16,17 @@ public sealed record CurrentWeekInput([Required] Guid? WeekId, [Required, CloseT
 
 /// <summary>Allows the dates that it can be somewhere in the world, and a day more for clocks that are off.</summary>
 [AttributeUsage(AttributeTargets.Parameter | AttributeTargets.Property)]
-public sealed class CloseToNowAttribute() : ValidationAttribute("Check the date on your device.")
+public class CloseToNowAttribute() : ValidationAttribute("Check the date on your device.")
 {
-    public override bool IsValid(object? value) =>
-        value is not DateOnly date || Math.Abs(date.DayNumber - DateOnly.FromDateTime(DateTime.UtcNow).DayNumber) <= 2;
+    public override bool IsValid(object? value) => value is not DateOnly date || Math.Abs(DaysFromNow(date)) <= 2;
+
+    /// <summary>Negative for a date in the past.</summary>
+    protected static int DaysFromNow(DateOnly date) => date.DayNumber - DateOnly.FromDateTime(DateTime.UtcNow).DayNumber;
+}
+
+/// <summary>Also allows every date in the past.</summary>
+[AttributeUsage(AttributeTargets.Parameter)]
+public sealed class NotInFutureAttribute : CloseToNowAttribute
+{
+    public override bool IsValid(object? value) => base.IsValid(value) || value is DateOnly date && DaysFromNow(date) < 0;
 }

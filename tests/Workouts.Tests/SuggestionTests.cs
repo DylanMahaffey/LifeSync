@@ -234,6 +234,22 @@ public class SuggestionTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactor
     }
 
     [Fact]
+    public async Task A_date_in_the_future_cant_hide_later_ones()
+    {
+        var http = await WithMondayAsync();
+        await LogAsync(http, ThisMonday.AddDays(-7), 5, 5);
+        foreach (var date in new[] { DateOnly.MaxValue, WeekTests.Today.AddDays(4) })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await SetSeenAsync(http, date)).StatusCode);
+        }
+
+        Assert.True((await GetAsync(http)).IsNew);
+
+        // East of the server, it can already be the next day.
+        Assert.Equal(HttpStatusCode.NoContent, (await SetSeenAsync(http, WeekTests.Today.AddDays(1))).StatusCode);
+    }
+
+    [Fact]
     public async Task They_can_be_turned_off_and_on_again()
     {
         var http = await WithMondayAsync();

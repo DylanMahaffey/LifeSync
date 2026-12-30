@@ -89,8 +89,11 @@ public static class SuggestionEndpoints
 /// <summary>Whether someone wants suggestions.</summary>
 public sealed record SuggestionsInput([Required] bool? IsOn);
 
-/// <summary>The end of the round that the message was about, as it was in the answer with the suggestions.</summary>
-public sealed record SeenInput([Required] DateOnly? RoundEnd);
+/// <summary>
+/// The end of the round that the message was about, as it was in the answer with the suggestions. A finished round never
+/// ends in the future, and storing such a date would hide the messages about later rounds.
+/// </summary>
+public sealed record SeenInput([Required, NotInFuture] DateOnly? RoundEnd);
 
 /// <summary>
 /// Only has the days with something to change. They are new until the person has seen them. The end of the round that they
