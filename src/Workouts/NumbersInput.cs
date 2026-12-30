@@ -61,5 +61,10 @@ public sealed record TargetNumbers(
         {
             yield return new("A range of reps goes from a lower to a higher number.", [nameof(RepsTo)]);
         }
+
+        if (Weight is { } weight && !Weights.HasFewDecimals(weight))
+        {
+            yield return new("Enter a weight with up to 2 decimals.", [nameof(Weight)]);
+        }
     }
 }

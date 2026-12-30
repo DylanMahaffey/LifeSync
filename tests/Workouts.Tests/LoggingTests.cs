@@ -217,6 +217,7 @@ public class LoggingTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     [
         Open(Did("Dips")) with { Date = null },
         Open(Did("Dips")) with { Date = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2) },
+        Open(Did("Dips")) with { Date = new(1999, 12, 31) },
         Open(Did("Dips")) with { Title = " " },
         Open(Did("Dips")) with { IsFinished = null },
         Finished(),
@@ -230,6 +231,7 @@ public class LoggingTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         Open(Did("Dips", new TargetNumbers(8, 12, null, 135, false))),
         Open(Did("Dips", new TargetNumbers(8, null, 30, null, false))),
         Open(Did("Dips", Reps(0))),
+        Open(Did("Dips", new TargetNumbers(8, null, null, 135.125m, false))),
         Open(Did("Dips", [.. Enumerable.Repeat(Reps(8), 51)])),
         Finished(Did("Dips"), Did("Squat")),
     ];
@@ -247,10 +249,10 @@ public class LoggingTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     public async Task The_largest_workout_that_the_rules_allow_is_saved()
     {
         var http = app.SignedIn();
-        var set = new TargetNumbers(1000, null, null, 9999, false);
+        var set = new TargetNumbers(1000, null, null, 9998.99m, false);
         var plan = new MovementNumbers(50, [.. Enumerable.Repeat(new TargetNumbers(999, 1000, null, 9999, false), 50)]);
         var movement = new LoggedMovementInput(new string('a', 100), plan, [.. Enumerable.Repeat(set, 50)]);
-        var workout = Finished([.. Enumerable.Repeat(movement, 100)]);
+        var workout = Finished([.. Enumerable.Repeat(movement, 100)]) with { Date = new(2000, 1, 1) };
         await HasAsync(http, await AddAsync(http, workout), workout);
     }
 

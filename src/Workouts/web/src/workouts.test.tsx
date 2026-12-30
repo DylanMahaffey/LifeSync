@@ -478,7 +478,7 @@ test("shows the plan of another date, and keeps what was typed for the first one
   expect(group("Bench Press").getByLabelText<HTMLInputElement>("Set 1: reps").value).toBe("12");
 });
 
-test.each([["2026-12-31", "Choose today or an earlier date."], ["", "Enter the date."]])("refuses the date '%s'", async (date, problem) => {
+test.each([["2026-12-31", "Choose today or an earlier date."], ["", "Enter the date."], ["1999-12-31", "Choose a date from January 1, 2000 on."]])("refuses the date '%s'", async (date, problem) => {
   open("/workouts/new", signedIn, stored(finished));
   await heading("Log a finished workout");
   type("Date", date);

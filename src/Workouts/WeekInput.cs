@@ -24,6 +24,16 @@ public class CloseToNowAttribute() : ValidationAttribute("Check the date on your
     protected static int DaysFromNow(DateOnly date) => date.DayNumber - DateOnly.FromDateTime(DateTime.UtcNow).DayNumber;
 }
 
+/// <summary>
+/// The first day that something can be logged for. Catches typing errors, and limits how many days there are. The same as in
+/// web/src/dates.ts. Change both together.
+/// </summary>
+[AttributeUsage(AttributeTargets.Parameter)]
+public sealed class NotTooOldAttribute() : ValidationAttribute("Choose a date from January 1, 2000 on.")
+{
+    public override bool IsValid(object? value) => value is not DateOnly date || date.Year >= 2000;
+}
+
 /// <summary>Also allows every date in the past.</summary>
 [AttributeUsage(AttributeTargets.Parameter)]
 public sealed class NotInFutureAttribute : CloseToNowAttribute

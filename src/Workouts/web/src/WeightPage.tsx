@@ -6,9 +6,9 @@ import { useForm } from "@lifesync/shared/useForm";
 import { useState } from "react";
 import { Link, useLoaderData, useParams, useRevalidator } from "react-router";
 import { Check } from "./Check";
-import { describeDate, useToday } from "./dates";
+import { describeDate, firstDate, useToday } from "./dates";
 import { showWeight, unitOf } from "./numbers";
-import { checkEntry, compareWeeks, deleteWeight, deleteWeights, describeWeight, firstDate, saveWeight, type WeightState } from "./weight";
+import { checkEntry, compareWeeks, deleteWeight, deleteWeights, describeWeight, saveWeight, type WeightState } from "./weight";
 
 /** Every weight, and a form to add or correct one. The first one needs an agreement, because this is health data. */
 export function WeightPage() {

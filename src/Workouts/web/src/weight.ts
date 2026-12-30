@@ -3,7 +3,7 @@ import { getOwnJson } from "@lifesync/shared/user";
 import type { Errors } from "@lifesync/shared/useForm";
 import type { LoaderFunctionArgs } from "react-router";
 import { agreement } from "./agreement";
-import { addDays, mondayOf, writeDate } from "./dates";
+import { addDays, checkDate, mondayOf, writeDate } from "./dates";
 import { convertExactly, convertWeight, parseWeight, roundToTenth, unitOf } from "./numbers";
 
 /** What someone weighed on a day, in the unit that it was typed in. */
@@ -30,9 +30,6 @@ interface WeightEntry extends Weight {
 
 const address = "/api/weights";
 
-/** The first day that can have a weight. The same as in src/Workouts/WeightInput.cs. Change both together. */
-export const firstDate = "2000-01-01";
-
 /** Null when nobody is signed in. */
 export const loadWeights = async ({ context }: LoaderFunctionArgs) => (await getOwnJson(context, address)) as WeightState | null;
 
@@ -58,10 +55,9 @@ export function checkEntry(
 ): { content: WeightEntry } | { errors: Errors } {
   const weight = parseWeight(typed);
   const problem = checkWeight(weight, inKilograms);
+  const dateProblem = checkDate(date, today);
   const errors: Errors = {
-    ...(date === "" ? { date: "Enter the date." }
-      : date > today ? { date: "Choose today or an earlier date." }
-      : date < firstDate && { date: "Choose a date from January 1, 2000 on." }),
+    ...(dateProblem !== null && { date: dateProblem }),
     ...(problem !== null && { weight: problem }),
     ...(!agrees && { agrees: "You need to agree before anything can be stored." }),
   };
