@@ -26,6 +26,7 @@ app.MapSignIn();
 app.MapDays();
 app.MapProgram();
 app.MapSavedPrograms();
+app.MapSuggestions();
 app.MapWorkouts();
 app.MapReactPages(
     "/program", "/program/{week}", "/program/{week}/delete", "/program/{week}/{weekday}",

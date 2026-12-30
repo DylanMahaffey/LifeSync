@@ -7,12 +7,14 @@ import { useState } from "react";
 import { Link, useLoaderData, useNavigate, useParams } from "react-router";
 import type { Day } from "./days";
 import { addSet, checkNumbers, draftNumbers, mostSets, togglePerSet, type MovementDraft, type Numbers } from "./numbers";
-import { saveNumbers, useWeek, weekAddress, weekdays, type Program } from "./program";
+import { saveNumbers, useWeek, weekAddress, weekdays } from "./program";
+import { SuggestionMark } from "./SuggestionMark";
+import { suggestionsFor, type loadSuggestedProgram, type Suggestion } from "./suggestions";
 import { TargetFields, TimeButton } from "./TargetFields";
 
 /** The sets, reps and weights for one day of a week. A rest day has none. */
 export function NumbersPage() {
-  const program = useLoaderData<Program>();
+  const { program, suggestions } = useLoaderData<typeof loadSuggestedProgram>();
   const shown = useWeek(program);
   const { weekday: name } = useParams();
   const weekday = weekdays.findIndex((each) => each.toLowerCase() === name);
@@ -30,6 +32,7 @@ export function NumbersPage() {
       heading={heading}
       day={day}
       numbers={planned.numbers}
+      suggestions={suggestionsFor(suggestions, week.id, weekday, day.id)}
       startsInKilograms={program.usesKilograms}
       back={weekAddress(week.id)}
       send={(...content) => saveNumbers(week.id, weekday, ...content)}
@@ -41,21 +44,23 @@ interface NumbersFormProps {
   heading: string;
   day: Day;
   numbers: Numbers[];
+  /** In the order of the movements. */
+  suggestions: (Suggestion | null)[];
   startsInKilograms: boolean;
   /** The page of the week. */
   back: string;
   send: (day: Day, usesKilograms: boolean, movements: Numbers[]) => Promise<Response>;
 }
 
-function NumbersForm({ heading, day, numbers, startsInKilograms, back, send }: NumbersFormProps) {
-  const [opened] = useState(day); // Stays the version that the numbers are for, even if a newer one is loaded.
+function NumbersForm({ heading, day, numbers, suggestions, startsInKilograms, back, send }: NumbersFormProps) {
+  const [opened] = useState({ day, suggestions }); // Stays the version that the numbers are for, even if a newer one is loaded.
   const [usesKilograms, setUsesKilograms] = useState(startsInKilograms);
   const [movements, setMovements] = useState(() => draftNumbers(day, numbers));
   const navigate = useNavigate();
   const { page, errors, saving, changeAndFocus } = useForm({
     thing: "workout day",
     check: () => checkNumbers(movements),
-    send: (content) => send(opened, usesKilograms, content),
+    send: (content) => send(opened.day, usesKilograms, content),
     onSaved: () => navigate(back, { replace: true }), // So that Back doesn't lead to the form.
   });
 
@@ -66,10 +71,11 @@ function NumbersForm({ heading, day, numbers, startsInKilograms, back, send }: N
         <span aria-live="polite">Weights are in {usesKilograms ? "kilograms" : "pounds"}.</span>
         <button type="button" className="button secondary" onClick={() => { setUsesKilograms(!usesKilograms); }}>Use {usesKilograms ? "pounds" : "kilograms"}</button>
       </div>
-      {movements.map((movement) => (
+      {movements.map((movement, index) => (
         <MovementFields
           key={movement.key}
           movement={movement}
+          suggestion={opened.suggestions[index] ?? null}
           usesKilograms={usesKilograms}
           errors={errors}
           onChange={(changed) => { setMovements(changeRow(movements, movement.key, changed)); }}
@@ -86,6 +92,7 @@ function NumbersForm({ heading, day, numbers, startsInKilograms, back, send }: N
 
 interface MovementFieldsProps {
   movement: MovementDraft;
+  suggestion: Suggestion | null;
   usesKilograms: boolean;
   errors: Partial<Record<string, string>>;
   onChange: (changed: Partial<MovementDraft>) => void;
@@ -94,11 +101,12 @@ interface MovementFieldsProps {
 }
 
 /** One line for every set. Time, and numbers for each set, only show when someone asks for them. */
-function MovementFields({ movement, usesKilograms, errors, onChange, onChangeAndFocus }: MovementFieldsProps) {
+function MovementFields({ movement, suggestion, usesKilograms, errors, onChange, onChangeAndFocus }: MovementFieldsProps) {
   const { key, name, sets, isTimed, isPerSet, targets } = movement;
   return (
-    <fieldset className="numbers">
+    <fieldset className="numbers" aria-describedby={suggestion ? `suggestion-${key}` : undefined}>
       <legend>{name}</legend>
+      {suggestion && <SuggestionMark id={`suggestion-${key}`} suggestion={suggestion} isTimed={isTimed} />}
       {targets.map((target, index) => {
         const number = String(index + 1);
         return (

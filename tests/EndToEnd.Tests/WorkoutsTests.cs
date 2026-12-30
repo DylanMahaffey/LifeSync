@@ -173,27 +173,11 @@ public class WorkoutsTests(Apps apps)
         await Expect(page.GetByLabel("Monday", new() { Exact = true }).Locator("option:checked")).ToHaveTextAsync("Push B");
     }
 
-    /// <summary>Signs in someone new who does the same workout, with two movements, on every day of the week.</summary>
-    private async Task SignInWithFullWeekAsync(IPage page)
-    {
-        var email = await apps.RegisterAsync(page);
-        await page.GotoAsync($"{apps.WorkoutsUrl}/sign-in");
-        await Apps.SignInAsync(page, email);
-        await Expect(Dashboard(page)).ToBeVisibleAsync();
-        await page.GotoAsync($"{apps.WorkoutsUrl}/days/new");
-        await page.GetByLabel("Title").FillAsync("Push A");
-        await page.GetByLabel("Movement 1", new() { Exact = true }).FillAsync("Test Press");
-        await page.Keyboard.PressAsync("Enter");
-        await page.Keyboard.TypeAsync("Test Dips");
-        await PressAsync(page, "Save day template");
-        await Apps.FillWeekAsync(page, "Push A");
-    }
-
     [Fact]
     public async Task Someone_can_keep_several_programs_on_a_phone()
     {
         var page = await apps.NewPageAsync(phone: true);
-        await SignInWithFullWeekAsync(page);
+        await apps.SignInWithFullWeekAsync(page);
 
         await page.GetByRole(AriaRole.Link, new() { Name = "All programs" }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Create a program" }).ClickAsync();
@@ -223,7 +207,7 @@ public class WorkoutsTests(Apps apps)
     public async Task Someone_can_log_a_workout_during_it_or_afterwards_on_a_phone()
     {
         var page = await apps.NewPageAsync(phone: true);
-        await SignInWithFullWeekAsync(page);
+        await apps.SignInWithFullWeekAsync(page);
 
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
         await PressAsync(page, "Begin workout");
@@ -317,6 +301,45 @@ public class WorkoutsTests(Apps apps)
         await PressAsync(page, "Save workout");
         await Expect(Logged(page)).ToHaveTextAsync(["Test Curl: 1 set of 10"]);
     }
+
+    [Fact]
+    public async Task Someone_gets_suggestions_after_their_program_on_a_phone()
+    {
+        var page = await apps.NewPageAsync(phone: true);
+        await apps.SignInWithFullWeekAsync(page);
+        await apps.LogTwoRoundsAsync(page, "Test Dips");
+
+        await page.GotoAsync(apps.WorkoutsUrl);
+        var popup = page.GetByRole(AriaRole.Dialog, new() { Name = "Congrats on a great program!" });
+        await Expect(popup).ToBeVisibleAsync();
+        await Expect(popup.GetByRole(AriaRole.Button, new() { Name = "See suggestions" })).ToBeFocusedAsync();
+        await Apps.FitsPhoneAsync(page);
+        await PressAsync(page, "See suggestions");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "My program" })).ToBeFocusedAsync();
+        await Expect(Marks(page)).ToHaveTextAsync(["+Test Press: Ready for more weight or reps", "−Test Dips: Make it easier, or rest more between sets or days"]);
+        await Apps.FitsPhoneAsync(page);
+
+        // A change answers the suggestion.
+        await page.GetByRole(AriaRole.Link, new() { Name = $"Set the numbers for {DateTime.Today.DayOfWeek}" }).ClickAsync();
+        await Expect(Marks(page)).ToHaveCountAsync(2);
+        await Apps.FitsPhoneAsync(page);
+        await page.GetByLabel("Reps from").First.FillAsync("6");
+        await PressAsync(page, "Save numbers");
+        await Expect(Marks(page)).ToHaveTextAsync(["−Test Dips: Make it easier, or rest more between sets or days"]);
+
+        // The start page only says it once.
+        await page.GotoAsync(apps.WorkoutsUrl);
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
+        await Expect(popup).ToBeHiddenAsync();
+
+        await page.GotoAsync($"{apps.WorkoutsUrl}/program");
+        await PressAsync(page, "Turn off suggestions");
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Turn on suggestions" })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Your week" })).ToBeFocusedAsync();
+        await Expect(Marks(page)).ToHaveCountAsync(0);
+    }
+
+    private static ILocator Marks(IPage page) => page.Locator(".suggestion");
 
     /// <summary>What the page of a workout says for each movement.</summary>
     private static ILocator Logged(IPage page) => page.Locator("main ol > li");

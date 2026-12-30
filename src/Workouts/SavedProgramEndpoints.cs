@@ -101,7 +101,7 @@ public static class SavedProgramEndpoints
                 .ExecuteUpdateAsync(other => other.SetProperty(p => p.IsCurrent, false), cancellationToken);
             await db.Programs.Where(chosen => chosen.Id == id)
                 .ExecuteUpdateAsync(chosen => chosen.SetProperty(p => p.IsCurrent, true), cancellationToken);
-            ProgramEndpoints.StartSoThat(person, 0, input.Today!.Value);
+            Rounds.Start(person, input.Today!.Value);
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }

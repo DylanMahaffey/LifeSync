@@ -12,7 +12,25 @@ public class Person
 
     /// <summary>
     /// A Monday on which the first week of their current program started. Counting on from it tells which week a date is
-    /// in. It says nothing while that program has only one week.
+    /// in, and which rounds are finished. Choosing another week moves it, so it can be before they really began.
     /// </summary>
     public DateOnly ProgramStart { get; set; }
+
+    /// <summary>The day they switched to their current program. Logs from before it say nothing about it. Null when they never switched.</summary>
+    public DateOnly? LogsCountFrom { get; set; }
+
+    /// <summary>
+    /// The first day of the last round with a workout that was finished before <see cref="ProgramStart"/> was moved, such
+    /// as by adding a week. Null when there is no such round of the current program.
+    /// </summary>
+    public DateOnly? LastRoundStart { get; set; }
+
+    /// <summary>The first day after that round.</summary>
+    public DateOnly? LastRoundEnd { get; set; }
+
+    /// <summary>Whether they turned off the suggestions for their next round.</summary>
+    public bool HidesSuggestions { get; set; }
+
+    /// <summary>The end of the newest round that they closed the message about. Null when they never did.</summary>
+    public DateOnly? SeenRoundEnd { get; set; }
 }

@@ -7,8 +7,9 @@ and the WCAG guidelines are enough. See [Styling](#styling).
 
 **Now:** the first version of the [workout app](#workouts). People can sign in, make day templates,
 plan one week or more that repeat, with sets, reps and weights, and log their workouts, also when they do something
-else than planned. They can keep several programs and switch between them. Progression comes next. The recipe app is
-built, apart from the meal plan for the week.
+else than planned. They can keep several programs and switch between them. After the last week of a program, their logs
+say which movements are ready for more, and which need less. The recipe app is built, apart from the meal plan
+for the week.
 
 **The order:**
 
@@ -62,10 +63,10 @@ built, apart from the meal plan for the week.
   title and movements. The sets, the reps or time, and the weights are set in the program. A program has one week or
   more, and starts over after the last one until it is changed.
 - **Copies:** a new template or program can start as a copy of another one.
-- **Progression**, chosen for the whole program or for one movement:
-  - Keep it the same.
-  - Follow the weeks as written. The weight goes up when the program starts over, if the targets were reached.
-  - Progress from the results: add reps up to a limit, then add weight and start again with fewer reps.
+- **Progression**, as suggestions at the end of a program, which people can turn off. The program then opens with a plus
+  at the movements that reached their goal every time, and a minus at those that fell short on more than one day. Each
+  movement is only compared with its own goal, so it fits every kind of program. What to change, and by how much, is up
+  to the person.
 - **Logging** what was really done, one set at a time, or all at once afterwards for people who don't want their phone
   out while they train. The program suggests, and the log is what counts: any movement can
   be swapped, skipped or added, and the whole day can be replaced. That doesn't change the program.

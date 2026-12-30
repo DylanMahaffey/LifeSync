@@ -110,7 +110,7 @@ test("saves quick choices one after the other, and shows them on the start page"
   type("Tuesday", "2");
   fireEvent.click(screen.getByRole("link", { name: "LifeSync Workouts" }));
   await vi.waitFor(() => { expect(answers).toHaveLength(1); });
-  const reads = () => vi.mocked(fetch).mock.calls.filter(([address, request]) => typeof address === "string" && address.startsWith("/api/program") && !request).length;
+  const reads = () => vi.mocked(fetch).mock.calls.filter(([address, request]) => typeof address === "string" && address.startsWith("/api/program") && !address.includes("suggestions") && !request).length;
   expect(reads()).toBe(1);
 
   answers[0]?.();

@@ -5,11 +5,12 @@ import { useToday } from "./dates";
 import { MovementList } from "./DayTemplates";
 import { describeNumbers } from "./numbers";
 import { findDay, findPlace, weekAddress, weekdays, weekOf } from "./program";
-import { planWorkout, type loadStart, type WorkoutContent } from "./workouts";
+import { SuggestionPopup } from "./SuggestionPopup";
+import { planWorkout, type loadDashboard, type WorkoutContent } from "./workouts";
 
 /** This week, with today's movements and their numbers. A program of only rest days still has to be filled in. */
 export function DashboardPage() {
-  const { program, workouts } = useLoaderData<typeof loadStart>();
+  const { program, workouts, suggestions } = useLoaderData<typeof loadDashboard>();
   const { name: programName, days, weeks, usesKilograms } = program;
   const date = useToday();
   const place = findPlace(program, date);
@@ -30,6 +31,7 @@ export function DashboardPage() {
 
   return (
     <Page heading="Your workouts">
+      {suggestions?.isNew && <SuggestionPopup programName={programName} suggestions={suggestions} />}
       {open ? <div className="begin"><Link className="button" to={`/workouts/${open.id}/log`}>Continue {open.title}</Link></div>
         : workout && <BeginButton workout={workout} />}
       {hasWorkouts && <p>{programName}{weeks.length > 1 && `: week ${String(weekOf(place) + 1)} of ${String(weeks.length)}`}</p>}

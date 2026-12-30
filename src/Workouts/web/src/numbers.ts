@@ -78,6 +78,9 @@ export type MovementDraft = Row<{
   targets: Row<TargetDraft>[];
 }>;
 
+/** Whether the sets are counted in time, and not in reps. */
+export const isTimedPlan = (numbers: Numbers | undefined) => numbers?.targets.some(({ seconds }) => seconds !== null) ?? false;
+
 const newTarget = (): Row<TargetDraft> => newRow({ reps: "", repsTo: "", time: "", weight: "", inKilograms: false });
 
 const text = (value: number | null) => String(value ?? "");
@@ -90,7 +93,7 @@ export const draftNumbers = ({ movements }: Day, numbers: Numbers[]): MovementDr
   return newRow({
     name,
     sets: text(sets),
-    isTimed: targets.some(({ seconds }) => seconds !== null),
+    isTimed: isTimedPlan({ sets, targets }),
     isPerSet: targets.length > 1,
     targets: targets.length > 0 ? targets.map(draftSet) : [newTarget()],
   });

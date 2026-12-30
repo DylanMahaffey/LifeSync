@@ -305,6 +305,22 @@ public class AccessibilityTests(Apps apps)
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
         await HasHeadingAsync(page, "Your workouts"); // With today's workout done.
         await page.IsAccessibleAsync();
+
+        // Someone who just finished a program.
+        page = await apps.NewPageAsync();
+        await apps.SignInWithFullWeekAsync(page);
+        await apps.LogTwoRoundsAsync(page, "Test Dips");
+        await page.GotoAsync(apps.WorkoutsUrl);
+        await Expect(page.GetByRole(AriaRole.Dialog)).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
+        await PressAsync(page, "See suggestions");
+        await HasHeadingAsync(page, "My program");
+        await Expect(page.Locator(".suggestion")).ToHaveCountAsync(2); // One of each kind.
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = $"Set the numbers for {DateTime.Today.DayOfWeek}" }).ClickAsync();
+        await HasHeadingAsync(page, $"{DateTime.Today.DayOfWeek}: Push A");
+        await Expect(page.Locator(".suggestion")).ToHaveCountAsync(2);
+        await page.IsAccessibleAsync();
     }
 
     [Fact]
