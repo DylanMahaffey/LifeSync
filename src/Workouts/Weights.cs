@@ -7,10 +7,10 @@ internal static class Weights
 
     public static decimal ToKilograms(decimal weight, bool inKilograms) => inKilograms ? weight : weight * KilogramsPerPound;
 
-    /// <summary>
-    /// Whether an adult can weigh this, with up to 2 decimals. The limits are the same as in web/src/weight.ts, and the
-    /// decimals as in web/src/numbers.ts. Change them together.
-    /// </summary>
+    /// <summary>Whether a weight has up to 2 decimals. The same as in web/src/numbers.ts. Change both together.</summary>
+    public static bool HasFewDecimals(decimal weight) => decimal.Round(weight, 2) == weight;
+
+    /// <summary>Whether an adult can weigh this. The limits are the same as in web/src/weight.ts. Change both together.</summary>
     public static bool IsOfAdult(decimal weight, bool inKilograms) =>
-        ToKilograms(weight, inKilograms) is >= 25 and <= 400 && decimal.Round(weight, 2) == weight;
+        ToKilograms(weight, inKilograms) is >= 25 and <= 400 && HasFewDecimals(weight);
 }

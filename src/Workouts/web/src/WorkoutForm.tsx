@@ -4,7 +4,7 @@ import { changeRow, newRow, withoutRow } from "@lifesync/shared/rows";
 import { useForm, type Errors } from "@lifesync/shared/useForm";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { writeDate } from "./dates";
+import { checkDate, firstDate, writeDate } from "./dates";
 import { mostMovements } from "./days";
 import { checkSets, describeSets, draftNew, draftSwap, suggestSet, type LogDraft } from "./logging";
 import { MovementField } from "./MovementField";
@@ -49,10 +49,10 @@ export function WorkoutForm({ heading, startDate, workouts, findKey, choices, us
   const { page, errors, saving, changeAndFocus } = useForm({
     thing: "workout",
     check: () => {
-      const dateError: Errors = date === "" ? { date: "Enter the date." } : date > today ? { date: "Choose today or an earlier date." } : {};
+      const dateProblem = checkDate(date, today);
       const nameErrors: Errors = Object.fromEntries(movements.filter(({ name }) => name.trim() === "").map(({ key }) => [`movement-${key}`, "Enter a movement."]));
       const checked = checkSets(movements);
-      const problems = { ...dateError, ...(!draft && { workout: "Choose a workout." }), ...nameErrors, ...("errors" in checked && checked.errors) };
+      const problems = { ...(dateProblem !== null && { date: dateProblem }), ...(!draft && { workout: "Choose a workout." }), ...nameErrors, ...("errors" in checked && checked.errors) };
       if (!draft || "errors" in checked || Object.keys(problems).length > 0) {
         return { errors: problems };
       }
@@ -75,7 +75,7 @@ export function WorkoutForm({ heading, startDate, workouts, findKey, choices, us
     <FormPage heading={heading} {...page}>
       <Field name="date" label="Date" error={errors["date"]}>
         {(attributes) => (
-          <input {...attributes} type="date" max={today} value={date} onChange={({ target: { value } }) => {
+          <input {...attributes} type="date" min={firstDate} max={today} value={date} onChange={({ target: { value } }) => {
             setDate(value);
             if (value !== "") {
               setPlannedKey(findKey(value));

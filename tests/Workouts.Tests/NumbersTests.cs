@@ -173,6 +173,7 @@ public class NumbersTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         Same(3, 1001),
         Same(3, 8, 0),
         Same(3, 8, 10_000),
+        Same(3, 8, 62.125m),
         new MovementNumbers(3, [new(null, null, 0, null, false)]),
         new MovementNumbers(3, [new(null, null, 21_601, null, false)]),
         new MovementNumbers(3, [new(8, null, 45, null, false)]),

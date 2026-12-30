@@ -6,7 +6,7 @@ namespace Workouts;
 /// A whole workout, as it is sent and read. One that is still open can start without any movements. The limits are far above what a real workout needs.
 /// </summary>
 public sealed record WorkoutInput(
-    [Required] DateOnly? Date,
+    [Required, NotTooOld] DateOnly? Date,
     [Required, StringLength(DayInput.TitleLength)] string? Title,
     [Required] bool? IsFinished,
     [Required, MaxLength(DayInput.MostMovements)] IReadOnlyList<LoggedMovementInput>? Movements) : IValidatableObject
