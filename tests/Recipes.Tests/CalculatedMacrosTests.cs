@@ -6,7 +6,7 @@ namespace Recipes.Tests;
 
 public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFactory>
 {
-    private const string Address = "/api/recipes";
+    private const string Address = NewRecipes.Address;
 
     // For 100 grams, the USDA says: garlic has 149 calories, 6.36 g protein, 33.06 g carbs and 0.5 g fat. Olive oil has
     // 884 calories and 100 g fat.
@@ -59,7 +59,7 @@ public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFa
 
     private static async Task<JsonObject> SaveAndOpenAsync(HttpClient http, JsonObject recipe)
     {
-        var response = await http.PostAsJsonAsync(Address, recipe);
+        var response = await http.SendRecipeAsync(recipe);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await http.GetFromJsonAsync<JsonObject>(response.Headers.Location))!;
     }
@@ -297,7 +297,7 @@ public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFa
         var recipe = Recipe();
         recipe["ingredients"] = JsonNode.Parse(ingredients);
         recipe["macros"] = macros is null ? null : JsonNode.Parse(macros);
-        var response = await app.SignedIn().PostAsJsonAsync(Address, recipe, TestContext.Current.CancellationToken);
+        var response = await app.SignedIn().SendRecipeAsync(recipe);
         Assert.True(response.StatusCode == HttpStatusCode.BadRequest, $"{mistake}: {response.StatusCode}");
     }
 
@@ -306,7 +306,7 @@ public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFa
     {
         var http = app.SignedIn();
         var tooHigh = Recipe(Ingredient("Oil", Food(OliveOil, 100_000)));
-        var added = await http.PostAsJsonAsync(Address, tooHigh, TestContext.Current.CancellationToken);
+        var added = await http.SendRecipeAsync(tooHigh);
         await AssertReasonAsync(added);
 
         var opened = await SaveAndOpenAsync(http, Recipe(Ingredient("Oil", Food(OliveOil, 10))));
@@ -326,6 +326,6 @@ public class CalculatedMacrosTests(RecipesFactory app) : IClassFixture<RecipesFa
     {
         var recipe = Recipe(Ingredient("Garlic", Food(Garlic, 100)));
         recipe["servings"] = null;
-        Assert.Equal(HttpStatusCode.BadRequest, (await app.SignedIn().PostAsJsonAsync(Address, recipe, TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await app.SignedIn().SendRecipeAsync(recipe)).StatusCode);
     }
 }

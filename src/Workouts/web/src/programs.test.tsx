@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { field, heading, myProgram, open, press, push, savedProgram, savedWeeks, sent, signedIn, type } from "./testApp";
+import { added, field, heading, myProgram, open, press, push, savedProgram, savedWeeks, sent, signedIn, type } from "./testApp";
 
 const mine = { id: "p1", name: "My program", isCurrent: true, weeks: 1, firstWeekId: "w1", dayIds: ["1"] };
 const cut = { id: "p2", name: "Cut", isCurrent: false, weeks: 2, firstWeekId: "c1", dayIds: ["1"] };
@@ -46,7 +46,7 @@ test("creates an empty program, and opens it", async () => {
   type("Name", "Cut");
   press("Save program");
   await heading("Cut: week 1");
-  expect(sent("POST")).toEqual(["/api/programs", { name: "Cut", copyOf: null }]);
+  expect(added()).toEqual([{ id: expect.any(String) as string, name: "Cut", copyOf: null }]);
 });
 
 test("creates a copy of another program", async () => {
@@ -57,7 +57,32 @@ test("creates a copy of another program", async () => {
   press("Save program");
 
   await heading("Cut: week 1");
-  expect(sent("POST")).toEqual(["/api/programs", { name: "Cut", copyOf: "p1" }]);
+  expect(added()).toEqual([{ id: expect.any(String) as string, name: "Cut", copyOf: "p1" }]);
+});
+
+test("keeps the ID of a program when it is saved again, unless it copies another one", async () => {
+  let isLost = true;
+  open("/programs/new", signedIn, { ...answers, "/api/programs": (request) => !request ? list() : isLost ? Response.error() : Response.json({ id: "c1" }) });
+  await heading("Create a program");
+  const saveAs = async (name: string, copyOf: string) => {
+    const tries = added().length;
+    type("Name", name);
+    type("Copy another program", copyOf);
+    press("Save program");
+    await waitFor(() => { expect(added()).toHaveLength(tries + 1); });
+    await waitFor(() => { expect(screen.queryByRole("button", { name: "Save program" })).toBeTruthy(); });
+  };
+  await saveAs("Cot", "");
+  await saveAs("Cot", "p1");
+  isLost = false;
+  type("Name", "Cut");
+  type("Copy another program", "");
+  press("Save program");
+
+  await heading("Cut: week 1");
+  const [empty, copy, again] = added();
+  expect(copy?.id).not.toBe(empty?.id);
+  expect(again).toEqual({ id: empty?.id, name: "Cut", copyOf: null });
 });
 
 test("lists the programs after the choices before it are saved", async () => {
@@ -133,7 +158,7 @@ test("adds a week to the program that is open", async () => {
   press("Add a week");
 
   await heading("Cut: week 2");
-  expect(sent("POST")).toEqual(["/api/program/weeks", { programId: "p2", today: "2026-12-30" }]);
+  expect(sent("POST")).toEqual(["/api/program/weeks", { programId: "p2", lastWeekId: "c2", today: "2026-12-30" }]);
 });
 
 test("stays in the same program after deleting a week", async () => {

@@ -46,7 +46,7 @@ function WeekPage({ program: { id: programId, name: programName, days, weeks }, 
     check: (button) => ({ content: button }),
     send: (button) => {
       switch (button) {
-        case "add": return addWeek(programId);
+        case "add": return addWeek(programId, weeks.at(-1)?.id);
         case "switch": return switchProgram(programId);
         case "suggest": return turnSuggestions(!suggestions?.isOn);
         default: return setCurrentWeek(week.id);

@@ -17,7 +17,7 @@ public class NumbersTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     /// <summary>Makes a day template, puts it on these days, and returns it.</summary>
     private static async Task<DayDetails> PlanAsync(HttpClient http, int[] weekdays, params string[] movements)
     {
-        var added = await http.PostAsJsonAsync("/api/days", Template(movements));
+        var added = await http.SendDayAsync(Template(movements));
         var day = (await http.GetFromJsonAsync<DayDetails>(added.Headers.Location))!;
         foreach (var weekday in weekdays)
         {

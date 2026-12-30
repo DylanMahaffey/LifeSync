@@ -25,7 +25,7 @@ public class SuggestionTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactor
     private async Task<HttpClient> WithDaysAsync(params int[] weekdays)
     {
         var http = app.SignedIn();
-        var added = await http.PostAsJsonAsync("/api/days", new JsonObject { ["title"] = "Push", ["movements"] = new JsonArray("Press", "Dips") });
+        var added = await http.SendDayAsync(new JsonObject { ["title"] = "Push", ["movements"] = new JsonArray("Press", "Dips") });
         var day = (await http.GetFromJsonAsync<DayDetails>(added.Headers.Location))!;
         foreach (var weekday in weekdays)
         {
@@ -152,7 +152,7 @@ public class SuggestionTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactor
         (await http.DeleteAsync($"{Programs.Address}/weeks/{weeks[1].Id}?today={WeekTests.Today:O}")).EnsureSuccessStatusCode();
         Assert.True((await GetAsync(http)).IsNew);
 
-        var copy = await http.PostAsJsonAsync(SavedProgramTests.Address, new { name = "Copy", copyOf = (await http.GetProgramAsync()).Id });
+        var copy = await http.PostAsJsonAsync(SavedProgramTests.Address, new { id = Guid.CreateVersion7(), name = "Copy", copyOf = (await http.GetProgramAsync()).Id });
         copy.EnsureSuccessStatusCode();
         var copied = (await http.GetFromJsonAsync<List<ProgramSummary>>(SavedProgramTests.Address))!.Single(program => !program.IsCurrent);
         (await http.PutAsJsonAsync($"{SavedProgramTests.Address}/{copied.Id}/current", new { WeekTests.Today })).EnsureSuccessStatusCode();
@@ -166,7 +166,7 @@ public class SuggestionTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactor
     private static async Task<IReadOnlyList<WeekDetails>> AddWeekAsync(HttpClient http)
     {
         var programId = (await http.GetProgramAsync()).Id;
-        (await http.PostAsJsonAsync($"{Programs.Address}/weeks", new { programId, WeekTests.Today })).EnsureSuccessStatusCode();
+        (await http.AddWeekAsync(programId)).EnsureSuccessStatusCode();
         return (await http.GetProgramAsync()).Weeks;
     }
 

@@ -8,7 +8,7 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
 {
     private static async Task<Guid> AddDayAsync(HttpClient http, string title)
     {
-        var response = await http.PostAsJsonAsync("/api/days", new JsonObject { ["title"] = title, ["movements"] = new JsonArray("Dips") });
+        var response = await http.SendDayAsync(new JsonObject { ["title"] = title, ["movements"] = new JsonArray("Dips") });
         return (await response.Content.ReadFromJsonAsync<SavedDay>())!.Id;
     }
 
@@ -102,14 +102,14 @@ public class ProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
             await http.GetAsync(Programs.Address),
             await http.GetAsync(week),
             await http.GetAsync(SavedProgramTests.Address),
-            await http.PostAsJsonAsync(SavedProgramTests.Address, new { name = "Cut" }),
+            await http.PostAsJsonAsync(SavedProgramTests.Address, new { id = Guid.CreateVersion7(), name = "Cut" }),
             await http.PutAsJsonAsync($"{SavedProgramTests.Address}/{Guid.CreateVersion7()}", new { name = "Cut" }),
             await http.PutAsJsonAsync($"{SavedProgramTests.Address}/{Guid.CreateVersion7()}/current", new { WeekTests.Today }),
             await http.DeleteAsync($"{SavedProgramTests.Address}/{Guid.CreateVersion7()}"),
             await http.PutAsJsonAsync($"{week}/1", new JsonObject { ["dayId"] = Guid.CreateVersion7() }),
             await http.DeleteAsync($"{week}/1"),
             await http.DeleteAsync($"{week}?today={WeekTests.Today:O}"),
-            await http.PostAsJsonAsync($"{Programs.Address}/weeks", new { programId = Guid.CreateVersion7(), WeekTests.Today }),
+            await http.AddWeekAsync(Guid.CreateVersion7(), Guid.CreateVersion7()),
             await http.PutAsJsonAsync($"{Programs.Address}/current", new { weekId = Guid.CreateVersion7(), WeekTests.Today }),
         ];
         Assert.All(responses, response => Assert.False(response.IsSuccessStatusCode));

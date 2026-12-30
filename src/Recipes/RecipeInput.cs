@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using LifeSync;
 using Recipes.Data;
 using Recipes.Foods;
 
@@ -66,13 +67,6 @@ public sealed record RecipeInput(
             : null;
     }
 
-    public Recipe ToRecipe(Guid ownerId)
-    {
-        var recipe = new Recipe { OwnerId = ownerId, Title = Title! };
-        CopyTo(recipe);
-        return recipe;
-    }
-
     /// <summary>Replaces everything that a person can change in a recipe.</summary>
     public void CopyTo(Recipe recipe)
     {
@@ -85,6 +79,9 @@ public sealed record RecipeInput(
         recipe.Steps = [.. Steps!.Select(step => step.Trim())];
     }
 }
+
+/// <summary>A recipe to add. The page sends the same ID when it tries again, so that the recipe isn't added twice.</summary>
+public sealed record NewRecipe([Required, NewId] Guid? Id, [Required] RecipeInput? Recipe);
 
 /// <summary>An edited recipe, and when the version that was edited had been saved.</summary>
 public sealed record RecipeEdit([Required] DateTimeOffset? UpdatedAtUtc, [Required] RecipeInput? Recipe);

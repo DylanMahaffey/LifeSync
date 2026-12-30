@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { field, heading, open, press, push, sent, signedIn, signedOut, type } from "./testApp";
+import { added, field, heading, open, press, push, sent, signedIn, signedOut, type } from "./testApp";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -50,7 +50,24 @@ test("saves a new day template without its empty rows", async () => {
   press("Save day template");
 
   await heading("My program");
-  expect(sent("POST")).toEqual(["/api/days", { title: "Leg day", movements: ["Bulgarian split squat", "My own machine"] }]);
+  expect(added()[0]?.["day"]).toEqual({ title: "Leg day", movements: ["Bulgarian split squat", "My own machine"] });
+});
+
+test("keeps the ID of a day template when it is saved again, so that it isn't added twice", async () => {
+  let isLost = true;
+  open("/days/new", signedIn, { "/api/days": (request) => (request?.method !== "POST" ? Response.json([push]) : isLost ? Response.error() : Response.json({ id: "2" }, { status: 201 })) });
+  await heading("Create a day template");
+  type("Title", "Psuh B");
+  type("Movement 1", "Dips");
+  press("Save day template");
+  await screen.findByRole("alert");
+  isLost = false;
+  type("Title", "Push B");
+  press("Save day template");
+
+  await heading("My program");
+  const [first, again] = added();
+  expect(again).toEqual({ id: first?.id, day: { title: "Push B", movements: ["Dips"] } });
 });
 
 test("adds the next movement with Enter, and doesn't save the day yet", async () => {
@@ -154,7 +171,7 @@ test("copies the movements of another day into a new one, and saves it as a new 
   press("Remove movement 2");
   press("Save day template");
   await heading("My program");
-  expect(sent("POST")).toEqual(["/api/days", { title: "Push B", movements: ["Bench Press", "Pushups"] }]);
+  expect(added()[0]?.["day"]).toEqual({ title: "Push B", movements: ["Bench Press", "Pushups"] });
 });
 
 test("brings back what was typed when another day is no longer copied", async () => {

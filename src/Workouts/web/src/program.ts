@@ -150,9 +150,9 @@ async function send(weekId: string, weekday: number, dayId: string) {
 
 export const saveChoice = (weekId: string, weekday: number, dayId: string) => saveInTurn(() => send(weekId, weekday, dayId));
 
-/** Adds a copy of the last week. */
-export const addWeek = (programId: string) =>
-  saveInTurn(() => sendJson("POST", "/api/program/weeks", { programId, today: writeDate(new Date()) }));
+/** Adds a copy of the last week. When there is already one after it, that is the answer, so trying again doesn't add two. */
+export const addWeek = (programId: string, lastWeekId: string | undefined) =>
+  saveInTurn(() => sendJson("POST", "/api/program/weeks", { programId, lastWeekId, today: writeDate(new Date()) }));
 
 /** Only for a week of the current program. */
 export const setCurrentWeek = (weekId: string) =>

@@ -44,6 +44,10 @@ export const press = (name: string) => { fireEvent.click(screen.getByRole("butto
 export const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 export const type = (label: string, value: string) => { fireEvent.change(field(label), { target: { value } }); };
 
+/** What was sent to be added each time, with the ID that the page made for it. */
+export const added = () => vi.mocked(fetch).mock.calls.filter(([, request]) => request?.method === "POST")
+  .map(([, request]) => JSON.parse(request?.body as string) as { id: string } & Record<string, unknown>);
+
 /** What was sent with this method: the address, and the content. */
 export function sent(method: string) {
   const call = vi.mocked(fetch).mock.calls.find(([, request]) => request?.method === method);

@@ -45,13 +45,33 @@ public static class DayEndpoints
         return described is [var day] ? TypedResults.Ok(day) : TypedResults.NotFound();
     }
 
-    private static async Task<Created<SavedDay>> AddAsync(
-        DayInput input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
+    /// <summary>
+    /// Adds a day. When it is already there, the answer got lost and they tried again, so it is replaced with what they sent
+    /// now. A conflict means that it was changed at the same moment, or that the ID is someone else's.
+    /// </summary>
+    private static async Task<Results<Created<SavedDay>, Conflict>> AddAsync(
+        NewDay input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
-        var day = new DayTemplate { OwnerId = user.GetId(), Title = input.Title! };
-        db.Add(day);
-        await SaveAsync(day, input, db, cancellationToken);
-        return TypedResults.Created($"/api/days/{day.Id}", new SavedDay(day.Id));
+        var id = input.Id!.Value;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var person = await db.LockPersonAsync(user.GetId(), cancellationToken); // So that it isn't added twice at once.
+        var day = await Own(db.Days, user).SingleOrDefaultAsync(day => day.Id == id, cancellationToken);
+        if (day is null)
+        {
+            day = new() { Id = id, OwnerId = person.Id, Title = input.Day!.Title! };
+            db.Add(day);
+        }
+
+        try
+        {
+            await SaveAsync(day, input.Day!, db, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return TypedResults.Created($"/api/days/{id}", new SavedDay(id));
+        }
+        catch (DbUpdateException failure) when (WorkoutsDbContext.IsConflict(failure))
+        {
+            return TypedResults.Conflict();
+        }
     }
 
     // A conflict means that the day was changed or deleted somewhere else after this person opened it.
@@ -67,7 +87,9 @@ public static class DayEndpoints
         db.Entry(day).Property(d => d.UpdatedAtUtc).OriginalValue = edit.UpdatedAtUtc!.Value.UtcDateTime;
         try
         {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             await SaveAsync(day, edit.Day!, db, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return TypedResults.Ok(new SavedDay(day.Id));
         }
         catch (DbUpdateConcurrencyException)
@@ -92,16 +114,14 @@ public static class DayEndpoints
             .Select(movement => movement.Name).ToListAsync(cancellationToken));
     }
 
-    /// <summary>Saves the day and its movements together, or neither.</summary>
+    /// <summary>Needs a transaction, so that the day and its movements are saved together, or neither.</summary>
     private static async Task SaveAsync(
         DayTemplate day, DayInput input, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         day.Title = input.Title!.Trim();
         day.MovementIds = await db.SaveMovementsAsync(day.OwnerId, input.Movements!, cancellationToken);
         day.UpdatedAtUtc = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
     }
 
     /// <summary>Adds the names of their movements to days of one person.</summary>

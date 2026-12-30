@@ -3,10 +3,10 @@ using System.ComponentModel.DataAnnotations;
 namespace Workouts;
 
 /// <summary>
-/// The program that gets a week, and the date where the person is. The server can't know that date, and it decides which
-/// week they are in now.
+/// The program that gets a week, the last week that the page shows, and the date where the person is. When there is a week
+/// after that one, it was already added. The server can't know the date, and it decides which week they are in now.
 /// </summary>
-public sealed record NewWeekInput([Required] Guid? ProgramId, [Required, CloseToNow] DateOnly? Today);
+public sealed record NewWeekInput([Required] Guid? ProgramId, [Required] Guid? LastWeekId, [Required, CloseToNow] DateOnly? Today);
 
 /// <summary>The date where the person is, on which they switch to a program.</summary>
 public sealed record SwitchInput([Required, CloseToNow] DateOnly? Today);

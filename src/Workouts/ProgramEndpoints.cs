@@ -60,7 +60,10 @@ public static class ProgramEndpoints
                 .Select(day => new ProgramDayDetails(day.Weekday, day.DayId, [.. day.Movements.Select(Describe)]))]))]);
     }
 
-    /// <summary>Adds a copy of the last week, with its numbers. The current week stays the same.</summary>
+    /// <summary>
+    /// Adds a copy of the last week, with its numbers. The current week stays the same. When there is already a week after the
+    /// last one that the page shows, it returns that one: the answer got lost, or the week was added in another tab.
+    /// </summary>
     private static async Task<Results<Ok<SavedWeek>, NotFound, ValidationProblem>> AddWeekAsync(
         NewWeekInput input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
@@ -70,6 +73,17 @@ public static class ProgramEndpoints
         if (program is null)
         {
             return TypedResults.NotFound();
+        }
+
+        var place = program.Weeks.FindIndex(week => week.Id == input.LastWeekId);
+        if (place < 0)
+        {
+            return Refusals.Because("The last week on this page has been deleted. Reload the page, and add a week then.");
+        }
+
+        if (place < program.Weeks.Count - 1)
+        {
+            return TypedResults.Ok(new SavedWeek(program.Weeks[place + 1].Id));
         }
 
         if (program.Weeks.Count >= MostWeeks)

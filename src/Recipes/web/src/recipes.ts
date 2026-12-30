@@ -164,11 +164,11 @@ export async function openRecipe(args: LoaderFunctionArgs) {
   return recipe && recipeAddress(recipe) !== recipeAddress({ username, slug }) ? replace(recipeAddress(recipe)) : recipe;
 }
 
-/** Adds a recipe, or replaces the version that was opened for editing. */
-export function saveRecipe(recipe: RecipeContent, opened?: Recipe) {
-  return opened
-    ? sendJson("PUT", `/api/recipes/${opened.id}`, { updatedAtUtc: opened.updatedAtUtc, recipe })
-    : sendJson("POST", "/api/recipes", recipe);
-}
+/** Sending a recipe again with the same ID replaces it, instead of adding it twice. */
+export const addRecipe = (id: string, recipe: RecipeContent) => sendJson("POST", "/api/recipes", { id, recipe });
+
+/** Replaces the version that was opened for editing. */
+export const editRecipe = ({ id, updatedAtUtc }: Recipe, recipe: RecipeContent) =>
+  sendJson("PUT", `/api/recipes/${id}`, { updatedAtUtc, recipe });
 
 export const deleteRecipe = (id: string) => fetch(`/api/recipes/${id}`, { method: "DELETE" });

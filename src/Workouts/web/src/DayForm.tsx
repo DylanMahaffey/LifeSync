@@ -1,11 +1,12 @@
 import { Choice, Field } from "@lifesync/shared/Field";
 import { FormPage } from "@lifesync/shared/FormPage";
+import { useNewId } from "@lifesync/shared/ids";
 import { changeRow, withoutRow } from "@lifesync/shared/rows";
 import { useForm } from "@lifesync/shared/useForm";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { checkDraft, moveRow, movementsOf, newMovement, type Draft } from "./dayDraft";
-import { dayChoices, longestTitle, mostMovements, saveDay, type Day } from "./days";
+import { addDay, dayChoices, editDay, longestTitle, mostMovements, type Day } from "./days";
 import { MovementField } from "./MovementField";
 import { useProgramAddress } from "./program";
 
@@ -23,12 +24,13 @@ export function DayForm({ heading, saved, others = [] }: DayFormProps) {
   const [copied, setCopied] = useState(""); // The ID of the day that was copied.
   const [beforeCopy, setBeforeCopy] = useState(draft.movements);
   const [news, setNews] = useState(""); // Tells people who can't see it what happened to the movements.
+  const getId = useNewId();
   const navigate = useNavigate();
   const program = useProgramAddress();
   const { page, errors, saving, changeAndFocus } = useForm({
     thing: "day template",
     check: () => checkDraft(draft),
-    send: (day) => saveDay(day, opened),
+    send: (day) => (opened ? editDay(opened, day) : addDay(getId(), day)),
     onSaved: () => navigate(program, { replace: true }), // So that Back doesn't lead to the form.
   });
   const { title, movements } = draft;

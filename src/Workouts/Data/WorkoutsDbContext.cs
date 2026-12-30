@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Workouts.Data;
 
@@ -36,6 +37,12 @@ public class WorkoutsDbContext(DbContextOptions<WorkoutsDbContext> options) : Db
     /// </summary>
     public Task<Person> LockPersonAsync(Guid id, CancellationToken cancellationToken) =>
         People.FromSql($"""SELECT * FROM "People" WHERE "Id" = {id} FOR UPDATE""").SingleAsync(cancellationToken);
+
+    /// <summary>
+    /// Whether something couldn't be saved because it was changed at the same moment, or because someone else's has its ID.
+    /// </summary>
+    public static bool IsConflict(DbUpdateException failure) => failure is DbUpdateConcurrencyException
+        || failure.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
     /// <summary>
     /// Locks the person's day templates, so that none can be deleted until this is done. Deleting one also deletes days and

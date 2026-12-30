@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { renderHook } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { newId, useNewId } from "./ids";
@@ -32,4 +33,11 @@ test("keeps an ID until the clock turns out to have been more than a day ahead",
   expect(second).not.toBe(first);
   vi.setSystemTime(new Date(2027, 0, 30, 12));
   expect(getId()).toBe(second);
+});
+
+test("keeps an ID for each key", () => {
+  const { result: { current: getId } } = renderHook(() => useNewId());
+  const [first, other] = [getId(), getId("other")];
+  expect(other).not.toBe(first);
+  expect([getId(), getId("other")]).toEqual([first, other]);
 });
