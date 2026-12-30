@@ -11,7 +11,7 @@ confusing wording, broken layout, dead ends.
 It is done once a day (rule 13 in `CLAUDE.md`). To see what to check, look in the latest pull requests for the date of the
 last check, and at what changed in the apps since then. If the last one was today, stop here.
 
-The automatic tests already check on every page that the keyboard reaches everything, that the focus is visible, that
+The automatic tests already check on every page that the keyboard reaches everything, that the focus is visible, and that
 nothing is wider than 320 pixels. They also lose the server's answer when someone adds something. Don't repeat that by
 hand.
 
