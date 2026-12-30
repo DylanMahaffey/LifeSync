@@ -21,8 +21,6 @@ public enum Suggestion
 /// </summary>
 public static class Progression
 {
-    private const decimal KilogramsPerPound = 0.45359237m;
-
     /// <summary>A weight shown in the other unit is rounded to a tenth, so it can be off by half of that.</summary>
     private const decimal Rounding = 0.05m;
 
@@ -92,5 +90,6 @@ public static class Progression
     /// <summary>What was done, counted in the same way as the goal. Null when it was counted in the other way.</summary>
     private static int? AmountOf(SetTarget set, SetTarget goal) => goal.Seconds is null ? set.Reps : set.Seconds;
 
-    private static decimal? InKilograms(SetTarget set) => set.InKilograms ? set.Weight : set.Weight * KilogramsPerPound;
+    private static decimal? InKilograms(SetTarget set) =>
+        set.Weight is { } weight ? Weights.ToKilograms(weight, set.InKilograms) : null;
 }

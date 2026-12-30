@@ -3,6 +3,7 @@ import { Link, useLoaderData } from "react-router";
 import { useBegin } from "./BeginPage";
 import { useToday } from "./dates";
 import { MovementList } from "./DayTemplates";
+import { GoalCard } from "./goalPages";
 import { describeNumbers } from "./numbers";
 import { findDay, findPlace, weekAddress, weekdays, weekOf } from "./program";
 import { SuggestionPopup } from "./SuggestionPopup";
@@ -10,7 +11,7 @@ import { planWorkout, type loadDashboard, type WorkoutContent } from "./workouts
 
 /** This week, with today's movements and their numbers. A program of only rest days still has to be filled in. */
 export function DashboardPage() {
-  const { program, workouts, suggestions } = useLoaderData<typeof loadDashboard>();
+  const { program, workouts, suggestions, goalState } = useLoaderData<typeof loadDashboard>();
   const { name: programName, days, weeks, usesKilograms } = program;
   const date = useToday();
   const place = findPlace(program, date);
@@ -34,6 +35,7 @@ export function DashboardPage() {
       {suggestions?.isNew && <SuggestionPopup programName={programName} suggestions={suggestions} />}
       {open ? <div className="begin"><Link className="button" to={`/workouts/${open.id}/log`}>Continue {open.title}</Link></div>
         : workout && <BeginButton workout={workout} />}
+      {goalState && <GoalCard state={goalState} />}
       {hasWorkouts && <p>{programName}{weeks.length > 1 && `: week ${String(weekOf(place) + 1)} of ${String(weeks.length)}`}</p>}
       {hasWorkouts ? (
         <ol className="cards week">
@@ -55,6 +57,7 @@ export function DashboardPage() {
         {!open && <Link className="button secondary" to="/workouts/begin">{workout ? "Begin a different workout" : "Begin a workout"}</Link>}
         <Link className="button secondary" to="/workouts/new">Log a finished workout</Link>
         {hasWorkouts && <Link className="button secondary" to={programAddress}>Change your program</Link>}
+        {goalState?.isHidden && !goalState.goal && <Link to="/goal/edit">Set a goal</Link>}
         {workouts.length > 0 && <Link to="/workouts">Past workouts</Link>}
       </div>
     </Page>

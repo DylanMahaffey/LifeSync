@@ -306,6 +306,34 @@ public class AccessibilityTests(Apps apps)
         await HasHeadingAsync(page, "Your workouts"); // With today's workout done.
         await page.IsAccessibleAsync();
 
+        // With the question about a goal on the start page, which was checked above.
+        await page.GetByRole(AriaRole.Link, new() { Name = "Lose weight" }).ClickAsync();
+        await HasHeadingAsync(page, "Set a goal");
+        await PressAsync(page, "Save goal");
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(7);
+        await page.IsAccessibleAsync(); // With every field and error.
+        await Apps.FillInGoalAsync(page);
+        await PressAsync(page, "Save goal");
+        await HasHeadingAsync(page, "Your goal: Lose weight");
+        await page.IsAccessibleAsync();
+        foreach (var (link, heading) in new[]
+        {
+            ("Change the numbers", "Change your numbers"),
+            ("Change your goal", "Change your goal"),
+            ("Delete your goal", "Delete your goal?"),
+        })
+        {
+            await page.GetByRole(AriaRole.Link, new() { Name = link }).ClickAsync();
+            await HasHeadingAsync(page, heading);
+            await page.IsAccessibleAsync();
+            await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
+            await HasHeadingAsync(page, "Your goal: Lose weight");
+        }
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
+        await HasHeadingAsync(page, "Your workouts"); // With the numbers of the goal.
+        await page.IsAccessibleAsync();
+
         // Someone who just finished a program.
         page = await apps.NewPageAsync();
         await apps.SignInWithFullWeekAsync(page);

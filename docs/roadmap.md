@@ -78,8 +78,10 @@ for the week.
 - **Logging** what was really done, one set at a time, or all at once afterwards for people who don't want their phone
   out while they train. The program suggests, and the log is what counts: any movement can
   be swapped, skipped or added, and the whole day can be replaced. That doesn't change the program.
-- **Height and body weight**, for those who want it: the height once, and the weight on any day. What counts is the
-  average of a week, because single days differ.
+- **A goal**, for those who want one: lose weight, lose fat and build muscle, maintain their physique, or build muscle.
+  They agree to what is stored first. The app then calculates calories and protein for a day, which they can change. See
+  [decision 13](decisions/0013-calories-and-protein.md).
+- **Body weight**, for those who want it, on any day. What counts is the average of a week, because single days differ.
 - **A dashboard** with today's workout, this week, progress on one movement, body weight, and recent workouts
 
 It is built in this order, and the details of each step are settled when it starts:
@@ -94,7 +96,7 @@ It is built in this order, and the details of each step are settled when it star
    the rest needs.
 7. Several weeks in a program, then several programs to switch between
 8. Progression, which needs logs to work from
-9. Height and body weight
+9. A goal with calories and protein, then body weight
 10. The dashboard
 
 **Target**
@@ -109,7 +111,7 @@ It is built in this order, and the details of each step are settled when it star
 - Count the week's sets for each muscle
 - Rename or remove a movement of your own
 - Something of its own for stretches
-- Set a goal: lose weight, maintain physique or gain muscle
+- Adjust the calories of a goal to how the weight really changes
 - Log without an internet connection
 
 ## AI interface

@@ -303,6 +303,36 @@ public class WorkoutsTests(Apps apps)
     }
 
     [Fact]
+    public async Task Someone_sets_a_goal_on_a_phone()
+    {
+        var page = await apps.NewPageAsync(phone: true);
+        await apps.SignInToWorkoutsAsync(page);
+        await Apps.FitsPhoneAsync(page);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Lose weight" }).ClickAsync();
+        await Expect(page.GetByLabel("Goal", new() { Exact = true })).ToHaveValueAsync("LoseWeight");
+        await Apps.FillInGoalAsync(page);
+        await Apps.FitsPhoneAsync(page);
+        await PressAsync(page, "Save goal");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Your goal: Lose weight" })).ToBeFocusedAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { NameRegex = new("^[12],\\d{3} calories a day$") })).ToBeVisibleAsync();
+        await Apps.FitsPhoneAsync(page);
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Change the numbers" }).ClickAsync();
+        await page.GetByLabel("Calories a day").FillAsync("2000");
+        await Apps.FitsPhoneAsync(page);
+        await PressAsync(page, "Save numbers");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "2,000 calories a day" })).ToBeVisibleAsync();
+        await page.GotoAsync(apps.WorkoutsUrl);
+        await Expect(page.GetByText("Lose weight: 2,000 calories and")).ToBeVisibleAsync();
+
+        await page.GotoAsync($"{apps.WorkoutsUrl}/goal/delete");
+        await PressAsync(page, "Delete goal");
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Set a goal" })).ToBeVisibleAsync(); // And no question.
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "What's your goal?" })).ToBeHiddenAsync();
+    }
+
+    [Fact]
     public async Task Someone_gets_suggestions_after_their_program_on_a_phone()
     {
         var page = await apps.NewPageAsync(phone: true);

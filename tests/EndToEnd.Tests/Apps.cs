@@ -111,13 +111,19 @@ public sealed class Apps : IAsyncLifetime
         }
     }
 
-    /// <summary>Signs in someone new who does the same workout, with two movements, on every day of the week.</summary>
-    public async Task SignInWithFullWeekAsync(IPage page)
+    /// <summary>Signs in someone new to the workout app, and waits for its start page.</summary>
+    public async Task SignInToWorkoutsAsync(IPage page)
     {
         var email = await RegisterAsync(page);
         await page.GotoAsync($"{WorkoutsUrl}/sign-in");
         await SignInAsync(page, email);
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Your workouts" })).ToBeVisibleAsync();
+    }
+
+    /// <summary>Signs in someone new who does the same workout, with two movements, on every day of the week.</summary>
+    public async Task SignInWithFullWeekAsync(IPage page)
+    {
+        await SignInToWorkoutsAsync(page);
         await page.GotoAsync($"{WorkoutsUrl}/days/new");
         await page.GetByLabel("Title").FillAsync("Push A");
         await page.GetByLabel("Movement 1", new() { Exact = true }).FillAsync("Test Press");
@@ -125,6 +131,19 @@ public sealed class Apps : IAsyncLifetime
         await page.Keyboard.TypeAsync("Test Dips");
         await page.GetByRole(AriaRole.Button, new() { Name = "Save day template" }).ClickAsync();
         await FillWeekAsync(page, "Push A");
+    }
+
+    /// <summary>Fills in everything that a new goal asks for, apart from the goal itself.</summary>
+    public static async Task FillInGoalAsync(IPage page)
+    {
+        await page.GetByLabel("Height (feet)").FillAsync("5");
+        await page.GetByLabel("Height (inches)").FillAsync("10");
+        await page.GetByLabel("Weight (lb)").FillAsync("176.5");
+        await page.GetByLabel("Year of birth").FillAsync("1990");
+        await page.GetByLabel("Activity").SelectOptionAsync("Moderate");
+        await page.GetByLabel("Formula for calories").SelectOptionAsync("Average");
+        await page.GetByLabel("I'm 18 or older").CheckAsync();
+        await page.GetByLabel("I agree").CheckAsync();
     }
 
     /// <summary>
