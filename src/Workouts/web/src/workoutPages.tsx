@@ -1,9 +1,11 @@
 import { DeletePage } from "@lifesync/shared/DeletePage";
 import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
 import { Page } from "@lifesync/shared/Page";
+import { useRef } from "react";
 import { Link, useLoaderData } from "react-router";
 import { addDays, describeDate, writeDate } from "./dates";
 import { MovementList } from "./DayTemplates";
+import { newId } from "./ids";
 import { describeSets, draftLogged, draftNew, draftPlanned } from "./logging";
 import { findDay, findPlace, weekdays, type Program } from "./program";
 import { WorkoutForm, type WorkoutDraft } from "./WorkoutForm";
@@ -12,6 +14,7 @@ import { addWorkout, deleteWorkout, emptyWorkout, planWorkout, saveWorkout, type
 /** Logs a workout that was done without the app. It starts with today, or else the last day that had a workout. */
 export function AddWorkoutPage() {
   const program = useLoaderData<Program>();
+  const id = useRef<string>(undefined);
   const today = writeDate(new Date());
   const lastDates = weekdays.map((_, daysAgo) => addDays(today, -daysAgo));
   const startDate = lastDates.find((date) => findDay(program, findPlace(program, date))?.dayId) ?? today;
@@ -35,7 +38,7 @@ export function AddWorkoutPage() {
       choices={hasDays ? { ...Object.fromEntries(program.days.map(({ id, title }) => [id, title])), empty: "Empty workout" } : undefined}
       usesKilograms={program.usesKilograms}
       cancel="/"
-      send={addWorkout}
+      send={(workout) => addWorkout(id.current ??= newId(), workout)} // Every try sends the ID of the first one.
     />
   );
 }

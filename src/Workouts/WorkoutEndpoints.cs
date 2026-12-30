@@ -4,6 +4,7 @@ using LifeSync;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Workouts.Data;
 
 namespace Workouts;
@@ -59,23 +60,45 @@ public static class WorkoutEndpoints
             ? TypedResults.Ok(new WorkoutDetails(workout.Id, workout.UpdatedAtUtc, await DescribeAsync(workout, db, cancellationToken)))
             : TypedResults.NotFound();
 
-    /// <summary>Adds a workout. Someone who begins one while another is still open gets the open one.</summary>
-    private static async Task<Ok<SavedWorkout>> AddAsync(
-        WorkoutInput input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
+    /// <summary>
+    /// Adds a workout. Someone who begins one while another is still open gets the open one. When a finished one is already
+    /// there, the answer got lost and they tried again, so it is replaced with what they sent now. That also replaces a change
+    /// that they made to it somewhere else in between. A conflict means that it was changed at the same moment, or that the ID
+    /// is someone else's.
+    /// </summary>
+    private static async Task<Results<Ok<SavedWorkout>, Conflict>> AddAsync(
+        NewWorkout input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var person = await db.LockPersonAsync(user.GetId(), cancellationToken); // So that they never get two open ones.
-        if (!input.IsFinished!.Value
+        if (!input.Workout!.IsFinished!.Value
             && await Own(db, user).SingleOrDefaultAsync(open => !open.IsFinished, cancellationToken) is { } begun)
         {
             return TypedResults.Ok(new SavedWorkout(begun.Id, begun.UpdatedAtUtc));
         }
 
-        var workout = new Workout { OwnerId = person.Id };
-        db.Add(workout);
-        var saved = await SaveAsync(workout, input, db, cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Ok(saved);
+        var workout = await FindAsync(input.Id!.Value, user, db, cancellationToken);
+        if (workout is null)
+        {
+            workout = new() { Id = input.Id.Value, OwnerId = person.Id };
+            db.Add(workout);
+        }
+        else if (!input.Workout.IsFinished.Value)
+        {
+            return TypedResults.Conflict(); // A finished one can't be opened again.
+        }
+
+        try
+        {
+            var saved = await SaveAsync(workout, input.Workout, db, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return TypedResults.Ok(saved);
+        }
+        catch (DbUpdateException failure) when (failure is DbUpdateConcurrencyException
+            || failure.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return TypedResults.Conflict();
+        }
     }
 
     /// <summary>

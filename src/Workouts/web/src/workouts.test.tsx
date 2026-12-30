@@ -26,6 +26,8 @@ function stored(workout: WorkoutContent, answer: () => Response = () => Response
 
 /** The last thing that was sent. */
 const lastSent = () => JSON.parse(vi.mocked(fetch).mock.calls.findLast(([, request]) => request?.body)?.[1]?.body as string) as { updatedAtUtc: string; workout: WorkoutContent };
+/** The workout that was sent to be added. */
+const added = () => (sent("POST")?.[1] as { workout: WorkoutContent }).workout;
 const group = (name: string) => within(screen.getByRole("group", { name }));
 
 beforeEach(() => {
@@ -43,7 +45,8 @@ test("begins today's workout with its plan", async () => {
   press("Begin workout");
 
   await heading("Push A");
-  expect(sent("POST")).toEqual(["/api/workouts", begun]);
+  expect(sent("POST")?.[0]).toBe("/api/workouts");
+  expect(added()).toEqual(begun);
   expect(screen.getByRole("heading", { name: "Bench Press" })).toBeTruthy();
   expect(screen.getByText("Planned: 3 sets of 8-12 at 135 lb")).toBeTruthy();
 });
@@ -279,7 +282,7 @@ test("begins another day template with its numbers from the program", async () =
   press("Begin Leg day");
 
   await heading("Push A");
-  expect(sent("POST")?.[1]).toEqual({ date: "2026-12-30", title: "Leg day", isFinished: false, movements: [{ name: "Squat", plan: dips, sets: [] }] });
+  expect(added()).toEqual({ date: "2026-12-30", title: "Leg day", isFinished: false, movements: [{ name: "Squat", plan: dips, sets: [] }] });
 });
 
 test("begins an empty workout, and asks for its first movement", async () => {
@@ -288,7 +291,7 @@ test("begins an empty workout, and asks for its first movement", async () => {
   await heading("Begin a workout");
   press("Begin an empty workout");
   await heading("Workout");
-  expect(sent("POST")?.[1]).toEqual(empty);
+  expect(added()).toEqual(empty);
   expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
 
   press("Add movement");
@@ -394,11 +397,34 @@ test("logs a workout afterwards, with only what the plan left open to fill in", 
   press("Save workout");
 
   await heading("Push A");
-  expect(sent("POST")).toEqual(["/api/workouts", { ...begun, isFinished: true, movements: [
+  expect(added()).toEqual({ ...begun, isFinished: true, movements: [
     { name: "Bench Press", plan: bench, sets: [set(12, 135), set(8, 135), set(8, 135)] },
     { name: "Dips", plan: dips, sets: [set(10), set(10)] },
     { name: "Pushups", plan: none, sets: [] },
-  ] }]);
+  ] });
+});
+
+test("keeps the ID of a workout when it is saved again, so that it isn't added twice", async () => {
+  let answers = 0;
+  open("/workouts/new", signedIn, stored(finished, () => {
+    answers++;
+    return answers === 1 ? Response.error() : Response.json({ id: "9", updatedAtUtc: "later" });
+  }));
+  await heading("Log a finished workout");
+  press("Didn't do it: Pushups");
+  vi.setSystemTime(new Date(2026, 11, 30, 13)); // Two workouts on one day are in the order in which they were saved.
+  press("Save workout");
+  await screen.findByRole("alert");
+  vi.setSystemTime(new Date(2026, 11, 30, 14));
+  fireEvent.change(group("Bench Press").getByLabelText("Set 1: reps"), { target: { value: "12" } });
+  press("Save workout");
+
+  await heading("Push A");
+  const tries = vi.mocked(fetch).mock.calls.filter(([, request]) => request?.method === "POST")
+    .map(([, request]) => JSON.parse(request?.body as string) as { id: string; workout: WorkoutContent });
+  expect(tries.map(({ workout }) => workout.movements[0]?.sets[0]?.reps)).toEqual([8, 12]);
+  expect(tries[1]?.id).toBe(tries[0]?.id);
+  expect(parseInt(tries[0]?.id.slice(0, 13).replace("-", "") ?? "", 16)).toBe(new Date(2026, 11, 30, 13).getTime());
 });
 
 test("logs another workout than the program says", async () => {
@@ -412,7 +438,7 @@ test("logs another workout than the program says", async () => {
   press("Save workout");
 
   await heading("Push A");
-  expect(sent("POST")?.[1]).toEqual({ date: "2026-12-29", title: "Leg day", isFinished: true, movements: [{ name: "Squat", plan: dips, sets: [set(10), set(10)] }] });
+  expect(added()).toEqual({ date: "2026-12-29", title: "Leg day", isFinished: true, movements: [{ name: "Squat", plan: dips, sets: [set(10), set(10)] }] });
 });
 
 test("logs an empty workout afterwards, also without a program", async () => {
@@ -431,7 +457,7 @@ test("logs an empty workout afterwards, also without a program", async () => {
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add a movement" }));
   press("Save workout");
   await heading("Push A");
-  expect(sent("POST")?.[1]).toEqual({ date: "2026-12-30", title: "Workout", isFinished: true, movements: [{ name: "Rowing", plan: none, sets: [set(5)] }] });
+  expect(added()).toEqual({ date: "2026-12-30", title: "Workout", isFinished: true, movements: [{ name: "Rowing", plan: none, sets: [set(5)] }] });
 });
 
 test("swaps a movement afterwards, without the weights that were planned for the other one", async () => {
@@ -448,7 +474,7 @@ test("swaps a movement afterwards, without the weights that were planned for the
   press("Didn't do it: Pushups");
   press("Save workout");
   await heading("Push A");
-  expect((sent("POST")?.[1] as WorkoutContent).movements[0]).toEqual({ name: "Machine Press", plan: { sets: 3, targets: [{ ...set(8), repsTo: 12 }] }, sets: [set(8), set(8), set(8)] });
+  expect(added().movements[0]).toEqual({ name: "Machine Press", plan: { sets: 3, targets: [{ ...set(8), repsTo: 12 }] }, sets: [set(8), set(8), set(8)] });
 });
 
 test("keeps the weights when the movement of a logged workout is corrected", async () => {

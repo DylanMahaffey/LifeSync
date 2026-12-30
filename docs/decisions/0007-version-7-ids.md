@@ -16,6 +16,9 @@ A version 7 UUID is the current time followed by a large random part. That means
 The rules:
 
 - Every item that people create, such as a recipe or a workout, gets a version 7 UUID from the app that owns it.
+- A page that adds an item may make its ID, and sends the same one when it tries again. So a lost answer doesn't lead to a
+  second item. The server checks that it is a version 7 UUID, and that no one else's item has it. Logged workouts work
+  this way.
 - Entity Framework makes one when a new item's `Guid` ID is left empty. Elsewhere, use `Guid.CreateVersion7()` and not
   `Guid.NewGuid()`, which is fully random.
 - An ID is not a secret. Every request still checks that the person may see or change the item.
@@ -36,5 +39,8 @@ Tables that belong to a library, such as OpenIddict's, keep the IDs that the lib
 ## What it costs
 
 - Each ID takes 16 bytes instead of 8, in its own table and wherever another table refers to it.
+- When a page makes the ID, its time comes from that device's clock. A wrong clock can change the order of two workouts on
+  the same day. And when someone tries again after a lost answer, what they send replaces the item, also when they changed
+  it somewhere else in between.
 - An ID shows when its item was created. If that must stay private, the item needs a separate public ID.
 - The IDs are long and awkward to read out or type.

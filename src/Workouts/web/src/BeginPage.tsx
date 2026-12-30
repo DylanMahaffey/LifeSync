@@ -4,6 +4,7 @@ import { useForm } from "@lifesync/shared/useForm";
 import { Link, useLoaderData, useNavigate } from "react-router";
 import { useToday } from "./dates";
 import { MovementList } from "./DayTemplates";
+import { newId } from "./ids";
 import { addWorkout, emptyWorkout, planWorkout, type loadStart, type SavedWorkout, type WorkoutContent } from "./workouts";
 
 /** Begins the workout that goes with the pressed button, and opens it. */
@@ -12,7 +13,7 @@ export function useBegin(choose: (button: string) => WorkoutContent) {
   return useForm({
     thing: "workout",
     check: (button) => ({ content: choose(button) }),
-    send: addWorkout,
+    send: (workout) => addWorkout(newId(), workout),
     onSaved: (answer) => navigate(`/workouts/${(answer as SavedWorkout).id}/log`),
   });
 }
