@@ -1,6 +1,7 @@
 import { sendJson } from "@lifesync/shared/server";
 import { getOwnJson } from "@lifesync/shared/user";
 import { redirect, type LoaderFunctionArgs } from "react-router";
+import { loadGoal } from "./goal";
 import { noNumbers, type Numbers, type Target } from "./numbers";
 import { findDay, findPlace, loadProgram, loadSchedule, type Program } from "./program";
 import { loadSuggestions } from "./suggestions";
@@ -48,8 +49,12 @@ export async function loadStart(args: LoaderFunctionArgs) {
 }
 
 export async function loadDashboard(args: LoaderFunctionArgs) {
-  const [start, suggestions] = await Promise.all([loadStart(args), loadSuggestions(args.context)]);
-  return { ...start, suggestions };
+  const [start, suggestions, goalState] = await Promise.all([
+    loadStart(args),
+    loadSuggestions(args.context),
+    loadGoal(args).catch(() => null), // The start page works without it.
+  ]);
+  return { ...start, suggestions, goalState };
 }
 
 /** A workout, or null when there is no such one, and the unit to show its weights in. */

@@ -31,7 +31,7 @@ export const unitOf = (usesKilograms: boolean) => (usesKilograms ? "kg" : "lb");
 const kilogramsPerPound = 0.45359237;
 
 /** A weight in the unit that is asked for. Only one that was typed in the other unit is rounded, to a tenth. */
-function convert(weight: number, fromKilograms: boolean, toKilograms: boolean) {
+export function convertWeight(weight: number, fromKilograms: boolean, toKilograms: boolean) {
   return fromKilograms === toKilograms ? weight
     : Math.round((toKilograms ? weight * kilogramsPerPound : weight / kilogramsPerPound) * 10) / 10;
 }
@@ -43,7 +43,7 @@ function parseCount(typed: string, most: number) {
 }
 
 /** Reads a weight such as 135, 62.5 or 62,5. Null if it isn't one. */
-function parseWeight(typed: string) {
+export function parseWeight(typed: string) {
   const weight = /^\d+([.,]\d{1,2})?$/.test(typed.trim()) ? Number(typed.replace(",", ".")) : 0;
   return weight > 0 && weight <= 9999 ? weight : null;
 }
@@ -100,9 +100,9 @@ export const draftNumbers = ({ movements }: Day, numbers: Numbers[]): MovementDr
 });
 
 /** What a weight field shows. What can't be read stays as it was typed. */
-export function showWeight({ weight, inKilograms }: TargetDraft, usesKilograms: boolean) {
+export function showWeight({ weight, inKilograms }: Pick<TargetDraft, "weight" | "inKilograms">, usesKilograms: boolean) {
   const parsed = parseWeight(weight);
-  return parsed === null || inKilograms === usesKilograms ? weight : String(convert(parsed, inKilograms, usesKilograms));
+  return parsed === null || inKilograms === usesKilograms ? weight : String(convertWeight(parsed, inKilograms, usesKilograms));
 }
 
 /** Another set with the same numbers as the last one, which is what most people start from. */
@@ -182,7 +182,7 @@ export function describeNumbers({ sets, targets }: Numbers, usesKilograms: boole
     const range = [reps, repsTo].filter((number) => number !== null).join("-");
     const amount = seconds !== null ? describeTime(seconds) : reps === null || setCount !== null ? range : `${range} ${range === "1" ? "rep" : "reps"}`;
     const start = [setCount !== null && `${String(setCount)} ${setCount === 1 ? "set" : "sets"}`, amount].filter(Boolean).join(" of ");
-    const load = weight === null ? "" : `${String(convert(weight, inKilograms, usesKilograms))} ${unitOf(usesKilograms)}`;
+    const load = weight === null ? "" : `${String(convertWeight(weight, inKilograms, usesKilograms))} ${unitOf(usesKilograms)}`;
     return [start, load].filter(Boolean).join(" at ");
   };
 

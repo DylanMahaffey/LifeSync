@@ -46,6 +46,15 @@ dialog { max-width: min(30rem, calc(100% - 2rem)); padding: 1.5rem; color: inher
 dialog h2 { margin-top: 0; }
 dialog::backdrop { background: #1c2430a6; }
 
+.ask { margin: 1.5rem 0; padding: 1rem 1.25rem; background: #fff; border: 1px solid #d5dbe3; border-radius: 8px; }
+.ask h2 { margin: 0; }
+.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: .5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.choices li { display: grid; margin: 0; }
+.goal { margin: 1rem 0; }
+.check { margin: 1rem 0; }
+.check label { display: flex; gap: .75rem; align-items: flex-start; }
+.check input { flex: none; width: 1.5rem; height: 1.5rem; margin: .15rem 0 0; }
+
 .links { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
 .movement { margin-bottom: 1rem; }
 .movement .field { flex-basis: 100%; margin-bottom: .5rem; }
