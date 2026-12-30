@@ -51,7 +51,7 @@ built, apart from the meal plan for the week.
 - Private or public recipes
 - Public recipes can be viewed without signing in
 - Other users can search public recipes in the same ways, like or dislike them, and comment on them
-- Creators that people can follow, and later subscribe to. See [Paid accounts](#paid-accounts).
+- Creators that people can follow, and later subscribe to. See [Trainers and creators](#trainers-and-creators).
 - Shopping lists that leave out what is already in the pantry
 - Suggestions on whether the planned meals fit the goal set in the workout app
 - Days of eating out and what was eaten, to track the week's calories. This might fit the workout app better.
@@ -101,7 +101,7 @@ It is built in this order, and the details of each step are settled when it star
   - The effort of a set: how many more reps would have been possible
   - Once: goal, experience, available days, equipment, injuries and a standard health screening
   - Waist size
-- Trainers with clients. See [Paid accounts](#paid-accounts).
+- Trainers with clients. See [Trainers and creators](#trainers-and-creators).
 - Count the week's sets for each muscle
 - Rename or remove a movement of your own
 - Something of its own for stretches
