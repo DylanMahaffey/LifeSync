@@ -65,6 +65,7 @@ test("asks for today's weight on the start page once", async () => {
   open("/", signedIn, answers({ weights: [lb("2026-12-22", 178)] }));
   await screen.findByRole("region", { name: "Your weight" });
   expect(summary()).toBe("Last week's average was 178 lb.");
+  expect(field("Weight today (lb)").required).toBe(true);
 
   press("Save weight");
   expect(screen.getByRole("textbox", { name: "Weight today (lb)", description: "Enter a weight from 56 to 881 lb." })).toBe(document.activeElement);
@@ -96,6 +97,15 @@ test("says why today's weight wasn't saved, and keeps it", async () => {
   press("Save weight");
   expect((await screen.findByRole("alert")).textContent).toBe("The weight wasn't saved. Try again in a moment.");
   expect(field("Weight today (lb)").value).toBe("176");
+});
+
+test("says what to do when the weights were stopped in another tab", async () => {
+  const reason = "Your weight isn't tracked anymore. Reload the page to start again.";
+  open("/", signedIn, { ...answers(), "/api/weights": () => Response.json({ errors: { program: [reason] } }, { status: 400 }) });
+  await screen.findByRole("region", { name: "Your weight" });
+  type("Weight today (lb)", "176");
+  press("Save weight");
+  expect((await screen.findByRole("alert")).textContent).toBe(`The weight wasn't saved. ${reason}`);
 });
 
 test("the start page only has a link for someone who didn't agree, and works without the weights", async () => {

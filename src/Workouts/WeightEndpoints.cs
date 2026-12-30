@@ -43,14 +43,14 @@ public static class WeightEndpoints
     /// Saves the weight of a day, in place of the one that was there. A page that was left open can't start again after
     /// everything was deleted, because that needs a new agreement.
     /// </summary>
-    private static async Task<Results<Ok<WeightDetails>, NotFound, ValidationProblem>> SaveAsync(
+    private static async Task<Results<Ok<WeightDetails>, ValidationProblem>> SaveAsync(
         WeightInput input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var person = await db.LockPersonAsync(user.GetId(), cancellationToken); // So that a day never gets two.
         if (person.WeightAgreedTo is null && input.AgreedTo is null)
         {
-            return TypedResults.NotFound();
+            return Refusals.Because("Your weight isn't tracked anymore. Reload the page to start again.");
         }
 
         person.AgreeToWeights(input.AgreedTo, DateTime.UtcNow);

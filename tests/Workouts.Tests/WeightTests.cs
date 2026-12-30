@@ -53,14 +53,16 @@ public class WeightTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     public async Task Nothing_is_stored_without_an_agreement()
     {
         var http = app.SignedIn();
-        Assert.Equal(HttpStatusCode.NotFound, (await SaveAsync(http, Today, 180)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SaveAsync(http, Today, 180)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await SaveAsync(http, Today, 180, agreedTo: 1)).StatusCode); // An older text.
         Assert.False((await GetAsync(http)).IsTracked);
 
         // A page that was left open can't start again after everything was deleted.
         (await SaveAsync(http, Today, 180, agreedTo: 2)).EnsureSuccessStatusCode();
         (await http.DeleteAsync(Address)).EnsureSuccessStatusCode();
-        Assert.Equal(HttpStatusCode.NotFound, (await SaveAsync(http, Today, 180)).StatusCode);
+        var refused = await SaveAsync(http, Today, 180);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("Reload the page to start again.", await refused.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
         Assert.Empty((await GetAsync(http)).Weights);
     }
 

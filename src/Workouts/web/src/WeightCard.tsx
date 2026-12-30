@@ -62,7 +62,7 @@ function TodayForm({ date, inKilograms, onErrors, onSaved }: TodayFormProps) {
     <form ref={form} noValidate onSubmit={onSubmit}>
       {failure && <p className="validation-summary-errors" role="alert" tabIndex={-1}>{failure}</p>}
       <Field name="weight" label={`Weight today (${unitOf(inKilograms)})`} error={errors["weight"]}>
-        {(attributes) => <input {...attributes} className="short" inputMode="decimal" value={typed} onChange={(event) => { setTyped(event.target.value); }} />}
+        {(attributes) => <input {...attributes} className="short" inputMode="decimal" required value={typed} onChange={(event) => { setTyped(event.target.value); }} />}
       </Field>
       <button className="button secondary" disabled={saving}>{saving ? "Saving…" : "Save weight"}</button>
     </form>
