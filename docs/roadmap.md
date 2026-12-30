@@ -15,12 +15,14 @@ built, apart from the meal plan for the week.
 1. Workouts: plan programs, log workouts and see progress
 2. Calendar: a weekly planner that shows the workouts, and later the meals
 3. Meal plan for the week, in the recipe app and then in the weekly planner
-4. [Trainers](#trainers-and-creators), in the workout app, free at first
+4. [Trainers](#trainers-and-creators), in the workout app, free at first. This starts with the shared place that knows who
+   trains whom.
 5. [Styling](#styling): how all three apps look, and a closer look at accessibility
 6. [Deployment](#deployment): the apps go online for real users
-7. [Creators](#trainers-and-creators), in the recipe app, also free at first
-8. [AI interface](#ai-interface): for recipes and workouts. It needs the public address that deployment gives it.
-9. Charging for some of it, once enough people use the apps
+7. Public recipes, with a way to report and remove them
+8. [Creators](#trainers-and-creators), in the recipe app, also free at first
+9. [AI interface](#ai-interface): for recipes and workouts. It needs the public address that deployment gives it.
+10. Charging for some of it, once enough people use the apps
 
 | App | Status |
 |---|---|
@@ -152,9 +154,10 @@ lose their own recipes, programs or logs.
 
 **Needed first**
 
-- One shared place that knows who trains whom, and who joined early, because more than one app needs it
-- The meal plan, for trainers, and public recipes, for creators
-- Only when charging starts: a payment service that can also pay creators
+- For trainers: the meal plan, and one shared place that knows who trains whom and who joined early, because more than one
+  app needs it
+- For creators: public recipes
+- For charging: a payment service that can also pay creators
 
 ## Styling
 
