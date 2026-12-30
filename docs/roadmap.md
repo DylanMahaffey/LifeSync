@@ -17,8 +17,9 @@ built, apart from the meal plan for the week.
 3. Meal plan for the week, in the recipe app and then in the weekly planner
 4. [Styling](#styling): how all three apps look, and a closer look at accessibility
 5. [Deployment](#deployment): the apps go online for real users
-6. [AI interface](#ai-interface): for recipes and workouts. It needs the public address that deployment gives it.
-7. [Paid accounts](#paid-accounts): trainers in the workout app and creators in the recipe app
+6. [Trainers and creators](#trainers-and-creators): in the workout app and the recipe app, free at first
+7. [AI interface](#ai-interface): for recipes and workouts. It needs the public address that deployment gives it.
+8. Charging for some of it, once enough people use the apps
 
 | App | Status |
 |---|---|
@@ -128,15 +129,16 @@ it to the recipe app. LifeSync itself contains no AI.
 - Events, upcoming activities, bills that are due, and custom entries
 - Calendars shared with other people
 
-## Paid accounts
+## Trainers and creators
 
-Everything is free when the apps are deployed, to get people to use them first. Paid accounts come soon after that, once
-enough people do. Each of these ideas needs its own plan first. What is free stays free, and people never lose their own
-recipes, programs or logs.
+These features are built before anyone pays for them, to bring people in. Trainers who join early give feedback and help
+decide what is built. In return, they are grandfathered in: they keep their access when charging starts. What exactly
+they are promised is written down before the first one joins. Each part needs its own plan first, and people never lose
+their own recipes, programs or logs.
 
 **Trainers, in the workout app**
 
-- Trainers pay, and their clients don't
+- Trainers will pay once charging starts, and their clients won't
 - Clients accept an invitation, see what their trainer can see, and can stop sharing at any time
 - Trainers build programs for their clients, and see what was done compared with what was planned
 - Trainers send meal plans. These can have a snack allowance: any food, up to a number of calories.
@@ -149,9 +151,9 @@ recipes, programs or logs.
 
 **Needed first**
 
-- One shared place that knows who has paid and who trains whom, because more than one app needs it
-- A payment service that can also pay creators
+- One shared place that knows who trains whom, and who joined early, because more than one app needs it
 - The meal plan, for trainers, and public recipes, for creators
+- Only when charging starts: a payment service that can also pay creators
 
 ## Styling
 
