@@ -2,7 +2,7 @@ import { sendJson } from "@lifesync/shared/server";
 import { getOwnJson } from "@lifesync/shared/user";
 import type { Errors } from "@lifesync/shared/useForm";
 import { redirect, type LoaderFunctionArgs } from "react-router";
-import { convertWeight, parseWeight, showWeight } from "./numbers";
+import { parseWeight, showWeight, toExactKilograms } from "./numbers";
 
 export const goals = {
   LoseWeight: "Lose weight",
@@ -208,7 +208,7 @@ export function checkGoal(draft: GoalDraft, isMetric: boolean, opened: Goal | nu
   const birthYear = parseWhole(draft.birthYear, 1900, year);
   const height = parseCentimeters(showHeight(draft.height, isMetric));
   const weight = parseWeight(showWeight(draft, isMetric));
-  const kilograms = convertWeight(weight ?? 0, isMetric, true);
+  const kilograms = toExactKilograms(weight ?? 0, isMetric);
   const errors: Errors = {
     ...(kind === "" && { kind: "Choose a goal." }),
     ...(birthYear === null && { birthYear: "Enter a year like 1990." }),
