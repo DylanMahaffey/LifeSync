@@ -158,7 +158,8 @@ lose their own recipes, programs or logs.
 
 ## Styling
 
-Starts when all three apps do what their first versions should, and the trainer features work. This is also when accessibility gets a closer look:
+Starts when all three apps do what their first versions should, and the trainer features work. This is also when
+accessibility gets a closer look:
 
 - Every page with text enlarged to 200%
 - Every page with a real screen reader
