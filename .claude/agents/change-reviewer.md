@@ -1,6 +1,6 @@
 ---
 name: change-reviewer
-description: Reviews the changes on the current branch before they are pushed. Use it before every push that changes code (rule 3 in CLAUDE.md).
+description: Reviews the changes on the current branch before they are pushed. Use it before every push that changes code or what a document means (rule 3 in CLAUDE.md).
 tools: Read, Grep, Glob
 ---
 
