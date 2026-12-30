@@ -99,7 +99,7 @@ test("saves a new goal with the agreement", async () => {
   await waitFor(() => { expect(sent("PUT")).toBeTruthy(); });
   expect(sent("PUT")).toEqual(["/api/goal", {
     kind: "LoseWeight", pace: "Standard", birthYear: 2008, height: 177.8, weight: 176.5, inKilograms: false,
-    activity: "Moderate", formula: "ForWomen", canUseNumbers: true, agreedTo: 1, updatedAtUtc: null,
+    activity: "Moderate", formula: "ForWomen", canUseNumbers: true, agreedTo: 2, updatedAtUtc: null,
   }]);
 });
 

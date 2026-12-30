@@ -30,14 +30,15 @@ export const unitOf = (usesKilograms: boolean) => (usesKilograms ? "kg" : "lb");
 
 const kilogramsPerPound = 0.45359237;
 
-/** The exact weight in kilograms, for checking limits. */
-export const toExactKilograms = (weight: number, inKilograms: boolean) => inKilograms ? weight : weight * kilogramsPerPound;
+/** The exact weight in the unit that is asked for, for checking limits and calculating. */
+export const convertExactly = (weight: number, fromKilograms: boolean, toKilograms: boolean) =>
+  fromKilograms === toKilograms ? weight : toKilograms ? weight * kilogramsPerPound : weight / kilogramsPerPound;
+
+export const roundToTenth = (number: number) => Math.round(number * 10) / 10;
 
 /** A weight in the unit that is asked for. Only one that was typed in the other unit is rounded, to a tenth. */
-export function convertWeight(weight: number, fromKilograms: boolean, toKilograms: boolean) {
-  return fromKilograms === toKilograms ? weight
-    : Math.round((toKilograms ? toExactKilograms(weight, false) : weight / kilogramsPerPound) * 10) / 10;
-}
+export const convertWeight = (weight: number, fromKilograms: boolean, toKilograms: boolean) =>
+  fromKilograms === toKilograms ? weight : roundToTenth(convertExactly(weight, fromKilograms, toKilograms));
 
 /** Reads a whole number, or null if it isn't one from 1 to the most. */
 function parseCount(typed: string, most: number) {

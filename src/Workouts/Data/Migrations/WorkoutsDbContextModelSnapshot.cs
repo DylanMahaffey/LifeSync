@@ -23,6 +23,32 @@ namespace Workouts.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Workouts.Data.BodyWeight", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("InKilograms")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Weight")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("BodyWeights");
+                });
+
             modelBuilder.Entity("Workouts.Data.DayTemplate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -203,6 +229,12 @@ namespace Workouts.Data.Migrations
                     b.Property<bool>("UsesKilograms")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTime?>("WeightAgreedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("WeightAgreedTo")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Username")
@@ -349,6 +381,15 @@ namespace Workouts.Data.Migrations
                     b.HasIndex("OwnerId", "Date");
 
                     b.ToTable("Workouts");
+                });
+
+            modelBuilder.Entity("Workouts.Data.BodyWeight", b =>
+                {
+                    b.HasOne("Workouts.Data.Person", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Workouts.Data.Goal", b =>

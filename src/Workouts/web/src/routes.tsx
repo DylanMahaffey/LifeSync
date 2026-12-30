@@ -13,6 +13,8 @@ import { DeleteWeekPage, ProgramPage } from "./ProgramPage";
 import { AddProgramPage, DeleteProgramPage, ProgramsPage, RenameProgramPage } from "./programPages";
 import { loadDayInPrograms, loadPrograms, loadSavedProgram } from "./programs";
 import { loadSuggestedProgram } from "./suggestions";
+import { loadWeights } from "./weight";
+import { DeleteWeightPage, DeleteWeightsPage, WeightPage } from "./WeightPage";
 import { AddWorkoutPage, DeleteWorkoutPage, EditWorkoutPage, WorkoutPage, WorkoutsPage } from "./workoutPages";
 import { loadDashboard, loadOpenWorkout, loadStart, loadWorkout, loadWorkouts } from "./workouts";
 
@@ -52,4 +54,7 @@ export const routes = appRoutes(app, [
   { path: "goal/edit", loader: loadGoal, Component: GoalForm },
   { path: "goal/numbers", loader: loadSavedGoal, Component: OwnNumbersPage },
   { path: "goal/delete", loader: loadSavedGoal, Component: DeleteGoalPage },
+  { path: "weight", loader: loadWeights, Component: WeightPage },
+  { path: "weight/delete", loader: loadWeights, Component: DeleteWeightsPage },
+  { path: "weight/:date/delete", loader: loadWeights, Component: DeleteWeightPage },
 ]);

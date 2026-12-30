@@ -2,7 +2,9 @@ import { sendJson } from "@lifesync/shared/server";
 import { getOwnJson } from "@lifesync/shared/user";
 import type { Errors } from "@lifesync/shared/useForm";
 import { redirect, type LoaderFunctionArgs } from "react-router";
-import { parseWeight, showWeight, toExactKilograms } from "./numbers";
+import { agreement } from "./agreement";
+import { parseWeight, showWeight } from "./numbers";
+import { checkWeight } from "./weight";
 
 export const goals = {
   LoseWeight: "Lose weight",
@@ -101,9 +103,6 @@ export const numbersOf = ({ calculated, own }: Goal) => ({
 });
 
 export const writeCount = (count: number) => count.toLocaleString("en");
-
-/** The version of the text in GoalForm.tsx that people agree to. Raise it in src/Workouts/GoalInput.cs too. */
-const agreement = 1;
 
 const centimetersPerInch = 2.54;
 
@@ -208,13 +207,13 @@ export function checkGoal(draft: GoalDraft, isMetric: boolean, opened: Goal | nu
   const birthYear = parseWhole(draft.birthYear, 1900, year);
   const height = parseCentimeters(showHeight(draft.height, isMetric));
   const weight = parseWeight(showWeight(draft, isMetric));
-  const kilograms = toExactKilograms(weight ?? 0, isMetric);
+  const weightProblem = checkWeight(weight, isMetric);
   const errors: Errors = {
     ...(kind === "" && { kind: "Choose a goal." }),
     ...(birthYear === null && { birthYear: "Enter a year like 1990." }),
     ...(birthYear !== null && year - birthYear < 18 && { birthYear: "These numbers are only for adults." }),
     ...(height === null && checkHeight(draft.height, isMetric)),
-    ...((kilograms < 25 || kilograms > 400) && { weight: isMetric ? "Enter a weight from 25 to 400 kg." : "Enter a weight from 56 to 881 lb." }),
+    ...(weightProblem !== null && { weight: weightProblem }),
     ...(activity === "" && { activity: "Choose what fits you best." }),
     ...(formula === "" && { formula: "Choose a formula." }),
     ...(!canUseNumbers && { canUseNumbers: "These numbers aren't made for people under 18, or who are pregnant or breastfeeding. A doctor or dietitian can help you with yours." }),

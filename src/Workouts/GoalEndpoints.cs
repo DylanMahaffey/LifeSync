@@ -9,7 +9,7 @@ namespace Workouts;
 
 /// <summary>
 /// Reads, saves and deletes someone's goal. Nothing about their body is stored before they agreed to it, and deleting the
-/// goal deletes all of it. People only ever reach their own.
+/// goal deletes all of it, also the weights that they logged. People only ever reach their own.
 /// </summary>
 public static class GoalEndpoints
 {
@@ -57,6 +57,7 @@ public static class GoalEndpoints
         {
             goal = new() { Id = Guid.CreateVersion7(), OwnerId = person.Id, AgreedTo = agreement, AgreedAtUtc = now };
             db.Add(goal);
+            person.AgreeToWeights(agreement, now); // The same text also says that their weights are stored.
         }
         else
         {
@@ -116,6 +117,7 @@ public static class GoalEndpoints
         var ownerId = user.GetId();
         await SetHiddenAsync(db, ownerId, true, cancellationToken); // Also locks the person, like every change to the goal.
         await db.Goals.Where(goal => goal.OwnerId == ownerId).ExecuteDeleteAsync(cancellationToken);
+        await WeightEndpoints.DeleteAllAsync(db, ownerId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
     }

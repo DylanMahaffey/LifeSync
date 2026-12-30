@@ -333,6 +333,36 @@ public class WorkoutsTests(Apps apps)
     }
 
     [Fact]
+    public async Task Someone_logs_their_weight_on_a_phone()
+    {
+        var page = await apps.NewPageAsync(phone: true);
+        await apps.SignInToWorkoutsAsync(page);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Track your weight" }).ClickAsync();
+        await Apps.FitsPhoneAsync(page);
+        await page.GetByLabel("Date").FillAsync($"{DateTime.Today.AddDays(-7):yyyy-MM-dd}");
+        await page.GetByLabel("Weight (lb)").FillAsync("178");
+        await page.GetByLabel("I agree").CheckAsync();
+        await PressAsync(page, "Save weight");
+        await Expect(page.GetByText("Saved for")).ToBeFocusedAsync();
+        await Apps.FitsPhoneAsync(page);
+
+        await page.GotoAsync(apps.WorkoutsUrl);
+        await page.GetByLabel("Weight today (lb)").FillAsync("176.4");
+        await Apps.FitsPhoneAsync(page);
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(page.GetByText("Today: 176.4 lb. This week's average so far is 176.4 lb, 1.6 lb less than last week's 178 lb."))
+            .ToBeFocusedAsync();
+        await Expect(page.GetByLabel("Weight today (lb)")).ToBeHiddenAsync();
+        await Apps.FitsPhoneAsync(page);
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "All weights" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Stop and delete all weights" }).ClickAsync();
+        await PressAsync(page, "Delete weights");
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Track your weight" })).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task Someone_gets_suggestions_after_their_program_on_a_phone()
     {
         var page = await apps.NewPageAsync(phone: true);

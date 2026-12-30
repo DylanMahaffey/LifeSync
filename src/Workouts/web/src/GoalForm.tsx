@@ -1,8 +1,9 @@
 import { Choice, Field } from "@lifesync/shared/Field";
 import { FormPage } from "@lifesync/shared/FormPage";
 import { useForm } from "@lifesync/shared/useForm";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link, useLoaderData, useNavigate, useSearchParams } from "react-router";
+import { Check } from "./Check";
 import { activities, checkGoal, draftGoal, formulas, goals, paces, saveGoal, showHeight, typeHeight, type GoalDraft, type GoalState } from "./goal";
 import { showWeight } from "./numbers";
 
@@ -58,10 +59,10 @@ export function GoalForm() {
         <>
           <h2>Before anything is stored</h2>
           <ul>
-            <li>LifeSync stores your goal, the answers above, and any numbers that you choose yourself later. It uses them for your calories and protein.</li>
+            <li>LifeSync stores your goal, the answers above, any numbers that you choose yourself later, and the weights that you enter on other days. It uses them for your calories and protein, and to compare your weight from week to week.</li>
             <li>No other user can see them, and they aren't shared with anyone.</li>
             <li>The numbers are estimates and not medical advice. If you have a health condition, or have had an eating disorder, ask a doctor before you use them.</li>
-            <li>You can delete your goal and all of these answers at any time.</li>
+            <li>You can delete your goal and all of this at any time.</li>
           </ul>
           <Check name="agrees" error={errors["agrees"]} isChecked={draft.agrees} onChange={(agrees) => { change({ agrees }); }}>
             I agree that LifeSync stores this about me
@@ -73,33 +74,5 @@ export function GoalForm() {
         <Link to={saved ? "/goal" : "/"} replace>Cancel</Link>
       </div>
     </FormPage>
-  );
-}
-
-interface CheckProps {
-  name: string;
-  error: string | undefined;
-  isChecked: boolean;
-  onChange: (isChecked: boolean) => void;
-  children: ReactNode;
-}
-
-/** A box that has to be checked. */
-function Check({ name, error, isChecked, onChange, children }: CheckProps) {
-  return (
-    <div className="check">
-      <label>
-        <input
-          type="checkbox"
-          name={name}
-          required
-          checked={isChecked}
-          onChange={(event) => { onChange(event.target.checked); }}
-          {...(error && { "aria-invalid": true, "aria-describedby": `${name}-error` })}
-        />
-        <span>{children}</span>
-      </label>
-      {error && <span id={`${name}-error`} className="field-validation-error" data-valmsg-for={name}>{error}</span>}
-    </div>
   );
 }

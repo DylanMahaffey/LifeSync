@@ -5,6 +5,7 @@ import { loadGoal } from "./goal";
 import { noNumbers, type Numbers, type Target } from "./numbers";
 import { findDay, findPlace, loadProgram, loadSchedule, type Program } from "./program";
 import { loadSuggestions } from "./suggestions";
+import { loadRecentWeights } from "./weight";
 
 /** A movement of a workout: what was planned, and the sets that were done. None when it was skipped. */
 export interface LoggedMovement {
@@ -49,12 +50,13 @@ export async function loadStart(args: LoaderFunctionArgs) {
 }
 
 export async function loadDashboard(args: LoaderFunctionArgs) {
-  const [start, suggestions, goalState] = await Promise.all([
+  const [start, suggestions, goalState, weightState] = await Promise.all([
     loadStart(args),
     loadSuggestions(args.context),
-    loadGoal(args).catch(() => null), // The start page works without it.
+    loadGoal(args).catch(() => null), // The start page works without it, and without the weights.
+    loadRecentWeights(args).catch(() => null),
   ]);
-  return { ...start, suggestions, goalState };
+  return { ...start, suggestions, goalState, weightState };
 }
 
 /** A workout, or null when there is no such one, and the unit to show its weights in. */
