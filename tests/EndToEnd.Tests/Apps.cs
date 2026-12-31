@@ -15,6 +15,7 @@ using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
 [assembly: AssemblyFixture(typeof(EndToEnd.Tests.Apps))]
+[assembly: EndToEnd.Tests.NoPageErrors]
 
 namespace EndToEnd.Tests;
 
@@ -66,6 +67,7 @@ public sealed class Apps : IAsyncLifetime
             ViewportSize = phone ? new() { Width = PhoneWidth, Height = 812 } : null,
         });
         context.SetDefaultTimeout(15_000);
+        NoPageErrorsAttribute.Watch(context);
         return await context.NewPageAsync();
     }
 
@@ -107,7 +109,10 @@ public sealed class Apps : IAsyncLifetime
     {
         foreach (var weekday in Weekdays)
         {
-            await page.GetByLabel(weekday, new() { Exact = true }).SelectOptionAsync(title);
+            // Waits until it is saved, because opening another page right away could cancel that.
+            await page.RunAndWaitForResponseAsync(
+                () => page.GetByLabel(weekday, new() { Exact = true }).SelectOptionAsync(title),
+                answer => answer.Request.Method == "PUT" && answer.Url.Contains("/api/program/weeks/", StringComparison.Ordinal));
         }
     }
 

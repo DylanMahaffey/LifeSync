@@ -67,7 +67,7 @@ For one app, such as the workout app:
 
     npm test --workspace src/Workouts/web
     dotnet test --project tests/Workouts.Tests
-    dotnet test --project tests/EndToEnd.Tests --filter-method "*.WorkoutsTests.*" "*.Workout_pages_are_accessible"
+    dotnet test --project tests/EndToEnd.Tests --filter-method "*.WorkoutsTests.*" "*.Workout_*"
 
 Docker must be running for the `dotnet` tests. GitHub runs every test on each pull request, and nothing is merged until
 they all pass. The pull request says which tests were run before the push.
@@ -131,10 +131,15 @@ again counts as another try.
 
 Code that retries by itself needs a limit too.
 
-## 13. Check changes in a real browser
+## 13. Check changes in a real browser once a day
 
-Before committing a change to what an app does or shows, Claude uses it in a real browser, as a person would, and says
-in the pull request what was checked. The steps are in `.claude/skills/browser-check/SKILL.md`.
+On a day when a push changes what an app does or shows, Claude uses the apps in a real browser once, as a person would. The
+check comes before the first such push, and covers everything that changed since the last one. Later pushes that day don't
+wait for it: the next check covers them. The pull request gives the date of the check and what was seen, or says that it is
+left for the next one.
+
+What a script can check gets an automatic browser test instead, which runs every time. The steps are in
+`.claude/skills/browser-check/SKILL.md`.
 
 ## 14. Every page is accessible
 
@@ -147,4 +152,15 @@ standard is our measure. For each page, new or changed:
 - It works at 320 pixels wide and with text enlarged to 200%.
 - It has one main heading and a title that says what it is.
 
-Automatic checks find only some problems, so also go through the page by keyboard during the browser check (rule 13).
+Automatic checks find only some problems, so also go through the changed pages by keyboard during the browser check
+(rule 13).
+
+## 15. Use tokens sparingly
+
+- Each feature gets a session of its own. When one is finished, Claude suggests starting the next in a new session, and
+  first makes sure that what was decided is in the roadmap, the decisions or its memories.
+- Claude searches first, then reads only the parts it needs. It doesn't print whole files, logs or test results when a few
+  lines will do.
+- Steps that are repeated by hand become a script.
+
+This never replaces a plan, a review or a test.
