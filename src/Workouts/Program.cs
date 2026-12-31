@@ -23,6 +23,7 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 
 app.UseReactPages();
 app.MapSignIn();
+app.MapChangedDates();
 app.MapDays();
 app.MapGoal();
 app.MapMissed();

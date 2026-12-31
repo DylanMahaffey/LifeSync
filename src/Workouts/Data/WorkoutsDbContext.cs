@@ -12,6 +12,7 @@ public class WorkoutsDbContext(DbContextOptions<WorkoutsDbContext> options) : Db
     public DbSet<ProgramWeek> ProgramWeeks => Set<ProgramWeek>();
     public DbSet<ProgramDay> ProgramDays => Set<ProgramDay>();
     public DbSet<PlannedMovement> PlannedMovements => Set<PlannedMovement>();
+    public DbSet<ChangedDate> ChangedDates => Set<ChangedDate>();
     public DbSet<Workout> Workouts => Set<Workout>();
     public DbSet<LoggedMovement> LoggedMovements => Set<LoggedMovement>();
     public DbSet<Goal> Goals => Set<Goal>();
@@ -132,6 +133,13 @@ public class WorkoutsDbContext(DbContextOptions<WorkoutsDbContext> options) : Db
         planned.HasOne<DayTemplate>().WithMany().HasForeignKey(p => p.DayTemplateId).OnDelete(DeleteBehavior.Cascade);
         planned.HasOne<Movement>().WithMany().HasForeignKey(p => p.MovementId).OnDelete(DeleteBehavior.Restrict);
         planned.OwnsMany(p => p.Targets, target => target.ToJson()); // Always read and saved with their movement, in order.
+
+        var changedDate = modelBuilder.Entity<ChangedDate>();
+        changedDate.HasIndex(c => new { c.ProgramId, c.Date }).IsUnique();
+        changedDate.HasOne<SavedProgram>().WithMany().HasForeignKey(c => c.ProgramId).OnDelete(DeleteBehavior.Cascade);
+
+        // Deleting a day template goes back to what the program says. Null would make it a rest day.
+        changedDate.HasOne<DayTemplate>().WithMany().HasForeignKey(c => c.DayTemplateId).OnDelete(DeleteBehavior.Cascade);
 
         var workout = modelBuilder.Entity<Workout>();
         workout.HasIndex(w => new { w.OwnerId, w.Date });
