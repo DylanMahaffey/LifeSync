@@ -20,6 +20,23 @@ export function suggestSet(plan: Numbers, done: Target[], lastTime: Target[] = [
     ? { ...suggested, weight: before.weight, inKilograms: before.inKilograms } : suggested;
 }
 
+/** What to do in the next set, such as "Set 2 of 3: aim for 8-12 reps at 135 lb". Only says what the plan does. */
+export function describeNext(plan: Numbers, done: number, usesKilograms: boolean) {
+  if (describeNumbers(plan, usesKilograms) === "") {
+    return "No sets or reps planned";
+  }
+
+  const planned = countPlanned(plan);
+  const number = String(done + 1);
+  if (planned !== null && done >= planned) {
+    return `Extra set, set ${number}`;
+  }
+
+  const target = plan.targets.length > 1 ? plan.targets[done] : plan.targets[0];
+  const goal = target ? describeNumbers({ sets: null, targets: [target] }, usesKilograms) : "";
+  return `Set ${number}${planned === null ? "" : ` of ${String(planned)}`}${goal && `: aim for ${goal}`}`;
+}
+
 /** The plan for a movement that is done instead: the sets that are left. Without weights, because those differ. */
 export function planSwap({ plan, sets }: LoggedMovement): Numbers {
   const count = countPlanned(plan);

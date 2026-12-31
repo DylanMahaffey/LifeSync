@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
@@ -224,21 +225,36 @@ public class WorkoutsTests(Apps apps)
     {
         var page = await apps.NewPageAsync(phone: true);
         await apps.SignInWithFullWeekAsync(page);
+        await page.GetByRole(AriaRole.Link, new() { Name = $"Set the numbers for {DateTime.Today.DayOfWeek}" }).ClickAsync();
+        await page.GetByLabel("Sets").First.FillAsync("2");
+        await page.GetByLabel("Reps from").First.FillAsync("8");
+        await page.GetByLabel("Reps to").First.FillAsync("12");
+        await page.GetByLabel("Weight (lb)").First.FillAsync("62.5");
+        await PressAsync(page, "Save numbers");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "My program" })).ToBeVisibleAsync();
 
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
         await PressAsync(page, "Start session");
-        await page.GetByLabel("Reps", new() { Exact = true }).FillAsync("8");
-        await page.GetByLabel("Weight (lb)").FillAsync("62.5");
+        await Expect(page.GetByText("Set 1 of 2: aim for 8-12 reps at 62.5 lb")).ToBeVisibleAsync();
         await Apps.FitsPhoneAsync(page);
         await PressAsync(page, "Set 1 done");
         await Expect(page.GetByText("Done: 1 set of 8 at 62.5 lb")).ToBeVisibleAsync();
         await PressAsync(page, "Set 2 done"); // The same again.
         await Expect(page.GetByText("Done: 2 sets of 8 at 62.5 lb")).ToBeVisibleAsync();
+        await Expect(page.GetByText("You've done every set you planned.")).ToBeFocusedAsync();
+        await Apps.FitsPhoneAsync(page);
 
         // Closing the page loses nothing.
         await page.GotoAsync(apps.WorkoutsUrl);
         await page.GetByRole(AriaRole.Link, new() { Name = "Continue session: Push A" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Test Dips" })).ToBeVisibleAsync(); // The next one.
+        await Expect(page.GetByText("No sets or reps planned")).ToBeVisibleAsync();
+        await PressAsync(page, "Test Press: 2 of 2 sets");
         await Expect(page.GetByText("Done: 2 sets of 8 at 62.5 lb")).ToBeVisibleAsync();
+        await PressAsync(page, "Add another set");
+        await Expect(page.GetByLabel("Reps", new() { Exact = true })).ToBeFocusedAsync();
+        await Expect(page.GetByText("Extra set, set 3")).ToBeVisibleAsync();
+        await Apps.FitsPhoneAsync(page);
         await page.GetByLabel("Reps", new() { Exact = true }).FillAsync("6");
         await PressAsync(page, "Finish workout"); // Also saves the set that was only typed.
         await Expect(Logged(page)).ToHaveTextAsync(["Test Press: 8 reps at 62.5 lb, 8 reps at 62.5 lb, 6 reps at 62.5 lb", "Test Dips: Not done"]);
@@ -254,12 +270,13 @@ public class WorkoutsTests(Apps apps)
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
         await Expect(Center(page).Locator(".summary")).ToHaveTextAsync("Done: Push A");
         await page.GetByRole(AriaRole.Link, new() { Name = "Log a session" }).ClickAsync();
-        await page.GetByLabel("Date", new() { Exact = true }).FillAsync("2026-01-05");
+        var yesterday = DateTime.Today.AddDays(-1); // Only today has numbers in the program.
+        await page.GetByLabel("Date", new() { Exact = true }).FillAsync(yesterday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         await page.GetByLabel("Set 1: reps").First.FillAsync("5");
         await PressAsync(page, "Didn't do it: Test Dips");
         await Apps.FitsPhoneAsync(page);
         await PressAsync(page, "Save workout");
-        await Expect(page.GetByText("Monday, January 5, 2026")).ToBeVisibleAsync();
+        await Expect(page.GetByText(yesterday.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture))).ToBeVisibleAsync();
         await Expect(Logged(page)).ToHaveTextAsync(["Test Press: 1 set of 5", "Test Dips: Not done"]);
 
         await page.GetByRole(AriaRole.Link, new() { Name = "Delete workout" }).ClickAsync();
@@ -321,8 +338,23 @@ public class WorkoutsTests(Apps apps)
         await PressAsync(page, "Swap movement");
         await page.GetByLabel("Reps", new() { Exact = true }).FillAsync("12");
         await Apps.FitsPhoneAsync(page);
+
+        // The next movement can be changed before getting to it.
+        await PressAsync(page, "Add a movement");
+        await page.GetByLabel("Movement to add").FillAsync("Test Rowing");
+        await PressAsync(page, "Add movement");
+        await PressAsync(page, "Test Press: 1 set");
+        await PressAsync(page, "Next movement");
+        await Expect(page.GetByText("Next: Test Rowing")).ToBeVisibleAsync();
+        await Apps.FitsPhoneAsync(page);
+        await PressAsync(page, "Change next movement");
+        await page.GetByLabel("Movement instead of Test Rowing").FillAsync("Test Curl");
+        await Apps.FitsPhoneAsync(page);
+        await PressAsync(page, "Swap movement");
+        await Expect(page.GetByText("Next: Test Curl")).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Test Dips" })).ToBeFocusedAsync();
         await PressAsync(page, "Finish workout");
-        await Expect(Logged(page)).ToHaveTextAsync(["Test Press: 1 set of 8 at 62.5 lb", "Test Dips: 1 set of 12"]);
+        await Expect(Logged(page)).ToHaveTextAsync(["Test Press: 1 set of 8 at 62.5 lb", "Test Dips: 1 set of 12", "Test Curl: Not done"]);
 
         // The next time, the same numbers are filled in.
         await page.GotoAsync($"{apps.WorkoutsUrl}/workouts/begin");

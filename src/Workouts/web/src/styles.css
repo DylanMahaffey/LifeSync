@@ -48,6 +48,8 @@ h2 + p { margin-bottom: 1rem; }
 .field [type=date] { display: block; max-width: 12rem; }
 .begin { margin: 0 0 1.5rem; }
 .log { margin: 1rem 0; }
+.log p { margin-bottom: .5rem; }
+.log .next, .closed [tabindex] { margin-bottom: .75rem; font-weight: 600; color: inherit; }
 .places { display: grid; gap: .5rem; padding: 0; list-style: none; }
 .places li { margin: 0; }
 .places .button { width: 100%; padding: .55rem .8rem; text-align: left; }

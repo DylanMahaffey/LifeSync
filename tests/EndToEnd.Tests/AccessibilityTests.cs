@@ -277,14 +277,25 @@ public class AccessibilityTests(Apps apps)
         await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
         await HasHeadingAsync(page, "Your workouts");
 
+        await page.GotoAsync($"{apps.WorkoutsUrl}/program");
+        await page.GetByRole(AriaRole.Link, new() { Name = $"Set the numbers for {DateTime.Today.DayOfWeek}" }).ClickAsync();
+        await page.GetByLabel("Sets").First.FillAsync("1");
+        await page.GetByLabel("Reps from").First.FillAsync("8");
+        await page.GetByLabel("Reps to").First.FillAsync("12");
+        await page.GetByLabel("Weight (lb)").First.FillAsync("135");
+        await PressAsync(page, "Save numbers");
+        await HasHeadingAsync(page, "My program");
+        await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
         await PressAsync(page, "Start session");
         await HasHeadingAsync(page, "Push A");
+        await Expect(page.GetByText("Set 1 of 1: aim for 8-12 reps at 135 lb")).ToBeVisibleAsync();
         await page.IsAccessibleAsync();
         await PressAsync(page, "Swap movement");
         await PressAsync(page, "Swap movement");
         await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(1);
         await page.IsAccessibleAsync();
         await PressAsync(page, "Cancel");
+        await page.GetByLabel("Reps", new() { Exact = true }).FillAsync("");
         await PressAsync(page, "Set 1 done");
         await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(1);
         await page.IsAccessibleAsync();
@@ -293,7 +304,18 @@ public class AccessibilityTests(Apps apps)
         await page.IsAccessibleAsync();
         await page.GetByLabel("Reps", new() { Exact = true }).FillAsync("8");
         await PressAsync(page, "Set 1 done");
-        await Expect(page.GetByText("Done: 1 set of 8")).ToBeVisibleAsync();
+        await Expect(page.GetByText("You've done every set you planned.")).ToBeVisibleAsync();
+        await page.IsAccessibleAsync(); // With the fields closed.
+        await PressAsync(page, "Change next movement");
+        await Expect(page.GetByLabel("Movement instead of Dips")).ToBeFocusedAsync();
+        await page.IsAccessibleAsync();
+        await PressAsync(page, "Cancel");
+        await PressAsync(page, "Next movement");
+        await Expect(page.GetByText("No sets or reps planned")).ToBeVisibleAsync();
+        await page.IsAccessibleAsync(); // With the link to the program.
+        await PressAsync(page, "Bench Press: 1 of 1 set");
+        await PressAsync(page, "Add another set");
+        await Expect(page.GetByText("Extra set, set 2")).ToBeVisibleAsync();
         await page.IsAccessibleAsync(); // With every button.
         await PressAsync(page, "Finish workout");
         await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Change workout" })).ToBeVisibleAsync();
