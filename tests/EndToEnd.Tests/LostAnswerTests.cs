@@ -75,8 +75,8 @@ public class LostAnswerTests(Apps apps)
         var page = await apps.NewPageAsync();
         await apps.SignInWithFullWeekAsync(page);
         await page.GotoAsync(apps.WorkoutsUrl);
-        await LoseAnswerAsync(page, "**/api/workouts", "Begin workout");
-        await PressAsync(page, "Begin workout");
+        await LoseAnswerAsync(page, "**/api/workouts", "Start session");
+        await PressAsync(page, "Start session");
         await page.GetByLabel("Reps", new() { Exact = true }).FillAsync("8");
         await LoseAnswerAsync(page, "**/api/workouts/*", "Set 1 done");
         await PressAsync(page, "Set 1 done");

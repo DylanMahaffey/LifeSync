@@ -1,5 +1,6 @@
 import { appRoutes } from "@lifesync/shared/appRoutes";
 import { BeginPage } from "./BeginPage";
+import { CalendarPage } from "./CalendarPage";
 import { DashboardPage } from "./DashboardPage";
 import { AddDayPage, DeleteDayPage, EditDayPage } from "./dayPages";
 import { loadDay, loadDays, loadMovements } from "./days";
@@ -26,6 +27,7 @@ const app = {
 // List each new address in src/Workouts/Program.cs too, or the server answers that it doesn't exist.
 export const routes = appRoutes(app, [
   { index: true, loader: loadDashboard, Component: DashboardPage },
+  { path: "week", loader: loadStart, Component: CalendarPage },
   { path: "program", loader: openCurrentWeek },
   { path: "program/:week", loader: loadSuggestedProgram, Component: ProgramPage },
   { path: "program/:week/delete", loader: loadProgram, Component: DeleteWeekPage },

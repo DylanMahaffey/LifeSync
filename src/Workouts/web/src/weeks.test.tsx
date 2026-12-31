@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { field, heading, myProgram, open, press, push, savedProgram, savedWeeks, sent, signedIn, type } from "./testApp";
+import { card, field, heading, myProgram, open, press, push, savedProgram, savedWeeks, sent, signedIn, type } from "./testApp";
 
 const legs = { ...push, id: "2", title: "Leg day", movements: ["Squat"] };
 const none = { sets: null, targets: [] };
@@ -24,9 +24,7 @@ test("starts with the current week", async () => {
   await heading("Your workouts");
 
   expect(screen.getByText("My program: week 2 of 3")).toBeTruthy();
-  const today = within(screen.getByRole("heading", { name: "Today, Wednesday" }).closest("li") as HTMLElement);
-  expect(today.getByText("Bench Press: 3 sets")).toBeTruthy();
-  expect(screen.getAllByText("Rest")).toHaveLength(6);
+  expect(card().getByText("Bench Press: 3 sets")).toBeTruthy();
 });
 
 test.each([
@@ -56,7 +54,7 @@ test("still has a program in a week of only rest days", async () => {
   open("/", signedIn, { "/api/program": savedWeeks("2026-12-28", [], [{ weekday: 1, dayId: "1" }]) });
   await heading("Your workouts");
 
-  expect(screen.getAllByText("Rest")).toHaveLength(7);
+  expect(card().getByText("Rest")).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Set up your program" })).toBeNull();
 });
 

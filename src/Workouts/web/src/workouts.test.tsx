@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Numbers, Target } from "./numbers";
-import { field, heading, open, press, push, savedProgram, sent, signedIn, type } from "./testApp";
+import { card, field, heading, open, press, push, savedProgram, sent, signedIn, type } from "./testApp";
 import type { WorkoutContent } from "./workouts";
 
 const set = (reps: number, weight: number | null = null): Target => ({ reps, repsTo: null, seconds: null, weight, inKilograms: false });
@@ -42,7 +42,7 @@ afterEach(() => {
 test("begins today's workout with its plan", async () => {
   open("/", signedIn, { ...stored(begun), "/api/workouts": (request) => Response.json(request ? { id: "9", updatedAtUtc: "first" } : []) });
   await heading("Your workouts");
-  press("Begin workout");
+  press("Start session");
 
   await heading("Push A");
   expect(sent("POST")?.[0]).toBe("/api/workouts");
@@ -54,35 +54,37 @@ test("begins today's workout with its plan", async () => {
 test("says so when a workout can't begin", async () => {
   open("/", signedIn, { ...program, "/api/workouts": (request) => (request ? new Response(null, { status: 500 }) : Response.json([])) });
   await heading("Your workouts");
-  press("Begin workout");
+  press("Start session");
 
   expect((await screen.findByRole("alert")).textContent).toContain("Try again in a moment.");
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Begin workout" }).disabled).toBe(false);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start session" }).disabled).toBe(false);
 });
 
 test("goes on with an open workout instead of beginning another one", async () => {
   open("/", signedIn, stored(begun));
   await heading("Your workouts");
 
-  expect(screen.queryByRole("button", { name: "Begin workout" })).toBeNull();
-  expect(screen.queryByRole("link", { name: /^Begin/ })).toBeNull();
-  expect(screen.getByRole("link", { name: "Continue Push A" }).getAttribute("href")).toBe("/workouts/9/log");
+  expect(screen.queryByRole("button", { name: "Start session" })).toBeNull();
+  expect(screen.queryByRole("link", { name: /^Start/ })).toBeNull();
+  expect(card().queryByRole("link", { name: "Log session" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Continue session: Push A" }).getAttribute("href")).toBe("/workouts/9/log");
 });
 
 test("shows that today's workout is done", async () => {
   open("/", signedIn, stored(finished));
   await heading("Your workouts");
 
-  expect(screen.queryByRole("button", { name: "Begin workout" })).toBeNull();
-  expect(screen.getByRole("link", { name: "Push A" }).getAttribute("href")).toBe("/workouts/9");
+  expect(screen.queryByRole("button", { name: "Start session" })).toBeNull();
+  expect(card().getByRole("link", { name: "View session: Push A" }).getAttribute("href")).toBe("/workouts/9");
 });
 
 test("only offers to begin today's workout when there is one", async () => {
   open("/", signedIn, { ...program, "/api/program": savedProgram({ weekday: 1, dayId: "2" }) });
   await heading("Your workouts");
-  expect(screen.queryByRole("button", { name: "Begin workout" })).toBeNull(); // Today is a rest day.
-  expect(screen.getByRole("link", { name: "Log a finished workout" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Begin a workout" }).getAttribute("href")).toBe("/workouts/begin");
+  expect(screen.queryByRole("button", { name: "Start session" })).toBeNull(); // Today is a rest day.
+  expect(card().getByRole("link", { name: "Log session" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Start session" }).getAttribute("href")).toBe("/workouts/begin");
+  expect(screen.queryByRole("link", { name: "Start a different session" })).toBeNull();
 });
 
 test("saves each set, and suggests the same for the next one", async () => {
@@ -512,6 +514,19 @@ test.each([["2026-12-31", "Choose today or an earlier date."], ["", "Enter the d
 
   expect(document.getElementById("date-error")?.textContent).toBe(problem);
   expect(sent("POST")).toBeUndefined();
+});
+
+test.each([
+  ["2026-12-28", "2026-12-28"],
+  ["2026-12-29", "2026-12-29"], // Also a rest day, when someone asks for it.
+  ["2026-12-31", "2026-12-30"],
+  ["2026-02-31", "2026-12-30"],
+  ["yesterday", "2026-12-30"],
+])("starts with the date in the address when it can be logged: %s", async (asked, date) => {
+  open(`/workouts/new?date=${asked}`, signedIn, stored(finished));
+  await heading("Log a finished workout");
+
+  expect(field("Date").value).toBe(date);
 });
 
 test("starts with the last day that had a workout when today is a rest day", async () => {

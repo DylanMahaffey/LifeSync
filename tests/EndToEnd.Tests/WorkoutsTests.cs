@@ -7,6 +7,26 @@ public class WorkoutsTests(Apps apps)
 {
     private static ILocator SignInLink(IPage page) => page.GetByRole(AriaRole.Link, new() { Name = "Sign in" });
     private static ILocator Dashboard(IPage page) => page.GetByRole(AriaRole.Heading, new() { Name = "Your workouts" });
+    private static ILocator Center(IPage page) => page.Locator(".carousel > ol > li:not([inert])");
+
+    /// <summary>
+    /// Waits until a card is in the middle of the screen, and the only one that can be used. The cards must have stopped too:
+    /// an arrow key that is pressed in the last moment of a move only finishes that move.
+    /// </summary>
+    private static async Task IsCenteredAsync(IPage page, ILocator card)
+    {
+        await Expect(Center(page)).ToHaveCountAsync(1);
+        await Expect(card).Not.ToHaveAttributeAsync("inert", "");
+        await page.EvaluateAsync("() => { delete window.lastLeft; }"); // Every card stops at the same place.
+        await page.WaitForFunctionAsync("""
+            () => {
+                const { left, right } = document.querySelector(".carousel > ol > li:not([inert])").getBoundingClientRect();
+                const hasStopped = window.lastLeft === left;
+                window.lastLeft = left;
+                return hasStopped && Math.abs((left + right) / 2 - document.documentElement.clientWidth / 2) < 2;
+            }
+            """, null, new() { PollingInterval = 100 });
+    }
 
     [Fact]
     public async Task Someone_can_sign_in_and_out_on_a_phone()
@@ -96,7 +116,7 @@ public class WorkoutsTests(Apps apps)
         await Apps.FillWeekAsync(page, "Push day");
         await Apps.FitsPhoneAsync(page);
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
-        await Expect(page.Locator(".week > li > p")).ToHaveTextAsync(Enumerable.Repeat("Push day", 7));
+        await Expect(Center(page).Locator(".summary")).ToHaveTextAsync("Push day");
         await Expect(page.Locator("[aria-current=date] ol > li")).ToHaveTextAsync(["Bulgarian split squat", "Dumbbell Bench Press"]);
         await Apps.FitsPhoneAsync(page);
 
@@ -153,15 +173,16 @@ public class WorkoutsTests(Apps apps)
         await Apps.FitsPhoneAsync(page);
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
         await Expect(page.GetByText("My program: week 1 of 2")).ToBeVisibleAsync();
-        await Expect(page.Locator(".week > li > p")).ToHaveTextAsync(Enumerable.Repeat("Push A", 7));
+        await page.GetByRole(AriaRole.Link, new() { Name = "View whole week" }).ClickAsync();
+        await Expect(page.Locator(".calendar .summary")).ToHaveTextAsync(Enumerable.Repeat("Push A", 7));
         await Apps.FitsPhoneAsync(page);
 
         await page.GotoAsync($"{apps.WorkoutsUrl}/program");
         await page.GetByRole(AriaRole.Link, new() { Name = "Week 2" }).ClickAsync();
         await PressAsync(page, "Make this the current week");
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Week 2 of 2, the current week" })).ToBeFocusedAsync();
-        await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
-        await Expect(page.Locator(".week > li > p")).ToHaveTextAsync(Enumerable.Repeat("Push B", 7));
+        await page.GotoAsync($"{apps.WorkoutsUrl}/week");
+        await Expect(page.Locator(".calendar .summary")).ToHaveTextAsync(Enumerable.Repeat("Push B", 7));
 
         await page.GotoAsync($"{apps.WorkoutsUrl}/program");
         await page.GetByRole(AriaRole.Link, new() { Name = "Week 1" }).ClickAsync();
@@ -194,7 +215,8 @@ public class WorkoutsTests(Apps apps)
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Your week" })).ToBeFocusedAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
         await Expect(page.GetByText("Cut", new() { Exact = true })).ToBeVisibleAsync();
-        await Expect(page.Locator(".week > li > p").Last).ToHaveTextAsync("Rest");
+        await page.GetByRole(AriaRole.Link, new() { Name = "View whole week" }).ClickAsync();
+        await Expect(page.Locator(".calendar .summary").Last).ToHaveTextAsync("Rest");
 
         await page.GotoAsync($"{apps.WorkoutsUrl}/programs");
         await Apps.FitsPhoneAsync(page);
@@ -210,7 +232,7 @@ public class WorkoutsTests(Apps apps)
         await apps.SignInWithFullWeekAsync(page);
 
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
-        await PressAsync(page, "Begin workout");
+        await PressAsync(page, "Start session");
         await page.GetByLabel("Reps", new() { Exact = true }).FillAsync("8");
         await page.GetByLabel("Weight (lb)").FillAsync("62.5");
         await Apps.FitsPhoneAsync(page);
@@ -221,7 +243,7 @@ public class WorkoutsTests(Apps apps)
 
         // Closing the page loses nothing.
         await page.GotoAsync(apps.WorkoutsUrl);
-        await page.GetByRole(AriaRole.Link, new() { Name = "Continue Push A" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Continue session: Push A" }).ClickAsync();
         await Expect(page.GetByText("Done: 2 sets of 8 at 62.5 lb")).ToBeVisibleAsync();
         await page.GetByLabel("Reps", new() { Exact = true }).FillAsync("6");
         await PressAsync(page, "Finish workout"); // Also saves the set that was only typed.
@@ -236,8 +258,8 @@ public class WorkoutsTests(Apps apps)
         await Expect(Logged(page)).ToHaveTextAsync(["Test Press: 8 reps at 62.5 lb, 8 reps at 62.5 lb, 6 reps at 62.5 lb", "Test Dips: 1 set of 12"]);
 
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
-        await Expect(page.Locator(".done")).ToHaveTextAsync("Done: Push A");
-        await page.GetByRole(AriaRole.Link, new() { Name = "Log a finished workout" }).ClickAsync();
+        await Expect(Center(page).Locator(".summary")).ToHaveTextAsync("Done: Push A");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Log a session" }).ClickAsync();
         await page.GetByLabel("Date", new() { Exact = true }).FillAsync("2026-01-05");
         await page.GetByLabel("Set 1: reps").First.FillAsync("5");
         await PressAsync(page, "Didn't do it: Test Dips");
@@ -255,13 +277,44 @@ public class WorkoutsTests(Apps apps)
     }
 
     [Fact]
+    public async Task Someone_can_go_through_the_days_on_a_phone()
+    {
+        var page = await apps.NewPageAsync(phone: true);
+        await apps.SignInWithFullWeekAsync(page);
+        await page.GotoAsync(apps.WorkoutsUrl);
+
+        var cards = page.Locator(".carousel > ol > li");
+        await IsCenteredAsync(page, page.Locator("[aria-current=date]"));
+        await PressAsync(page, "Next day");
+        await IsCenteredAsync(page, page.Locator("[aria-current=date] + li"));
+        await Expect(Center(page).GetByRole(AriaRole.Link)).ToHaveCountAsync(0);
+        await PressAsync(page, "Next day");
+        await PressAsync(page, "Next day"); // Before the first one has finished scrolling.
+        await IsCenteredAsync(page, page.Locator("[aria-current=date] + li + li + li"));
+
+        // As a swipe does.
+        await page.EvaluateAsync("document.querySelector('.carousel > ol').scrollTo({ left: 0, behavior: 'instant' })");
+        await IsCenteredAsync(page, cards.First);
+        await Apps.FitsPhoneAsync(page);
+
+        // The arrow keys work too.
+        await page.Locator(".carousel > ol").FocusAsync();
+        await page.Keyboard.PressAsync("ArrowRight");
+        await IsCenteredAsync(page, cards.Nth(1));
+        await Center(page).GetByRole(AriaRole.Link, new() { Name = "Log session" }).FocusAsync();
+        await page.Keyboard.PressAsync("ArrowRight");
+        await IsCenteredAsync(page, cards.Nth(2));
+        await Expect(page.Locator(".carousel > ol")).ToBeFocusedAsync(); // The link that had focus can't be used now.
+    }
+
+    [Fact]
     public async Task Someone_can_do_something_else_than_planned_on_a_phone()
     {
         var page = await apps.NewPageAsync(phone: true);
         var email = await apps.RegisterAsync(page);
         await page.GotoAsync($"{apps.WorkoutsUrl}/sign-in");
         await Apps.SignInAsync(page, email);
-        await page.GetByRole(AriaRole.Link, new() { Name = "Begin a workout" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Start a session" }).ClickAsync();
         await Apps.FitsPhoneAsync(page);
         await PressAsync(page, "Begin an empty workout");
         await page.GetByLabel("Movement to add").FillAsync("Test Press");

@@ -215,5 +215,5 @@ test("plans workouts from the current program only", async () => {
   await heading("Your workouts");
 
   expect(screen.getByText("My program")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Begin workout" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Start session" })).toBeTruthy();
 });

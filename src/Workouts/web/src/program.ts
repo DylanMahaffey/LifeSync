@@ -32,6 +32,8 @@ interface Schedule {
   weeks: Week[];
   /** A Monday on which the first week started, when this is the current program. */
   start: string;
+  /** The day the person switched to the current program. Null when they never switched. Unlike the start, it never moves. */
+  since: string | null;
   usesKilograms: boolean;
 }
 
@@ -71,6 +73,7 @@ export async function loadSchedule(context: LoaderFunctionArgs["context"], weekI
     isCurrent: saved?.isCurrent ?? false,
     usesKilograms: saved?.usesKilograms ?? false,
     start: saved?.start ?? "",
+    since: saved?.since ?? null,
     weeks: (saved?.weeks ?? []).map(({ id, days }) => ({
       id,
       days: weekdays.map((_, index) => days.find(({ weekday }) => weekday === index + 1) ?? { dayId: "", numbers: [] }),
@@ -96,6 +99,10 @@ export function findPlace({ weeks, start }: Schedule, date: string) {
 export const weekOf = (place: number) => Math.floor(place / 7);
 
 export const findDay = ({ weeks }: Schedule, place: number) => weeks[weekOf(place)]?.days[place % 7];
+
+/** The name of the program, and which of its weeks a date is in when it has more than one. */
+export const describeWeek = (program: Schedule, date: string) =>
+  `${program.name}${program.weeks.length > 1 ? `: week ${String(weekOf(findPlace(program, date)) + 1)} of ${String(program.weeks.length)}` : ""}`;
 
 /**
  * Goes on to the page of the current week, which then stays open, also when the next week starts. It replaces the address,

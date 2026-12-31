@@ -2,21 +2,22 @@ import { DeletePage } from "@lifesync/shared/DeletePage";
 import { useNewId } from "@lifesync/shared/ids";
 import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
 import { Page } from "@lifesync/shared/Page";
-import { Link, useLoaderData } from "react-router";
-import { addDays, describeDate, writeDate } from "./dates";
+import { Link, useLoaderData, useSearchParams } from "react-router";
+import { addDays, describeDate, isPastDate, writeDate } from "./dates";
 import { MovementList } from "./DayTemplates";
 import { describeSets, draftLogged, draftNew, draftPlanned } from "./logging";
 import { findDay, findPlace, weekdays, type Program } from "./program";
 import { WorkoutForm, type WorkoutDraft } from "./WorkoutForm";
 import { addWorkout, deleteWorkout, emptyWorkout, planWorkout, saveWorkout, type loadWorkout, type WorkoutSummary } from "./workouts";
 
-/** Logs a workout that was done without the app. It starts with today, or else the last day that had a workout. */
+/** Logs a workout that was done without the app. It starts with the date in the address, today, or else the last day that had a workout. */
 export function AddWorkoutPage() {
   const program = useLoaderData<Program>();
   const getId = useNewId();
   const today = writeDate(new Date());
   const lastDates = weekdays.map((_, daysAgo) => addDays(today, -daysAgo));
-  const startDate = lastDates.find((date) => findDay(program, findPlace(program, date))?.dayId) ?? today;
+  const asked = useSearchParams()[0].get("date") ?? "";
+  const startDate = isPastDate(asked, today) ? asked : lastDates.find((date) => findDay(program, findPlace(program, date))?.dayId) ?? today;
   const workouts: Record<string, WorkoutDraft> = { empty: { title: emptyWorkout("").title, movements: [draftNew()] } };
   const addDraft = (key: string, dayId: string, date: string) => {
     const planned = planWorkout(program, dayId, date);

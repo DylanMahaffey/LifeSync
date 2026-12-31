@@ -247,8 +247,15 @@ public class AccessibilityTests(Apps apps)
         await HasHeadingAsync(page, "Your workouts");
         await Expect(page.Locator("[aria-current=date] ol")).ToBeVisibleAsync();
         await page.IsAccessibleAsync();
+        await PressAsync(page, "Next day");
+        await page.IsAccessibleAsync(); // With a card in the center that has nothing to press.
+        await page.GetByRole(AriaRole.Link, new() { Name = "View whole week" }).ClickAsync();
+        await HasHeadingAsync(page, "This week");
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Back to today" }).ClickAsync();
+        await HasHeadingAsync(page, "Your workouts");
 
-        await page.GetByRole(AriaRole.Link, new() { Name = "Log a finished workout" }).ClickAsync();
+        await page.Locator("[aria-current=date]").GetByRole(AriaRole.Link, new() { Name = "Log session" }).ClickAsync();
         await HasHeadingAsync(page, "Log a finished workout");
         await PressAsync(page, "Didn't do it: Dips");
         await page.IsAccessibleAsync(); // With fields for one movement, and words for the other.
@@ -264,13 +271,13 @@ public class AccessibilityTests(Apps apps)
         await page.IsAccessibleAsync(); // With every field and button.
         await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
         await HasHeadingAsync(page, "Your workouts");
-        await page.GetByRole(AriaRole.Link, new() { Name = "Begin a different workout" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Start a different session" }).ClickAsync();
         await HasHeadingAsync(page, "Begin a workout");
         await page.IsAccessibleAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
         await HasHeadingAsync(page, "Your workouts");
 
-        await PressAsync(page, "Begin workout");
+        await PressAsync(page, "Start session");
         await HasHeadingAsync(page, "Push A");
         await page.IsAccessibleAsync();
         await PressAsync(page, "Swap movement");
