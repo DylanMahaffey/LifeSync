@@ -49,6 +49,31 @@ namespace Workouts.Data.Migrations
                     b.ToTable("BodyWeights");
                 });
 
+            modelBuilder.Entity("Workouts.Data.ChangedDate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("DayTemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProgramId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DayTemplateId");
+
+                    b.HasIndex("ProgramId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("ChangedDates");
+                });
+
             modelBuilder.Entity("Workouts.Data.DayTemplate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -391,6 +416,20 @@ namespace Workouts.Data.Migrations
                     b.HasOne("Workouts.Data.Person", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Workouts.Data.ChangedDate", b =>
+                {
+                    b.HasOne("Workouts.Data.DayTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("DayTemplateId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Workouts.Data.SavedProgram", null)
+                        .WithMany()
+                        .HasForeignKey("ProgramId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

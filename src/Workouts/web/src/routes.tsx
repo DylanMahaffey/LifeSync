@@ -1,6 +1,7 @@
 import { appRoutes } from "@lifesync/shared/appRoutes";
 import { BeginPage } from "./BeginPage";
 import { CalendarPage } from "./CalendarPage";
+import { ChangeDayPage } from "./ChangeDayPage";
 import { DashboardPage } from "./DashboardPage";
 import { AddDayPage, DeleteDayPage, EditDayPage } from "./dayPages";
 import { loadDay, loadDays, loadMovements } from "./days";
@@ -29,6 +30,7 @@ const app = {
 export const routes = appRoutes(app, [
   { index: true, loader: loadDashboard, Component: DashboardPage },
   { path: "week", loader: loadStart, Component: CalendarPage },
+  { path: "week/:date", loader: loadProgram, Component: ChangeDayPage },
   { path: "program", loader: openCurrentWeek },
   { path: "program/:week", loader: loadSuggestedProgram, Component: ProgramPage },
   { path: "program/:week/delete", loader: loadProgram, Component: DeleteWeekPage },

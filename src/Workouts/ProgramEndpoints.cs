@@ -55,8 +55,15 @@ public static class ProgramEndpoints
         var person = await db.People.AsNoTracking().SingleAsync(person => person.Id == ownerId, cancellationToken);
         var program = await WithContents(programs).SingleOrDefaultAsync(cancellationToken);
         var templates = await LoadTemplatesAsync(db, ownerId, cancellationToken);
-        return program is null ? null : new(program.Id, program.Name, program.IsCurrent, person.UsesKilograms, person.ProgramStart, person.LogsCountFrom, person.SkippedUntil,
-            [.. program.Weeks.Select(week => new WeekDetails(week.Id, [.. DaysOf(week, templates)
+        if (program is null)
+        {
+            return null;
+        }
+
+        var changes = await db.ChangedDates.AsNoTracking().Where(changed => changed.ProgramId == program.Id).OrderBy(changed => changed.Date)
+            .Select(changed => new ChangedDateDetails(changed.Date, changed.DayTemplateId)).ToListAsync(cancellationToken);
+        return new(program.Id, program.Name, program.IsCurrent, person.UsesKilograms, person.ProgramStart, person.LogsCountFrom, person.SkippedUntil,
+            changes, [.. program.Weeks.Select(week => new WeekDetails(week.Id, [.. DaysOf(week, templates)
                 .Select(day => new ProgramDayDetails(day.Weekday, day.DayId, [.. day.Movements.Select(Describe)]))]))]);
     }
 
@@ -272,7 +279,7 @@ public static class ProgramEndpoints
         programs.AsNoTracking().Include(program => program.Weeks.OrderBy(week => week.Id)).SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>The place of the week that this date is in, from 0. findPlace in web/src/program.ts counts the same way.</summary>
-    private static int FindCurrent(Person person, int weeks, DateOnly today)
+    internal static int FindCurrent(Person person, int weeks, DateOnly today)
     {
         var passed = (MondayOf(today).DayNumber - person.ProgramStart.DayNumber) / 7;
         return ((passed % weeks) + weeks) % weeks; // Also right for a start that is still to come.
@@ -286,11 +293,12 @@ public sealed record ProgramDayInput([Required] Guid? DayId);
 /// <summary>
 /// The start is a Monday on which the first week started. It moves when another week becomes the current one. Since is the day
 /// the person switched to the program, or null when they never switched. Both only say something about the current program.
-/// The person skipped every missed session until SkippedUntil, whichever program it was in.
+/// The person skipped every missed session until SkippedUntil, whichever program it was in. The changed dates
+/// replace what the weeks say.
 /// </summary>
 public sealed record ProgramDetails(
     Guid Id, string Name, bool IsCurrent, bool UsesKilograms, DateOnly Start, DateOnly? Since, DateOnly? SkippedUntil,
-    IReadOnlyList<WeekDetails> Weeks);
+    IReadOnlyList<ChangedDateDetails> ChangedDates, IReadOnlyList<WeekDetails> Weeks);
 
 /// <summary>Only has the workout days. The others are rest days.</summary>
 public sealed record WeekDetails(Guid Id, IReadOnlyList<ProgramDayDetails> Days);

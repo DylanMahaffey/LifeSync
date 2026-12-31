@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { card, heading, myProgram, open, press, push, savedWeeks, signedIn } from "./testApp";
 
@@ -47,7 +47,7 @@ test("goes to the days before and after, and says which one it shows", async () 
   turn("Next day", 2);
   expect(title()).toBe("Friday");
   expect(screen.getAllByRole("status").map(({ textContent }) => textContent)).toContain("Friday, Jan 1, 2027: Push A");
-  expect(choices()).toEqual([]); // Nothing to do yet on a future day.
+  expect(choices()).toEqual(["Change this day"]); // Nothing else to do yet on a future day.
 
   turn("Previous day", 4);
   expect(title()).toBe("Monday");
@@ -193,7 +193,7 @@ test("goes on to the new day when a page that was left open is looked at again",
 
   vi.setSystemTime(new Date(2026, 11, 31, 8));
   act(() => { document.dispatchEvent(new Event("visibilitychange")); });
-  expect(title()).toBe("Today, Thursday");
+  await waitFor(() => { expect(title()).toBe("Today, Thursday"); }); // The page may only start listening after it is shown, and then catches up.
   press("Previous day");
   expect(title()).toBe("Wednesday");
 });

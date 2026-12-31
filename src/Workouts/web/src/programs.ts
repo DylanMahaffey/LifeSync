@@ -2,7 +2,7 @@ import { sendJson } from "@lifesync/shared/server";
 import { getOwnJson } from "@lifesync/shared/user";
 import type { LoaderFunctionArgs } from "react-router";
 import { loadDay } from "./days";
-import { writeDate } from "./dates";
+import { describeDate, writeDate } from "./dates";
 import { loadSchedule, saveInTurn, waitForSaves, weekdays } from "./program";
 
 /** What the list shows of a program. */
@@ -34,14 +34,19 @@ export const loadPrograms = ({ context }: LoaderFunctionArgs) => loadAll(context
 export const loadSavedProgram = async ({ context, params }: LoaderFunctionArgs) =>
   (await loadAll(context)).find(({ id }) => id === params["id"]) ?? null;
 
-/** A day template, the names of the days in the current program that it is used on, and the other programs that have it. */
+/**
+ * A day template, the names of the days in the current program that it is used on, the other programs that have it, and
+ * the dates from today on that were changed to it.
+ */
 export async function loadDayInPrograms(args: LoaderFunctionArgs) {
-  const [day, { weeks }, programs] = await Promise.all([loadDay(args), loadSchedule(args.context), loadAll(args.context)]);
+  const [day, { weeks, changedDates }, programs] = await Promise.all([loadDay(args), loadSchedule(args.context), loadAll(args.context)]);
   const usedOn = weeks.flatMap((week, index) => weekdays
     .filter((_, weekday) => day !== null && week.days[weekday]?.dayId === day.id)
     .map((name) => weeks.length > 1 ? `${name} of week ${String(index + 1)}` : name));
   const usedIn = programs.filter(({ isCurrent, dayIds }) => !isCurrent && day !== null && dayIds.includes(day.id)).map(({ name }) => name);
-  return { day, usedOn, usedIn };
+  const today = writeDate(new Date());
+  const changedOn = changedDates.filter(({ date, dayId }) => day !== null && dayId === day.id && date >= today).map(({ date }) => describeDate(date));
+  return { day, usedOn, usedIn, changedOn };
 }
 
 const address = (id: string) => `/api/programs/${encodeURIComponent(id)}`;

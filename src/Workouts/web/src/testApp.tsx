@@ -14,7 +14,7 @@ export const signedOut = () => Response.json({ name: null, username: null });
 interface SavedDay { weekday: number; dayId: string; numbers?: Numbers[] }
 
 /** What the server says about the current program, apart from its weeks. */
-export const myProgram = { id: "p1", name: "My program", isCurrent: true, usesKilograms: false, start: "2026-12-28", since: null as string | null, skippedUntil: null as string | null };
+export const myProgram = { id: "p1", name: "My program", isCurrent: true, usesKilograms: false, start: "2026-12-28", since: null as string | null, skippedUntil: null as string | null, changedDates: [] as { date: string; dayId: string }[] };
 
 /** What the server answers about a program that started on a Monday. The IDs of its weeks are w1, w2 and so on. */
 export const savedWeeks = (start: string, ...weeks: SavedDay[][]) => () =>

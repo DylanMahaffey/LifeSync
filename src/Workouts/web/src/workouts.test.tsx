@@ -716,7 +716,7 @@ test("shows the plan of another date, and keeps what was typed for the first one
   type("Date", "2026-12-28");
   expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Leg day");
   type("Date", "2026-12-29");
-  expect(screen.getByText("Your program has no workout on that day.")).toBeTruthy();
+  expect(screen.getByText("No workout is planned on that day.")).toBeTruthy();
   press("Save workout");
   expect(document.activeElement).toBe(field("Workout"));
   expect(document.getElementById("workout-error")?.textContent).toBe("Choose a workout.");

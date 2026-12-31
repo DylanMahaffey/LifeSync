@@ -34,7 +34,9 @@
     skipped. People go through them one after the other with the plan already there, or skip them all. Someone's first
     program only counts from their first logged workout. The program keeps no older versions, so changing its
     days or its current week can make the app ask about past days that were never planned.
-  - A day that is still to come can be changed for that date alone. The program stays the same.
+  - A day up to a week ahead can be changed for that date alone, to rest or to another template, and back. The program
+    stays the same. The day gets the sets, reps and weights that the program has for that template. Setting other numbers
+    for one date, or swapping two days in one step, isn't possible yet.
   - Progress on one movement, as a list with the best set of each time
   - Body weight
 

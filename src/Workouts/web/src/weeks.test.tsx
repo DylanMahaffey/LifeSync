@@ -266,7 +266,7 @@ test("fills in the workout of the week that a date is in", async () => {
   type("Date", "2026-12-21");
   expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Push A"); // Monday of week 1.
   type("Date", "2026-12-23");
-  expect(screen.getByText("Your program has no workout on that day.")).toBeTruthy();
+  expect(screen.getByText("No workout is planned on that day.")).toBeTruthy();
   type("Date", "2026-12-16"); // The week before the first one is the last one.
   expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Leg day");
 });

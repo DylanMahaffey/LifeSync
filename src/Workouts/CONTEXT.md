@@ -7,6 +7,7 @@ requests and `...Input.cs` for limits.
 |---|---|---|
 | Which address shows which page | `routes.tsx` | [Program.cs](Program.cs) |
 | The start page, its cards and the calendar | `DashboardPage.tsx`, `DayCarousel.tsx`, `CalendarPage.tsx` | |
+| Changing one date, and what is planned on a date | `ChangeDayPage.tsx`, `sessions.ts`, `plannedDayId` in `program.ts` | [ChangedDateEndpoints.cs](ChangedDateEndpoints.cs) |
 | Day templates | `DayForm.tsx`, `dayDraft.ts`, `days.ts`, `dayPages.tsx` | [DayEndpoints.cs](DayEndpoints.cs) |
 | A program's weeks, and which week it is now | `ProgramPage.tsx`, `program.ts` | [ProgramEndpoints.cs](ProgramEndpoints.cs) |
 | Listing, copying and switching programs | `programPages.tsx`, `programs.ts` | [SavedProgramEndpoints.cs](SavedProgramEndpoints.cs) |
@@ -29,11 +30,14 @@ requests and `...Input.cs` for limits.
 
 - **Limits:** the form and the server have the same ones, such as `goal.ts` and `GoalInput.cs`, or `weight.ts` and
   `Weights.cs`.
+- **How many days ahead can be changed:** `daysAround` in `sessions.ts` and [ChangedDateInput.cs](ChangedDateInput.cs).
 - **What people agree to before anything about their body is stored:** `GoalForm.tsx` and `WeightPage.tsx`. Then raise
   the version in [agreement.ts](web/src/agreement.ts) and [Agreement.cs](Agreement.cs).
 
 ## Easy to get wrong
 
+- A date can be changed without its program. To know what is planned on a date, use `findSessions` or `plannedDayId`, and
+  not the weeks of the program.
 - The build makes `wwwroot`. Change `web` instead.
 - Each new address in `routes.tsx` must also be listed in `Program.cs`, and its page in the
   [accessibility tests](../../tests/CONTEXT.md).

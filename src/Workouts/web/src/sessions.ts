@@ -1,7 +1,9 @@
+import { useLocation } from "react-router";
+import { addDays } from "./dates";
 import type { Day } from "./days";
 import { describeNumbers } from "./numbers";
-import { findDay, findPlace, weekdays, type Program } from "./program";
-import type { WorkoutSummary } from "./workouts";
+import { findPlace, plannedDayId, programDayId, weekdays, type Program } from "./program";
+import { planWorkout, type WorkoutSummary } from "./workouts";
 
 /**
  * Whether a date is before the person switched to their current program. Never today, which can be before it for someone who
@@ -14,10 +16,12 @@ export interface DaySessions {
   date: string;
   weekday: string;
   /**
-   * What the current program says for the date, and nothing for a date before the person switched to it. It has no older
-   * versions, so a past date gets what it says now.
+   * What the date was changed to, or else what the current program says for it. Nothing for a date before the person
+   * switched to that program. It has no older versions, so a past date gets what it says now.
    */
   planned: Day | undefined;
+  /** Whether that isn't what the program says. */
+  isChanged: boolean;
   /** The planned movements, such as "Dips: 3 sets of 8". Only the name when nothing was filled in for it. */
   movements: string[];
   /** The finished workouts of the date. */
@@ -27,20 +31,37 @@ export interface DaySessions {
 }
 
 export function findSessions(program: Program, workouts: WorkoutSummary[], date: string, today: string): DaySessions {
-  const place = findPlace(program, date);
-  const day = findDay(program, place);
-  const planned = isBefore(program, date, today) ? undefined : program.days.find(({ id }) => id === day?.dayId);
+  const isEarlier = isBefore(program, date, today);
+  const dayId = plannedDayId(program, date);
+  const planned = isEarlier ? undefined : program.days.find(({ id }) => id === dayId);
   return {
     date,
-    weekday: weekdays[place % 7] ?? "",
+    weekday: weekdays[findPlace(program, date) % 7] ?? "",
     planned,
-    movements: planned?.movements.map((name, index) => {
-      const target = day?.numbers[index];
-      return [name, target && describeNumbers(target, program.usesKilograms)].filter(Boolean).join(": ");
-    }) ?? [],
+    isChanged: !isEarlier && dayId !== programDayId(program, date),
+    movements: (planned && planWorkout(program, planned.id, date))?.movements
+      .map(({ name, plan }) => [name, describeNumbers(plan, program.usesKilograms)].filter(Boolean).join(": ")) ?? [],
     done: workouts.filter((workout) => workout.isFinished && workout.date === date),
     open: workouts.find((workout) => !workout.isFinished && workout.date === date),
   };
+}
+
+/** How many days the start page shows before and after today. The same as in src/Workouts/ChangedDateInput.cs. Change both together. */
+export const daysAround = 7;
+
+/** Whether a date can get another plan than the program has. False for what isn't a date. */
+export const canChange = (date: string, today: string) =>
+  addDays(date, 0) === date && date > today && date <= addDays(today, daysAround);
+
+export const changeAddress = (date: string) => `/week/${date}`;
+
+/** What to give a link to the start page, so that it starts with the card of this date. */
+export const showCard = (card: string, today: string) => ({ card, today });
+
+/** The date of the card to start with. That is today again the next day, because the browser remembers what a link gave. */
+export function useFirstCard(today: string) {
+  const state = useLocation().state as Partial<ReturnType<typeof showCard>> | null;
+  return state?.today === today && state.card ? state.card : today;
 }
 
 /** The page to log a finished workout on, with this date filled in. */

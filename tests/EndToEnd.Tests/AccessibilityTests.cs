@@ -248,7 +248,12 @@ public class AccessibilityTests(Apps apps)
         await Expect(page.Locator("[aria-current=date] ol")).ToBeVisibleAsync();
         await page.IsAccessibleAsync();
         await PressAsync(page, "Next day");
-        await page.IsAccessibleAsync(); // With a card in the center that has nothing to press.
+        await page.IsAccessibleAsync(); // With another card in the center.
+        await page.Locator(".carousel li:not([inert])").GetByRole(AriaRole.Link, new() { Name = "Change this day" }).ClickAsync();
+        await HasHeadingAsync(page, $"Change {DateTime.Today.AddDays(1):dddd, MMMM d, yyyy}");
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Cancel" }).ClickAsync();
+        await HasHeadingAsync(page, "Your workouts");
         await page.GetByRole(AriaRole.Link, new() { Name = "View whole week" }).ClickAsync();
         await HasHeadingAsync(page, "This week");
         await page.IsAccessibleAsync();
