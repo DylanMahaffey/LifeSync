@@ -308,6 +308,20 @@ public class WorkoutsTests(Apps apps)
 
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
         await Expect(Center(page).Locator(".summary")).ToHaveTextAsync("Done: Push A");
+        var today = DateTime.Today.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+        await Expect(page.GetByText($"Best set on {today}: 8 reps at 62.5 lb")).ToBeVisibleAsync();
+        await Apps.FitsPhoneAsync(page);
+        await page.GetByRole(AriaRole.Link, new() { Name = "All movements" }).ClickAsync();
+        await Expect(page.Locator(".cards > li h2")).ToHaveTextAsync(["Test Press", "Test Dips"]);
+        await Apps.FitsPhoneAsync(page);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Test Dips" }).ClickAsync();
+        await Expect(page.GetByText($"Your best set: 12 reps, on {today}")).ToBeVisibleAsync();
+        await Apps.FitsPhoneAsync(page);
+        await page.ReloadAsync(); // The server knows the address.
+        await page.GetByRole(AriaRole.Link, new() { Name = today }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Push A" })).ToBeVisibleAsync();
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Log a session" }).ClickAsync();
         var yesterday = DateTime.Today.AddDays(-1); // Only today has numbers in the program.
         await page.GetByLabel("Date", new() { Exact = true }).FillAsync(yesterday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));

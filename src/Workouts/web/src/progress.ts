@@ -36,5 +36,11 @@ const loadMovement = async (context: Context, id: string) =>
 /** Null when the person never did such a movement. */
 export const loadProgress = ({ context, params }: LoaderFunctionArgs) => loadMovement(context, params["id"] ?? "");
 
+/** What the start page shows: the first movement of the newest finished workout. Null when there is none yet. */
+export async function loadLatestProgress(context: Context) {
+  const latest = (await loadProgressList({ context }))?.movements[0];
+  return latest ? loadMovement(context, latest.id) : null;
+}
+
 /** Such as "8 reps at 135 lb". */
 export const describeSet = ({ set }: TimeDone, usesKilograms: boolean) => describeNumbers({ sets: null, targets: [set] }, usesKilograms);
