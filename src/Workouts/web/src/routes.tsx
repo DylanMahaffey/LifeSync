@@ -8,6 +8,7 @@ import { loadGoal, loadSavedGoal } from "./goal";
 import { GoalForm } from "./GoalForm";
 import { DeleteGoalPage, GoalPage, OwnNumbersPage } from "./goalPages";
 import { LogPage } from "./LogPage";
+import { MissedPage } from "./MissedPage";
 import { NumbersPage } from "./NumbersPage";
 import { loadProgram, openCurrentWeek } from "./program";
 import { DeleteWeekPage, ProgramPage } from "./ProgramPage";
@@ -42,6 +43,7 @@ export const routes = appRoutes(app, [
     children: [
       { path: "days/new", loader: loadDays, Component: AddDayPage },
       { path: "days/:id/edit", loader: loadDay, Component: EditDayPage },
+      { path: "missed", loader: loadStart, Component: MissedPage },
       { path: "workouts/new", loader: loadProgram, Component: AddWorkoutPage },
       { path: "workouts/:id/log", loader: loadOpenWorkout, Component: LogPage },
       { path: "workouts/:id/edit", loader: loadWorkout, Component: EditWorkoutPage },

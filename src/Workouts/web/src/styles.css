@@ -68,7 +68,7 @@ dialog::backdrop { background: #1c2430a6; }
 .ask h2 { margin: 0; }
 .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: .5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
 .choices li { display: grid; margin: 0; }
-.goal { margin: 1rem 0; }
+.goal, .skip-session { margin: 1rem 0; }
 .weight form { margin: 1rem 0; }
 .weights { padding: 0; list-style: none; }
 .weights li { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: 0; }

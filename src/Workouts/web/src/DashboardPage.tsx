@@ -4,6 +4,8 @@ import { Link, useLoaderData } from "react-router";
 import { useToday } from "./dates";
 import { DayCarousel } from "./DayCarousel";
 import { GoalCard } from "./goalPages";
+import { findMissed } from "./missed";
+import { MissedCard } from "./MissedCard";
 import { describeWeek, findDay, findPlace, weekAddress, weekOf } from "./program";
 import { SuggestionPopup } from "./SuggestionPopup";
 import { WeightCard } from "./WeightCard";
@@ -20,15 +22,18 @@ export function DashboardPage() {
   const programAddress = week ? weekAddress(week.id) : "/program";
   const hasWorkouts = weeks.some(({ days }) => days.some(({ dayId }) => dayId !== ""));
   const open = workouts.find(({ isFinished }) => !isFinished);
+  const missed = findMissed(program, workouts, date);
   const isPlanned = Boolean(findDay(program, place)?.dayId);
   const isDone = workouts.some((workout) => workout.isFinished && workout.date === date);
 
   return (
     <Page heading="Your workouts" hasErrors={hasErrors}>
-      {suggestions?.isNew && <SuggestionPopup programName={programName} suggestions={suggestions} />}
+      {/* The missed sessions come first, because filling them in can change what is suggested. */}
+      {suggestions?.isNew && missed.length === 0 && <SuggestionPopup programName={programName} suggestions={suggestions} />}
       {hasWorkouts ? (
         <>
           <p>{describeWeek(program, date)}</p>
+          {missed.length > 0 && <MissedCard missed={missed} />}
           <DayCarousel key={date} program={program} workouts={workouts} today={date} />
         </>
       ) : (

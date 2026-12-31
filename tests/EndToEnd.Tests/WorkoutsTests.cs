@@ -448,6 +448,51 @@ public class WorkoutsTests(Apps apps)
     }
 
     [Fact]
+    public async Task Someone_fills_in_missed_sessions_on_a_phone()
+    {
+        static string Heading(int daysAgo) =>
+            $"Missed session: {DateTime.Today.AddDays(-daysAgo).ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture)}";
+
+        var page = await apps.NewPageAsync(phone: true);
+        await apps.SignInWithFullWeekAsync(page);
+        await page.GotoAsync(apps.WorkoutsUrl);
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Fill them in" })).ToBeHiddenAsync(); // Their program is new.
+
+        await page.GotoAsync($"{apps.WorkoutsUrl}/workouts/new?date={DateTime.Today.AddDays(-4):yyyy-MM-dd}");
+        await page.GetByLabel("Set 1: reps").First.FillAsync("5");
+        await PressAsync(page, "Didn't do it: Test Dips");
+        await PressAsync(page, "Save workout");
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Change workout" })).ToBeVisibleAsync();
+
+        await page.GotoAsync(apps.WorkoutsUrl);
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "3 sessions without a log" })).ToBeVisibleAsync();
+        await Apps.FitsPhoneAsync(page);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Fill them in" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = Heading(3) })).ToBeFocusedAsync();
+        await Apps.FitsPhoneAsync(page);
+        await page.GetByLabel("Set 1: reps").First.FillAsync("6");
+        await PressAsync(page, "Didn't do it: Test Dips");
+        await PressAsync(page, "Save workout");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = Heading(2) })).ToBeFocusedAsync();
+        await Expect(page.GetByLabel("Set 1: reps").First).ToHaveValueAsync(""); // Nothing stays from the day before.
+        await PressAsync(page, "Skip");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = Heading(1) })).ToBeFocusedAsync();
+
+        // Leaving loses nothing, and the last one leads back to the start page.
+        await page.GetByRole(AriaRole.Link, new() { Name = "Finish later" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "1 session without a log" })).ToBeVisibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Fill it in" }).ClickAsync();
+        await PressAsync(page, "Skip");
+        await Expect(Dashboard(page)).ToBeFocusedAsync();
+        await page.ReloadAsync();
+        await Expect(Dashboard(page)).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Fill it in" })).ToBeHiddenAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Past workouts" }).ClickAsync();
+        await Expect(page.Locator(".cards > li")).ToHaveCountAsync(2);
+    }
+
+    [Fact]
     public async Task Someone_gets_suggestions_after_their_program_on_a_phone()
     {
         var page = await apps.NewPageAsync(phone: true);
@@ -456,6 +501,9 @@ public class WorkoutsTests(Apps apps)
 
         await page.GotoAsync(apps.WorkoutsUrl);
         var popup = page.GetByRole(AriaRole.Dialog, new() { Name = "Congrats on a great program!" });
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "12 sessions without a log" })).ToBeVisibleAsync();
+        await Expect(popup).ToBeHiddenAsync(); // The missed sessions come first.
+        await PressAsync(page, "Skip all");
         await Expect(popup).ToBeVisibleAsync();
         await Expect(popup.GetByRole(AriaRole.Button, new() { Name = "See suggestions" })).ToBeFocusedAsync();
         await Apps.FitsPhoneAsync(page);

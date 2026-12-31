@@ -1,7 +1,9 @@
 import { sendJson } from "@lifesync/shared/server";
 import { getOwnJson } from "@lifesync/shared/user";
 import { redirect, type LoaderFunctionArgs } from "react-router";
+import { addDays } from "./dates";
 import { loadGoal } from "./goal";
+import { draftNew, draftPlanned, type LogDraft } from "./logging";
 import { noNumbers, type Numbers, type Target } from "./numbers";
 import { findDay, findPlace, loadProgram, loadSchedule, type Program } from "./program";
 import { loadSuggestions } from "./suggestions";
@@ -108,3 +110,32 @@ export function planWorkout(program: Program, dayId: string, date: string): Work
 }
 
 export const emptyWorkout = (date: string): WorkoutContent => ({ date, title: "Workout", isFinished: false, movements: [] });
+
+/** A workout as it is being filled in. */
+export interface WorkoutDraft {
+  title: string;
+  movements: LogDraft[];
+}
+
+/**
+ * What the form for a finished workout can fill in: each day of the program, each day template, and an empty workout. The
+ * templates get the numbers of this date.
+ */
+export function draftWorkouts(program: Program, date: string) {
+  const workouts: Record<string, WorkoutDraft> = { empty: { title: emptyWorkout("").title, movements: [draftNew()] } };
+  const addDraft = (key: string, dayId: string, plannedOn: string) => {
+    const planned = planWorkout(program, dayId, plannedOn);
+    if (planned) {
+      workouts[key] = { title: planned.title, movements: planned.movements.map(draftPlanned) };
+    }
+  };
+  const keyOf = (place: number) => `place-${String(place)}`;
+  program.weeks.flatMap(({ days }) => days).forEach(({ dayId }, place) => { addDraft(keyOf(place), dayId, addDays(program.start, place)); });
+  program.days.forEach(({ id }) => { addDraft(id, id, date); });
+  const hasDays = program.days.length > 0;
+  return {
+    workouts,
+    findKey: (day: string) => hasDays ? keyOf(findPlace(program, day)) : "empty",
+    choices: hasDays ? { ...Object.fromEntries(program.days.map(({ id, title }) => [id, title])), empty: "Empty workout" } : undefined,
+  };
+}

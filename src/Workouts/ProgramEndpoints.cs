@@ -55,7 +55,7 @@ public static class ProgramEndpoints
         var person = await db.People.AsNoTracking().SingleAsync(person => person.Id == ownerId, cancellationToken);
         var program = await WithContents(programs).SingleOrDefaultAsync(cancellationToken);
         var templates = await LoadTemplatesAsync(db, ownerId, cancellationToken);
-        return program is null ? null : new(program.Id, program.Name, program.IsCurrent, person.UsesKilograms, person.ProgramStart, person.LogsCountFrom,
+        return program is null ? null : new(program.Id, program.Name, program.IsCurrent, person.UsesKilograms, person.ProgramStart, person.LogsCountFrom, person.SkippedUntil,
             [.. program.Weeks.Select(week => new WeekDetails(week.Id, [.. DaysOf(week, templates)
                 .Select(day => new ProgramDayDetails(day.Weekday, day.DayId, [.. day.Movements.Select(Describe)]))]))]);
     }
@@ -286,9 +286,11 @@ public sealed record ProgramDayInput([Required] Guid? DayId);
 /// <summary>
 /// The start is a Monday on which the first week started. It moves when another week becomes the current one. Since is the day
 /// the person switched to the program, or null when they never switched. Both only say something about the current program.
+/// The person skipped every missed session until SkippedUntil, whichever program it was in.
 /// </summary>
 public sealed record ProgramDetails(
-    Guid Id, string Name, bool IsCurrent, bool UsesKilograms, DateOnly Start, DateOnly? Since, IReadOnlyList<WeekDetails> Weeks);
+    Guid Id, string Name, bool IsCurrent, bool UsesKilograms, DateOnly Start, DateOnly? Since, DateOnly? SkippedUntil,
+    IReadOnlyList<WeekDetails> Weeks);
 
 /// <summary>Only has the workout days. The others are rest days.</summary>
 public sealed record WeekDetails(Guid Id, IReadOnlyList<ProgramDayDetails> Days);
