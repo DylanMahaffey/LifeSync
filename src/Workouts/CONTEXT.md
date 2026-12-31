@@ -1,0 +1,38 @@
+# Workout app: a .NET server, with React pages in `web`
+
+What it should do is in the [roadmap](../../docs/roadmap.md#workouts). On the server, each area has `...Endpoints.cs` for
+requests and `...Input.cs` for limits.
+
+| To change | Pages, in [web/src](web/src) | Server |
+|---|---|---|
+| Which address shows which page | `routes.tsx` | [Program.cs](Program.cs) |
+| The start page, its cards and the calendar | `DashboardPage.tsx`, `DayCarousel.tsx`, `CalendarPage.tsx` | |
+| Day templates | `DayForm.tsx`, `dayDraft.ts`, `dayPages.tsx` | [DayEndpoints.cs](DayEndpoints.cs) |
+| A program's weeks, and which week it is now | `ProgramPage.tsx`, `program.ts` | [ProgramEndpoints.cs](ProgramEndpoints.cs) |
+| Listing, copying and switching programs | `programPages.tsx`, `programs.ts` | [SavedProgramEndpoints.cs](SavedProgramEndpoints.cs) |
+| Sets, reps and weights | `NumbersPage.tsx`, `numbers.ts` | [NumbersInput.cs](NumbersInput.cs) |
+| Which workouts someone can begin | `BeginPage.tsx`, `planWorkout` in `workouts.ts` | |
+| Logging set by set | `LogPage.tsx`, `logging.ts` | [WorkoutEndpoints.cs](WorkoutEndpoints.cs) |
+| Logging afterwards, correcting, showing | `WorkoutForm.tsx`, `workoutPages.tsx` | [WorkoutInput.cs](WorkoutInput.cs) |
+| Missed sessions | `missed.ts`, `MissedCard.tsx`, `MissedPage.tsx` | [MissedEndpoints.cs](MissedEndpoints.cs) |
+| The plus or minus after a program | `SuggestionMark.tsx`, `SuggestionPopup.tsx` | Rules in [Progression.cs](Progression.cs), when a program is finished in [Rounds.cs](Rounds.cs), logs in [SuggestionEndpoints.cs](SuggestionEndpoints.cs) |
+| Goals | `GoalForm.tsx`, `goal.ts`, `goalPages.tsx` | [GoalEndpoints.cs](GoalEndpoints.cs) |
+| Calories and protein | | [Nutrition.cs](Nutrition.cs), after [decision 13](../../docs/decisions/0013-calories-and-protein.md) |
+| Body weight | `WeightCard.tsx`, `WeightPage.tsx`, `weight.ts` | [WeightEndpoints.cs](WeightEndpoints.cs) |
+| Suggested movements | `movements.ts`, `MovementField.tsx` | |
+| What is stored | | [Data](Data), then [add a migration](../../docs/reference/database.md) |
+
+**Tests:** pages next to their file, the server in [tests/Workouts.Tests](../../tests/Workouts.Tests), and
+`WorkoutsTests.cs` in the browser tests.
+
+## Change these together
+
+- **Limits:** the form and the server have the same ones, such as `goal.ts` and `GoalInput.cs`.
+- **What people agree to before anything about their body is stored:** `GoalForm.tsx` and `WeightPage.tsx`. Then raise
+  the version in [agreement.ts](web/src/agreement.ts) and [Agreement.cs](Agreement.cs).
+
+## Easy to get wrong
+
+- The build makes `wwwroot`. Change `web` instead.
+- Each new address in `routes.tsx` must also be listed in `Program.cs`.
+- `web/src/movements.json` is made by a script. Search it instead of reading it whole.

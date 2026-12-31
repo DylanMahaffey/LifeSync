@@ -150,12 +150,7 @@ scope and audience for it so that a token for one service isn't accepted by anot
 
 ## Change the database
 
-    dotnet tool restore
-    dotnet ef migrations add <Name> --project src/LoginServer --output-dir Data/Migrations
-
-For another app's database, use its folder, such as `--project src/Recipes`. Each app has its own database on the same PostgreSQL server.
-
-Set `ASPNETCORE_ENVIRONMENT=Development` first. Development applies migrations at startup; elsewhere, apply them when deploying.
+See [docs/reference/database.md](docs/reference/database.md).
 
 ## Before production
 
