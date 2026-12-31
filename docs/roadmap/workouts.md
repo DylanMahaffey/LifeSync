@@ -37,7 +37,9 @@
   - A day up to a week ahead can be changed for that date alone, to rest or to another template, and back. The program
     stays the same. The day gets the sets, reps and weights that the program has for that template. Setting other numbers
     for one date, or swapping two days in one step, isn't possible yet.
-  - Progress on one movement, as a list with the best set of each time
+  - Progress on one movement, as a list with the best set of each time: the heaviest one, then the one with the most reps
+    or the longest time. The start page shows the last two times of the first movement of the newest finished session. It
+    only shows numbers, without judging them. A chart comes with the [styling](styling.md).
   - Body weight
 
 It is built in this order, and the details of each step are settled when it starts:

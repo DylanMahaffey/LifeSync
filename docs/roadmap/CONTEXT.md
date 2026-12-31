@@ -12,8 +12,9 @@ plan one week or more that repeat, with sets, reps and weights, and log their wo
 else than planned. They can keep several programs and switch between them. After the last week of a program, their logs
 say which movements are ready for more, and which need less. They can set a goal, which gives them calories and
 protein, and log their weight. The start page shows the days around today as cards, and asks about missed sessions. A
-day that is still to come can be changed without changing the program. The rest of the dashboard comes next: progress on
-one movement. The recipe app is built, apart from the meal plan for the week and logging what was eaten.
+day that is still to come can be changed without changing the program. People also see their progress: the best set of
+each time that they did a movement. That was the last planned step of this first version. The recipe app is
+built, apart from the meal plan for the week and logging what was eaten.
 
 **The order:**
 
