@@ -23,6 +23,9 @@ export const checkDate = (date: string, today: string) =>
     : date < firstDate ? "Choose a date from January 1, 2000 on."
     : null);
 
+/** Whether something could be logged for what an address says is a date. False for a day that doesn't exist. */
+export const isPastDate = (date: string, today: string) => addDays(date, 0) === date && checkDate(date, today) === null;
+
 /** The Monday of the week that a date is in. */
 export const mondayOf = (date: string) => addDays(date, -((readDate(date).getDay() + 6) % 7));
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { vi } from "vitest";
 import type { Numbers } from "./numbers";
@@ -14,7 +14,7 @@ export const signedOut = () => Response.json({ name: null, username: null });
 interface SavedDay { weekday: number; dayId: string; numbers?: Numbers[] }
 
 /** What the server says about the current program, apart from its weeks. */
-export const myProgram = { id: "p1", name: "My program", isCurrent: true, usesKilograms: false, start: "2026-12-28" };
+export const myProgram = { id: "p1", name: "My program", isCurrent: true, usesKilograms: false, start: "2026-12-28", since: null as string | null };
 
 /** What the server answers about a program that started on a Monday. The IDs of its weeks are w1, w2 and so on. */
 export const savedWeeks = (start: string, ...weeks: SavedDay[][]) => () =>
@@ -43,6 +43,9 @@ export const heading = (name: string) => screen.findByRole("heading", { level: 1
 export const press = (name: string) => { fireEvent.click(screen.getByRole("button", { name })); };
 export const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 export const type = (label: string, value: string) => { fireEvent.change(field(label), { target: { value } }); };
+
+/** The card in the center of the start page. The others can't be used. */
+export const card = () => within(document.querySelector<HTMLElement>(".carousel > ol > li:not([inert])") as HTMLElement);
 
 /** What was sent to be added each time, with the ID that the page made for it. */
 export const added = () => vi.mocked(fetch).mock.calls.filter(([, request]) => request?.method === "POST")

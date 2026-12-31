@@ -104,12 +104,14 @@ public class SavedProgramTests(WorkoutsFactory app) : IClassFixture<WorkoutsFact
         var cut = await AddedAsync(http, "Cut", first.Id);
         first = await http.GetProgramAsync();
         await SetWeekAsync(http, first.Weeks[1].Id);
-        Assert.Equal(ThisMonday.AddDays(-7), (await http.GetProgramAsync()).Start);
+        first = await http.GetProgramAsync();
+        Assert.Equal((ThisMonday.AddDays(-7), (DateOnly?)null), (first.Start, first.Since)); // They never switched.
 
         var started = await (await SwitchAsync(http, cut.Id)).Content.ReadFromJsonAsync<SavedWeek>();
         Assert.Equal(cut.Weeks[0].Id, started!.Id);
         var current = await http.GetProgramAsync();
         Assert.Equal((cut.Id, true, ThisMonday), (current.Id, current.IsCurrent, current.Start));
+        Assert.Equal(WeekTests.Today, current.Since);
         Assert.Equal([false, true], (await ListAsync(http)).Select(program => program.IsCurrent));
         Assert.Equal(first.Weeks.Select(week => week.Id), (await OpenAsync(http, first.Weeks[0].Id)).Weeks.Select(week => week.Id));
 

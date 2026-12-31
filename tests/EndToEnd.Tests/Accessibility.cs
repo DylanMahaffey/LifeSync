@@ -43,10 +43,10 @@ public static class Accessibility
         }
         """;
 
-    // Behind an open popup, nothing can be reached. That is how it should be.
+    // Behind an open popup and in an inert part of the page, nothing can be reached. That is how it should be.
     private const string Controls = """
-        [...(document.querySelector("dialog:modal") ?? document).querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea")]
-            .filter(control => control.checkVisibility())
+        [...(document.querySelector("dialog:modal") ?? document).querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea, [tabindex='0']")]
+            .filter(control => control.checkVisibility() && !control.closest("[inert]"))
         """;
 
     // How often Tab is pressed to pass every control. A date takes 4 times: month, day, year and calendar.

@@ -9,7 +9,8 @@ and the WCAG guidelines are enough. See [Styling](#styling).
 plan one week or more that repeat, with sets, reps and weights, and log their workouts, also when they do something
 else than planned. They can keep several programs and switch between them. After the last week of a program, their logs
 say which movements are ready for more, and which need less. They can set a goal, which gives them calories and
-protein, and log their weight. The dashboard comes next. The recipe app is built, apart from the meal plan for the week.
+protein, and log their weight. The start page shows the days around today as cards. The rest of the dashboard comes next:
+filling in missed sessions. The recipe app is built, apart from the meal plan for the week.
 
 **The order:**
 
@@ -84,14 +85,21 @@ protein, and log their weight. The dashboard comes next. The recipe app is built
 - **Body weight**, for those who want it, on any day, with or without a goal. The start page asks for it until it is there
   for today, and compares this week's average with last week's, because single days differ. There are no streaks, warnings
   or judgments about it. People agree to what is stored first, and can delete all of it at once.
-- **A dashboard** with today's workout, this week, progress on one movement, body weight, and recent workouts
+- **A dashboard** as the start page, for the current program:
+  - Cards for the days around today, with today in the center. People start, log, view or correct a session there, and can
+    open the whole week as a calendar.
+  - Missed sessions: it asks once about planned days without a log, up to two weeks back. People can fill them in one
+    after the other with the plan already there, or skip them.
+  - A day that is still to come can be changed for that date alone. The program stays the same.
+  - Progress on one movement, as a list with the best set of each time
+  - Body weight
 
 It is built in this order, and the details of each step are settled when it starts:
 
 1. Share the recipe app's server code that every app needs
 2. Share its React code in the same way
 3. An empty workout app that people can sign in to
-4. Day templates, then the program for one week that they are used in. That week is the start page, with today marked.
+4. Day templates, then the program for one week that they are used in. That week was the start page at first.
 5. Sets, reps and weights in the program
 6. Logging: first the workout that was planned, during it or afterwards. Then swapping and adding movements, doing
    another day or an empty workout, and seeing what was done last time. Using the app for real workouts then shows what
@@ -99,7 +107,8 @@ It is built in this order, and the details of each step are settled when it star
 7. Several weeks in a program, then several programs to switch between
 8. Progression, which needs logs to work from
 9. A goal with calories and protein, then body weight
-10. The dashboard
+10. The dashboard: first the cards and the whole week, then missed sessions, then changing one date, and then progress on
+    one movement
 
 **Target**
 
