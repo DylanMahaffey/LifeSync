@@ -7,7 +7,7 @@ A central login for several web apps, and later their mobile apps. Back-end serv
 | To... | See |
 |---|---|
 | Find where something is, and the working rules | [AGENTS.md](AGENTS.md) |
-| See what is planned, and what is built | [Roadmap](docs/roadmap.md) |
+| See what is planned, and what is built | [Roadmap](docs/roadmap/CONTEXT.md) |
 | Know why it is built this way | [Decisions](docs/decisions/README.md) |
 | Change a database | [Database](docs/reference/database.md) |
 | Add an app | [Add an app](docs/reference/add-an-app.md) |

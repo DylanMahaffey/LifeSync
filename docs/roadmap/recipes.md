@@ -1,0 +1,27 @@
+# Recipes
+
+## First version
+
+- A landing page that asks people to sign in
+- A dashboard for people who are signed in
+- Add, edit and delete recipes. Each one can have tags, such as "Baking" or "Italian". Common ones are suggested, and
+  people can make up their own.
+- Search your own recipes by title, one ingredient and tags
+- Scale a recipe to a number of people, or to the amount you have of one ingredient. The number of servings is
+  optional, and a recipe without it, or without any exact amounts, can't be scaled.
+- The calories, protein, carbs and fat of one serving, for those who want them. They are typed in, or calculated from the
+  ingredients with imported food data. That needs a weight for every ingredient that isn't optional.
+- Link an ingredient to another of your own recipes, such as a pizza dough. A recipe can't use itself, also not through
+  other recipes. Calculated macros count it by servings instead of by weight, and follow changes to the other recipe.
+- Plan the week's meals, so that the calendar can show them. This comes after the first version of the calendar.
+- Log what was really eaten, also when eating out, with its calories and protein. A planned meal should take one press.
+  Trainers need this to see a client's week. Whether it belongs in this app or the workout app is decided when it starts.
+
+## Target
+
+- Private or public recipes
+- Public recipes can be viewed without signing in
+- Other users can search public recipes in the same ways, like or dislike them, and comment on them
+- Creators that people can follow, and later subscribe to. See [Trainers and creators](trainers-and-creators.md).
+- Shopping lists that leave out what is already in the pantry
+- Suggestions on whether the planned meals fit the goal set in the workout app

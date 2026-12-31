@@ -1,6 +1,6 @@
 # Workout app: a .NET server, with React pages in `web`
 
-What it should do is in the [roadmap](../../docs/roadmap.md#workouts). On the server, each area has `...Endpoints.cs` for
+What it should do is in the [roadmap](../../docs/roadmap/workouts.md). On the server, each area has `...Endpoints.cs` for
 requests and `...Input.cs` for limits.
 
 | To change | Pages, in [web/src](web/src) | Server |
