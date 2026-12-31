@@ -5,8 +5,7 @@ namespace EndToEnd.Tests;
 
 /// <summary>
 /// Loses the server's answer after something was saved, as a bad connection does. Saving again must not add it twice, and
-/// must keep what was corrected in between. Add everything here that people can add. Goals aren't here: there is only ever
-/// one, but saving it again says that it was changed somewhere else.
+/// must keep what was corrected in between. Add everything here that people can add.
 /// </summary>
 public class LostAnswerTests(Apps apps)
 {
@@ -96,6 +95,32 @@ public class LostAnswerTests(Apps apps)
         await Expect(page.GetByText("Saved for")).ToBeVisibleAsync();
         await Expect(page.GetByText("178 lb").First).ToBeVisibleAsync();
         await Expect(page.GetByText("187 lb")).ToBeHiddenAsync();
+    }
+
+    /// <summary>There is only ever one goal, so this checks that saving it again isn't mistaken for a change somewhere else.</summary>
+    [Fact]
+    public async Task Workout_goals_can_be_saved_again()
+    {
+        var page = await apps.NewPageAsync();
+        await apps.SignInToWorkoutsAsync(page);
+        await page.GotoAsync($"{apps.WorkoutsUrl}/goal/edit?goal=LoseWeight");
+        await Apps.FillInGoalAsync(page);
+        await LoseAnswerAsync(page, "**/api/goal", "Save goal");
+        await PressAsync(page, "Save goal");
+        await Expect(Heading(page, "Your goal: Lose weight")).ToBeVisibleAsync();
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Change your goal" }).ClickAsync();
+        await page.GetByLabel("Goal", new() { Exact = true }).SelectOptionAsync("BuildMuscle");
+        await page.GetByLabel("I'm 18 or older").CheckAsync();
+        await LoseAnswerAsync(page, "**/api/goal", "Save goal");
+        await PressAsync(page, "Save goal");
+        await Expect(Heading(page, "Your goal: Build muscle")).ToBeVisibleAsync();
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Change the numbers" }).ClickAsync();
+        await page.GetByLabel("Calories a day").FillAsync("2000");
+        await LoseAnswerAsync(page, "**/api/goal/numbers", "Save numbers");
+        await PressAsync(page, "Save numbers");
+        await Expect(Heading(page, "2,000 calories a day")).ToBeVisibleAsync();
     }
 
     [Fact]
