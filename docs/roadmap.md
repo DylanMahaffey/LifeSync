@@ -29,7 +29,7 @@ protein, and log their weight. The dashboard comes next. The recipe app is built
 | App | Status |
 |---|---|
 | Login server | Built |
-| Recipes | Built, apart from the meal plan for the week |
+| Recipes | Built, apart from the meal plan for the week and logging what was eaten, which may go into the workout app |
 | Workouts | Being built |
 | Calendar | Not started. It comes after the first version of workouts. |
 | AI interface | Not started. It comes after deployment. |
@@ -192,9 +192,9 @@ decided together when it starts:
 
 ## Needed along the way
 
-- **Before storing height, weight or anything else about someone's body or health:** the person agrees to terms that say
-  what is stored, what for, and who can see it. Nothing of it is required, and people can delete it. Sharing it with a
-  trainer needs its own consent.
+- **Before storing height, weight, what someone eats, or anything else about their body or health:** the person agrees to
+  terms that say what is stored, what for, and who can see it. Nothing of it is required, and people can delete it.
+  Sharing it with a trainer needs its own consent.
 - **Before the AI interface and the calendar:** tokens that work for only one service. See
   [decision 5](decisions/0005-short-lived-tokens.md).
 - **Before public recipes and comments:** a way to report and remove content.
