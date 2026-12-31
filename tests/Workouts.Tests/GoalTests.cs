@@ -189,9 +189,67 @@ public class GoalTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     {
         var http = app.SignedIn();
         var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => SaveAsync(http)));
-        Assert.Single(answers, answer => answer.StatusCode is HttpStatusCode.OK);
-        Assert.Equal(4, answers.Count(answer => answer.StatusCode is HttpStatusCode.Conflict));
-        Assert.NotNull((await GetAsync(http)).Goal);
+        Assert.All(answers, answer => Assert.Equal(HttpStatusCode.OK, answer.StatusCode));
+        var goals = await Task.WhenAll(answers.Select(answer => answer.Content.ReadFromJsonAsync<GoalDetails>(TestContext.Current.CancellationToken)));
+        Assert.Single(goals.Distinct()); // Only the first one saved anything.
+        Assert.Equal(goals[0], (await GetAsync(http)).Goal);
+    }
+
+    [Fact]
+    public async Task Saving_again_after_a_lost_answer_changes_nothing()
+    {
+        var http = app.SignedIn();
+        async Task<GoalDetails> SaveTwiceAsync(Func<Task<HttpResponseMessage>> save)
+        {
+            (await save()).EnsureSuccessStatusCode();
+            var saved = (await GetAsync(http)).Goal!;
+            var again = await save();
+            Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+            Assert.Equal(saved, await again.Content.ReadFromJsonAsync<GoalDetails>(TestContext.Current.CancellationToken));
+            Assert.Equal(saved, (await GetAsync(http)).Goal); // Also has the same version.
+            return saved;
+        }
+
+        var added = await SaveTwiceAsync(() => SaveAsync(http));
+        var changed = await SaveTwiceAsync(() => SaveAsync(http, ("weight", 170), ("agreedTo", null), ("updatedAtUtc", added.UpdatedAtUtc)));
+        Assert.Equal(170, changed.Weight);
+        var chosen = await SaveTwiceAsync(() => SaveNumbersAsync(http, changed.UpdatedAtUtc, 2000, 100, 150));
+        Assert.Equal(new OwnNumbersInput(2000, 100, 150), chosen.Own);
+    }
+
+    [Fact]
+    public async Task An_older_page_can_ask_for_the_calculated_numbers_that_are_already_there()
+    {
+        var http = app.SignedIn();
+        (await SaveAsync(http)).EnsureSuccessStatusCode();
+        var opened = (await GetAsync(http)).Goal!.UpdatedAtUtc;
+        (await ChangeAsync(http, ("weight", 170))).EnsureSuccessStatusCode();
+        var changed = (await GetAsync(http)).Goal;
+
+        (await SaveNumbersAsync(http, opened, null)).EnsureSuccessStatusCode();
+        Assert.Equal(changed, (await GetAsync(http)).Goal); // Keeps the other change.
+    }
+
+    public static TheoryData<string, object?> OtherAnswers => new()
+    {
+        { "kind", "LoseFatBuildMuscle" }, { "pace", "Standard" }, { "birthYear", 1990 }, { "height", 180 }, { "weight", 170 },
+        { "inKilograms", true }, { "activity", "High" }, { "formula", "Average" },
+    };
+
+    [Theory]
+    [MemberData(nameof(OtherAnswers))]
+    public async Task An_older_page_with_any_other_answer_is_refused(string name, object? value)
+    {
+        var http = app.SignedIn();
+        (await SaveAsync(http)).EnsureSuccessStatusCode();
+        var opened = (await GetAsync(http)).Goal!.UpdatedAtUtc;
+        (await ChangeAsync(http)).EnsureSuccessStatusCode(); // The same answers, but a newer version.
+        var saved = (await GetAsync(http)).Goal;
+
+        (string, JsonNode?)[] Other() => [("pace", name is "kind" ? null : "Gentle"), (name, JsonValue.Create(value))];
+        Assert.Equal(HttpStatusCode.Conflict, (await SaveAsync(http, Other())).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SaveAsync(http, [.. Other(), ("agreedTo", null), ("updatedAtUtc", opened)])).StatusCode);
+        Assert.Equal(saved, (await GetAsync(http)).Goal);
     }
 
     [Fact]
@@ -204,6 +262,7 @@ public class GoalTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
 
         Assert.Equal(HttpStatusCode.Conflict, (await SaveAsync(http, ("agreedTo", null), ("updatedAtUtc", opened))).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await SaveNumbersAsync(http, opened, 1800)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SaveNumbersAsync(http, opened, 2000, 100, 150)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await SaveAsync(http)).StatusCode); // A page for a new goal.
         Assert.Equal(2000, (await GetAsync(http)).Goal!.Own.Calories);
     }

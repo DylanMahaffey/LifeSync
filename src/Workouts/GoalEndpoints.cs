@@ -37,7 +37,8 @@ public static class GoalEndpoints
 
     /// <summary>
     /// Saves the answers, and goes back to the calculated numbers. A page that was opened before the last change can't undo
-    /// it, and can't bring back a deleted goal, because that needs a new agreement.
+    /// it, and can't bring back a deleted goal, because that needs a new agreement. When it sends what is already there,
+    /// it is their own change: the answer got lost, and they tried again. Then nothing is saved, also no new agreement.
     /// </summary>
     private static async Task<Results<Ok<GoalDetails>, NotFound, Conflict, ValidationProblem>> SaveAsync(
         GoalInput input, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
@@ -46,34 +47,39 @@ public static class GoalEndpoints
         var person = await db.LockPersonAsync(user.GetId(), cancellationToken); // So that they never get two.
         var goal = await db.Goals.SingleOrDefaultAsync(goal => goal.OwnerId == person.Id, cancellationToken);
         var now = Versions.Now();
-        if (goal is not null)
+        var isOlderPage = goal is not null && goal.UpdatedAtUtc != input.UpdatedAtUtc?.UtcDateTime;
+        if (goal is null)
         {
-            if (goal.UpdatedAtUtc != input.UpdatedAtUtc?.UtcDateTime)
+            if (input.AgreedTo is not { } agreement)
             {
-                return TypedResults.Conflict();
+                return TypedResults.NotFound();
             }
-        }
-        else if (input.AgreedTo is { } agreement)
-        {
+
             goal = new() { Id = Guid.CreateVersion7(), OwnerId = person.Id, AgreedTo = agreement, AgreedAtUtc = now };
             db.Add(goal);
             person.AgreeToWeights(agreement, now); // The same text also says that their weights are stored.
-        }
-        else
-        {
-            return TypedResults.NotFound();
         }
 
         (goal.Kind, goal.Pace, goal.Activity, goal.Formula) = (input.Kind!.Value, input.Pace, input.Activity!.Value, input.Formula!.Value);
         (goal.BirthYear, goal.Height, goal.Weight, goal.InKilograms) =
             (input.BirthYear!.Value, input.Height!.Value, input.Weight!.Value, input.InKilograms!.Value);
         (goal.OwnCalories, goal.OwnProteinFrom, goal.OwnProteinTo) = (null, null, null);
+        if (isOlderPage)
+        {
+            return db.ChangeTracker.HasChanges() ? TypedResults.Conflict() : TypedResults.Ok(Describe(goal));
+        }
+
         goal.UpdatedAtUtc = now;
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.Ok(Describe(goal));
     }
 
+    /// <summary>
+    /// Saves someone's own numbers. When an older page sends what is already there, nothing is saved. Mostly the answer got
+    /// lost and they tried again, but the answers may also have changed somewhere else. That loses nothing, and the next page
+    /// shows the new ones.
+    /// </summary>
     private static async Task<Results<Ok<GoalDetails>, NotFound, Conflict, ValidationProblem>> SaveNumbersAsync(
         OwnNumbersEdit edit, ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
@@ -84,12 +90,13 @@ public static class GoalEndpoints
             return TypedResults.NotFound();
         }
 
+        var numbers = edit.Numbers!;
         if (goal.UpdatedAtUtc != edit.UpdatedAtUtc!.Value.UtcDateTime)
         {
-            return TypedResults.Conflict();
+            var saved = Describe(goal);
+            return saved.Own == numbers ? TypedResults.Ok(saved) : TypedResults.Conflict();
         }
 
-        var numbers = edit.Numbers!;
         var lowest = Nutrition.LowestCalories(goal.Formula);
         if (numbers.Calories < lowest)
         {
