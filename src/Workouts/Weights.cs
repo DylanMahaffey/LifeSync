@@ -7,6 +7,11 @@ internal static class Weights
 
     public static decimal ToKilograms(decimal weight, bool inKilograms) => inKilograms ? weight : weight * KilogramsPerPound;
 
+    /// <summary>A weight in the unit that someone uses, as the pages show it. The same as convertWeight in web/src/numbers.ts. Change both together.</summary>
+    public static decimal Show(decimal weight, bool inKilograms, bool usesKilograms) =>
+        inKilograms == usesKilograms ? weight
+        : decimal.Round(usesKilograms ? weight * KilogramsPerPound : weight / KilogramsPerPound, 1, MidpointRounding.AwayFromZero);
+
     /// <summary>Whether a weight has up to 2 decimals. The same as in web/src/numbers.ts. Change both together.</summary>
     public static bool HasFewDecimals(decimal weight) => decimal.Round(weight, 2) == weight;
 

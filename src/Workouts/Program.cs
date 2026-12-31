@@ -28,6 +28,7 @@ app.MapDays();
 app.MapGoal();
 app.MapMissed();
 app.MapProgram();
+app.MapProgress();
 app.MapSavedPrograms();
 app.MapSuggestions();
 app.MapWeights();
