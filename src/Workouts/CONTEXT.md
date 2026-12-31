@@ -7,7 +7,7 @@ requests and `...Input.cs` for limits.
 |---|---|---|
 | Which address shows which page | `routes.tsx` | [Program.cs](Program.cs) |
 | The start page, its cards and the calendar | `DashboardPage.tsx`, `DayCarousel.tsx`, `CalendarPage.tsx` | |
-| Day templates | `DayForm.tsx`, `dayDraft.ts`, `dayPages.tsx` | [DayEndpoints.cs](DayEndpoints.cs) |
+| Day templates | `DayForm.tsx`, `dayDraft.ts`, `days.ts`, `dayPages.tsx` | [DayEndpoints.cs](DayEndpoints.cs) |
 | A program's weeks, and which week it is now | `ProgramPage.tsx`, `program.ts` | [ProgramEndpoints.cs](ProgramEndpoints.cs) |
 | Listing, copying and switching programs | `programPages.tsx`, `programs.ts` | [SavedProgramEndpoints.cs](SavedProgramEndpoints.cs) |
 | Sets, reps and weights | `NumbersPage.tsx`, `numbers.ts` | [NumbersInput.cs](NumbersInput.cs) |
@@ -18,8 +18,8 @@ requests and `...Input.cs` for limits.
 | The plus or minus after a program | `SuggestionMark.tsx`, `SuggestionPopup.tsx` | Rules in [Progression.cs](Progression.cs), when a program is finished in [Rounds.cs](Rounds.cs), logs in [SuggestionEndpoints.cs](SuggestionEndpoints.cs) |
 | Goals | `GoalForm.tsx`, `goal.ts`, `goalPages.tsx` | [GoalEndpoints.cs](GoalEndpoints.cs) |
 | Calories and protein | | [Nutrition.cs](Nutrition.cs), after [decision 13](../../docs/decisions/0013-calories-and-protein.md) |
-| Body weight | `WeightCard.tsx`, `WeightPage.tsx`, `weight.ts` | [WeightEndpoints.cs](WeightEndpoints.cs) |
-| Suggested movements | `movements.ts`, `MovementField.tsx` | |
+| Body weight | `WeightCard.tsx`, `WeightPage.tsx`, `weight.ts` | [WeightEndpoints.cs](WeightEndpoints.cs), with the limits in [Weights.cs](Weights.cs) |
+| Suggested movements | `movements.ts`, `MovementField.tsx`, `days.ts` | The person's own, in [DayEndpoints.cs](DayEndpoints.cs) |
 | What is stored | | [Data](Data), then [add a migration](../../docs/reference/database.md) |
 
 **Tests:** pages next to their file, the server in [tests/Workouts.Tests](../../tests/Workouts.Tests), and
@@ -27,12 +27,14 @@ requests and `...Input.cs` for limits.
 
 ## Change these together
 
-- **Limits:** the form and the server have the same ones, such as `goal.ts` and `GoalInput.cs`.
+- **Limits:** the form and the server have the same ones, such as `goal.ts` and `GoalInput.cs`, or `weight.ts` and
+  `Weights.cs`.
 - **What people agree to before anything about their body is stored:** `GoalForm.tsx` and `WeightPage.tsx`. Then raise
   the version in [agreement.ts](web/src/agreement.ts) and [Agreement.cs](Agreement.cs).
 
 ## Easy to get wrong
 
 - The build makes `wwwroot`. Change `web` instead.
-- Each new address in `routes.tsx` must also be listed in `Program.cs`.
+- Each new address in `routes.tsx` must also be listed in `Program.cs`, and its page in the
+  [accessibility tests](../../tests/CONTEXT.md).
 - `web/src/movements.json` is made by a script. Search it instead of reading it whole.

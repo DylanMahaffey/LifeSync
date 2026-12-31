@@ -14,7 +14,7 @@ Part of every app that uses it, so it knows nothing about recipes or any other a
 | How pages talk to their server | [server.ts](web/server.ts) |
 | How an app's own pages fit into the layout | [appRoutes.tsx](web/appRoutes.tsx) |
 
-**Tests:** next to each React file. The apps' own tests cover the server code.
+**Tests:** a few React files have tests next to them. The tests of the apps cover the rest, and the server code.
 
 ## Change these together
 

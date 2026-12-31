@@ -12,7 +12,7 @@ What it should do is in the [roadmap](../../docs/roadmap.md#recipes).
 | Links to other recipes, and loops | `suggestNames` in `recipeDraft.ts` | [RecipeLinks.cs](RecipeLinks.cs) |
 | Macros | `macros.ts`, `MacroFields.tsx` | [MacroCalculator.cs](MacroCalculator.cs) |
 | Picking and weighing a food | `FoodFields.tsx`, `foods.ts` | [Foods](Foods), after [decision 9](../../docs/decisions/0009-usda-food-data.md) |
-| Tags | `tags.ts`, `TagField.tsx` | |
+| Tags | `tags.ts`, `TagField.tsx` | [RecipeInput.cs](RecipeInput.cs) |
 | A recipe's web address | | [RecipeAddresses.cs](RecipeAddresses.cs), and [Slugs.cs](../Shared/Slugs.cs) |
 | What is stored | | [Data](Data), then [add a migration](../../docs/reference/database.md) |
 
@@ -27,5 +27,6 @@ What it should do is in the [roadmap](../../docs/roadmap.md#recipes).
 ## Easy to get wrong
 
 - The build makes `wwwroot`. Change `web` instead.
-- Each new address in `routes.tsx` must also be listed in `Program.cs`.
+- Each new address in `routes.tsx` must also be listed in `Program.cs`, and its page in the
+  [accessibility tests](../../tests/CONTEXT.md).
 - `Foods/foods.json` is large and made by a script. Never read it whole.

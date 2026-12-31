@@ -1,6 +1,11 @@
-# GitHub checks: what runs on every pull request, and how to run it yourself
+# GitHub checks: what GitHub checks, and how to run it yourself
 
-[ci.yml](../../.github/workflows/ci.yml) builds, lints and runs every test. The other checks are below.
+On every pull request, [ci.yml](../../.github/workflows/ci.yml) builds, lints, runs every test, and checks the formatting,
+copied code, secrets and npm packages. To check the formatting yourself:
+
+    dotnet format Platform.slnx --verify-no-changes
+
+The other checks have [workflows](../../.github/workflows) of their own.
 
 ## Copied code
 

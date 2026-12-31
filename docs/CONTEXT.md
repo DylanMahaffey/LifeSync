@@ -14,7 +14,7 @@ each step, and everything else read only when it is needed.
 - Each fact has one home. Other pages link to it. `AGENTS.md` has a short version of each rule, and the page it links to
   has the details. Change both together.
 - `AGENTS.md` is read in every session, so it stays at about 60 lines. `CLAUDE.md` only points to it.
-- A step with everything it says to read stays under about 8,000 tokens, which is roughly 32 KB.
+- A step with everything it says to read, apart from the diff, stays under about 8,000 tokens, which is roughly 32 KB.
 
 Two things differ from the method on purpose:
 

@@ -28,10 +28,11 @@ One job: code and tests that do what the plan says, on a branch. Rules 6, 7, 9, 
 
 ## Check
 
-The build passes, and there is no copied code. GitHub rejects larger copied blocks:
+The build passes, the formatting is right, and there is no copied code. GitHub rejects larger copied blocks:
 
     dotnet build Platform.slnx
     npm run lint
+    dotnet format Platform.slnx --verify-no-changes
     npx jscpd@5.4.4 .
 
 Next: [review and test](03-review-and-test.md).

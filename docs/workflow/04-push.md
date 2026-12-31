@@ -26,4 +26,4 @@ One job: a pull request that is easy to review. Rules 4, 5, 6 and 15.
 
 ## Check
 
-GitHub's checks pass, every comment on a line is resolved, and the user merges it.
+[GitHub's checks](../reference/github-checks.md) pass, the review there has finished, every comment on a line is resolved, and the user merges it.

@@ -63,4 +63,4 @@ What a script can check gets an automatic browser test instead, which runs every
 
 ## Check
 
-The agent has no real problems left, and the tests pass. Next: [push](04-push.md).
+The agent has no real problems left, the tests pass, and the browser check is done or left for the next one. Next: [push](04-push.md).

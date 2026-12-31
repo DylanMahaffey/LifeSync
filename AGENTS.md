@@ -53,9 +53,10 @@ Read the page of the area that you work in, and not the others. Then search the 
 
 ## Easy to get wrong
 
-- Each new app or service gets its own folder in `src`, with a `CONTEXT.md`, and keeps its own data.
+- Each new app or service gets its own folder in `src`, with a `CONTEXT.md`, and keeps its own data. Only the
+  login server reads the login database.
 - Every stored item gets a version 7 UUID as its ID, never a counted number or a fully random UUID. See
   [decision 7](docs/decisions/0007-version-7-ids.md).
 - A form and its server have the same limits. Change both together.
 
-When a folder or file is added, moved or removed, update this page or the `CONTEXT.md` that names it.
+When a folder or file is added, moved or removed, update this page or the `CONTEXT.md` of its area.
