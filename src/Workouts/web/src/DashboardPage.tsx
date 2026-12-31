@@ -4,6 +4,8 @@ import { Link, useLoaderData } from "react-router";
 import { useToday } from "./dates";
 import { DayCarousel } from "./DayCarousel";
 import { GoalCard } from "./goalPages";
+import { findMissed } from "./missed";
+import { MissedCard } from "./MissedCard";
 import { describeWeek, findDay, findPlace, weekAddress, weekOf } from "./program";
 import { SuggestionPopup } from "./SuggestionPopup";
 import { WeightCard } from "./WeightCard";
@@ -13,22 +15,26 @@ import type { loadDashboard } from "./workouts";
 export function DashboardPage() {
   const { program, workouts, suggestions, goalState, weightState } = useLoaderData<typeof loadDashboard>();
   const { name: programName, weeks } = program;
-  const [hasErrors, setHasErrors] = useState(false);
+  const [hasWeightErrors, setHasWeightErrors] = useState(false);
+  const [hasSkipErrors, setHasSkipErrors] = useState(false);
   const date = useToday();
   const place = findPlace(program, date);
   const week = weeks[weekOf(place)];
   const programAddress = week ? weekAddress(week.id) : "/program";
   const hasWorkouts = weeks.some(({ days }) => days.some(({ dayId }) => dayId !== ""));
   const open = workouts.find(({ isFinished }) => !isFinished);
+  const missed = findMissed(program, workouts, date);
   const isPlanned = Boolean(findDay(program, place)?.dayId);
   const isDone = workouts.some((workout) => workout.isFinished && workout.date === date);
 
   return (
-    <Page heading="Your workouts" hasErrors={hasErrors}>
-      {suggestions?.isNew && <SuggestionPopup programName={programName} suggestions={suggestions} />}
+    <Page heading="Your workouts" hasErrors={hasWeightErrors || hasSkipErrors}>
+      {/* The missed sessions come first, because filling them in can change what is suggested. */}
+      {suggestions?.isNew && missed.length === 0 && <SuggestionPopup programName={programName} suggestions={suggestions} />}
       {hasWorkouts ? (
         <>
           <p>{describeWeek(program, date)}</p>
+          {missed.length > 0 && <MissedCard missed={missed} onErrors={setHasSkipErrors} />}
           <DayCarousel key={date} program={program} workouts={workouts} today={date} />
         </>
       ) : (
@@ -38,7 +44,7 @@ export function DashboardPage() {
         </>
       )}
       {goalState && <GoalCard state={goalState} />}
-      {weightState?.isTracked && <WeightCard state={weightState} onErrors={setHasErrors} />}
+      {weightState?.isTracked && <WeightCard state={weightState} onErrors={setHasWeightErrors} />}
       <div className="actions">
         {!hasWorkouts && <Link className="button" to={programAddress}>Set up your program</Link>}
         {!open && (!hasWorkouts || isPlanned || isDone) && <Link className="button secondary" to="/workouts/begin">{hasWorkouts ? "Start a different session" : "Start a session"}</Link>}

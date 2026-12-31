@@ -9,8 +9,9 @@ and the WCAG guidelines are enough. See [Styling](#styling).
 plan one week or more that repeat, with sets, reps and weights, and log their workouts, also when they do something
 else than planned. They can keep several programs and switch between them. After the last week of a program, their logs
 say which movements are ready for more, and which need less. They can set a goal, which gives them calories and
-protein, and log their weight. The start page shows the days around today as cards. The rest of the dashboard comes next:
-filling in missed sessions. The recipe app is built, apart from the meal plan for the week.
+protein, and log their weight. The start page shows the days around today as cards, and asks about missed sessions. The
+rest of the dashboard comes next: changing one date without changing the program. The recipe app is built, apart from the
+meal plan for the week and logging what was eaten.
 
 **The order:**
 
@@ -95,8 +96,10 @@ filling in missed sessions. The recipe app is built, apart from the meal plan fo
 - **A dashboard** as the start page, for the current program:
   - Cards for the days around today, with today in the center. People start, log, view or correct a session there, and can
     open the whole week as a calendar.
-  - Missed sessions: it asks once about planned days without a log, up to two weeks back. People can fill them in one
-    after the other with the plan already there, or skip them.
+  - Missed sessions: it asks about planned days without a log, up to two weeks back, until each one is filled in or
+    skipped. People go through them one after the other with the plan already there, or skip them all. Someone's first
+    program only counts from their first logged workout. The program keeps no older versions, so changing its
+    days or its current week can make the app ask about past days that were never planned.
   - A day that is still to come can be changed for that date alone. The program stays the same.
   - Progress on one movement, as a list with the best set of each time
   - Body weight

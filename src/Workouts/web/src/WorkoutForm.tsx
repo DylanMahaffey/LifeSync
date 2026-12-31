@@ -2,7 +2,7 @@ import { Choice, Field } from "@lifesync/shared/Field";
 import { FormPage } from "@lifesync/shared/FormPage";
 import { changeRow, newRow, withoutRow } from "@lifesync/shared/rows";
 import { useForm, type Errors } from "@lifesync/shared/useForm";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { checkDate, firstDate, writeDate } from "./dates";
 import { mostMovements } from "./days";
@@ -10,12 +10,18 @@ import { checkSets, describeSets, draftNew, draftSwap, suggestSet, type LogDraft
 import { MovementField } from "./MovementField";
 import { draftSet, mostSets } from "./numbers";
 import { TargetFields, TimeButton } from "./TargetFields";
-import type { SavedWorkout, WorkoutContent } from "./workouts";
+import type { SavedWorkout, WorkoutContent, WorkoutDraft } from "./workouts";
 
-/** A workout as it is being filled in. */
-export interface WorkoutDraft {
-  title: string;
-  movements: LogDraft[];
+/** What is different on a page that asks about one day, and then goes on by itself. */
+interface OneDay {
+  /** Shows instead of the field for the date and the link to cancel. Hears whether the workout is being saved. */
+  intro: (saving: boolean) => ReactNode;
+  /** Whether the intro says that something went wrong. */
+  hasFailed: boolean;
+  /** Whether the intro is doing something, so that the workout can't be saved at the same time. */
+  isBusy: boolean;
+  /** Comes instead of the page of the workout. */
+  onSaved: () => void | Promise<void>;
 }
 
 interface WorkoutFormProps {
@@ -28,12 +34,13 @@ interface WorkoutFormProps {
   /** The workouts to choose from, instead of that one. */
   choices?: Record<string, string> | undefined;
   usesKilograms: boolean;
-  cancel: string;
+  cancel?: string;
+  oneDay?: OneDay;
   send: (workout: WorkoutContent) => Promise<Response>;
 }
 
 /** A whole workout on one page. Another date or choice shows that workout, and keeps what was typed for the others. */
-export function WorkoutForm({ heading, startDate, workouts, findKey, choices, usesKilograms, cancel, send }: WorkoutFormProps) {
+export function WorkoutForm({ heading, startDate, workouts, findKey, choices, usesKilograms, cancel = "/", oneDay, send }: WorkoutFormProps) {
   const [date, setDate] = useState(startDate);
   const [plannedKey, setPlannedKey] = useState(() => findKey(startDate));
   const [chosen, setChosen] = useState("");
@@ -61,7 +68,7 @@ export function WorkoutForm({ heading, startDate, workouts, findKey, choices, us
       return { content: { date, title: draft.title, isFinished: true, movements: logged } };
     },
     send,
-    onSaved: (answer) => navigate(`/workouts/${(answer as SavedWorkout).id}`, { replace: true }), // So that Back doesn't lead to the form.
+    onSaved: (answer) => oneDay ? oneDay.onSaved() : navigate(`/workouts/${(answer as SavedWorkout).id}`, { replace: true }), // So that Back doesn't lead to the form.
   });
 
   const changeMovements = (changed: LogDraft[]) => {
@@ -72,17 +79,19 @@ export function WorkoutForm({ heading, startDate, workouts, findKey, choices, us
   const change = (key: string, changes: Partial<LogDraft>) => { changeMovements(changeRow(movements, key, changes)); };
 
   return (
-    <FormPage heading={heading} {...page}>
-      <Field name="date" label="Date" error={errors["date"]}>
-        {(attributes) => (
-          <input {...attributes} type="date" min={firstDate} max={today} value={date} onChange={({ target: { value } }) => {
-            setDate(value);
-            if (value !== "") {
-              setPlannedKey(findKey(value));
-            }
-          }} />
-        )}
-      </Field>
+    <FormPage heading={heading} {...page} hasErrors={page.hasErrors || oneDay?.hasFailed === true}>
+      {oneDay ? oneDay.intro(saving) : (
+        <Field name="date" label="Date" error={errors["date"]}>
+          {(attributes) => (
+            <input {...attributes} type="date" min={firstDate} max={today} value={date} onChange={({ target: { value } }) => {
+              setDate(value);
+              if (value !== "") {
+                setPlannedKey(findKey(value));
+              }
+            }} />
+          )}
+        </Field>
+      )}
       {choices && (isChoosing || chosen !== "" || !planned ? (
         <Choice name="workout" label="Workout" required error={errors["workout"]} value={chosen} choices={{ "": planned ? `${planned.title}, as in your program` : "Choose a workout", ...choices }} onChange={(choice) => {
           setIsChoosing(true); // So that the list stays, whatever is chosen.
@@ -111,8 +120,8 @@ export function WorkoutForm({ heading, startDate, workouts, findKey, choices, us
         }}>Add a movement</button>
       )}
       <div className="actions">
-        <button className="button" disabled={saving}>{saving ? "Saving…" : "Save workout"}</button>
-        <Link to={cancel} replace>Cancel</Link>
+        <button className="button" disabled={saving || oneDay?.isBusy}>{saving ? "Saving…" : "Save workout"}</button>
+        {!oneDay && <Link to={cancel} replace>Cancel</Link>}
       </div>
     </FormPage>
   );

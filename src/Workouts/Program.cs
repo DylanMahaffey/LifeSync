@@ -25,13 +25,14 @@ app.UseReactPages();
 app.MapSignIn();
 app.MapDays();
 app.MapGoal();
+app.MapMissed();
 app.MapProgram();
 app.MapSavedPrograms();
 app.MapSuggestions();
 app.MapWeights();
 app.MapWorkouts();
 app.MapReactPages(
-    "/week", "/program", "/program/{week}", "/program/{week}/delete", "/program/{week}/{weekday}",
+    "/week", "/missed", "/program", "/program/{week}", "/program/{week}/delete", "/program/{week}/{weekday}",
     "/programs", "/programs/new", "/programs/{id}/edit", "/programs/{id}/delete", "/days/new", "/days/{id}/edit", "/days/{id}/delete",
     "/workouts", "/workouts/{id}", "/workouts/{id}/log", "/workouts/{id}/edit", "/workouts/{id}/delete",
     "/goal", "/goal/edit", "/goal/numbers", "/goal/delete",

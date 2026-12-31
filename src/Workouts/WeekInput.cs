@@ -40,3 +40,12 @@ public sealed class NotInFutureAttribute : CloseToNowAttribute
 {
     public override bool IsValid(object? value) => base.IsValid(value) || value is DateOnly date && DaysFromNow(date) < 0;
 }
+
+/// <summary>
+/// Allows days up to the server's today. That one can already be over where it is tomorrow, so this can't refuse it.
+/// </summary>
+[AttributeUsage(AttributeTargets.Parameter)]
+public sealed class CanBeOverAttribute : CloseToNowAttribute
+{
+    public override bool IsValid(object? value) => value is not DateOnly date || DaysFromNow(date) <= 0;
+}

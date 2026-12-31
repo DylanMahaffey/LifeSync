@@ -14,7 +14,7 @@ export const signedOut = () => Response.json({ name: null, username: null });
 interface SavedDay { weekday: number; dayId: string; numbers?: Numbers[] }
 
 /** What the server says about the current program, apart from its weeks. */
-export const myProgram = { id: "p1", name: "My program", isCurrent: true, usesKilograms: false, start: "2026-12-28", since: null as string | null };
+export const myProgram = { id: "p1", name: "My program", isCurrent: true, usesKilograms: false, start: "2026-12-28", since: null as string | null, skippedUntil: null as string | null };
 
 /** What the server answers about a program that started on a Monday. The IDs of its weeks are w1, w2 and so on. */
 export const savedWeeks = (start: string, ...weeks: SavedDay[][]) => () =>
@@ -55,4 +55,10 @@ export const added = () => vi.mocked(fetch).mock.calls.filter(([, request]) => r
 export function sent(method: string) {
   const call = vi.mocked(fetch).mock.calls.find(([, request]) => request?.method === method);
   return call && [call[0], JSON.parse(call[1]?.body as string)];
+}
+
+/** The simulated browser can't open or close a popup yet. */
+export function simulatePopups() {
+  HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
+  HTMLDialogElement.prototype.close = function close() { this.open = false; this.dispatchEvent(new Event("close")); };
 }

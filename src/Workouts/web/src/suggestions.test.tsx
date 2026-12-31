@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Suggestion } from "./suggestions";
-import { field, heading, open, press, savedWeeks, signedIn, type } from "./testApp";
+import { field, heading, open, press, savedWeeks, signedIn, simulatePopups, type } from "./testApp";
 
 const address = "/api/program/suggestions?today=2026-12-30";
 const saved = () => Response.json({ isOn: true });
@@ -23,10 +23,7 @@ const marks = () => [...document.querySelectorAll(".suggestion")].map((mark) => 
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 30, 12) }); // A Wednesday.
-
-  // The simulated browser can't open or close a popup yet.
-  HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
-  HTMLDialogElement.prototype.close = function close() { this.open = false; this.dispatchEvent(new Event("close")); };
+  simulatePopups();
 });
 
 afterEach(() => {

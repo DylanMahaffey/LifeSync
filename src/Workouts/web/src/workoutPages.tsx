@@ -5,10 +5,10 @@ import { Page } from "@lifesync/shared/Page";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 import { addDays, describeDate, isPastDate, writeDate } from "./dates";
 import { MovementList } from "./DayTemplates";
-import { describeSets, draftLogged, draftNew, draftPlanned } from "./logging";
+import { describeSets, draftLogged } from "./logging";
 import { findDay, findPlace, weekdays, type Program } from "./program";
-import { WorkoutForm, type WorkoutDraft } from "./WorkoutForm";
-import { addWorkout, deleteWorkout, emptyWorkout, planWorkout, saveWorkout, type loadWorkout, type WorkoutSummary } from "./workouts";
+import { WorkoutForm } from "./WorkoutForm";
+import { addWorkout, deleteWorkout, draftWorkouts, saveWorkout, type loadWorkout, type WorkoutSummary } from "./workouts";
 
 /** Logs a workout that was done without the app. It starts with the date in the address, today, or else the last day that had a workout. */
 export function AddWorkoutPage() {
@@ -18,26 +18,12 @@ export function AddWorkoutPage() {
   const lastDates = weekdays.map((_, daysAgo) => addDays(today, -daysAgo));
   const asked = useSearchParams()[0].get("date") ?? "";
   const startDate = isPastDate(asked, today) ? asked : lastDates.find((date) => findDay(program, findPlace(program, date))?.dayId) ?? today;
-  const workouts: Record<string, WorkoutDraft> = { empty: { title: emptyWorkout("").title, movements: [draftNew()] } };
-  const addDraft = (key: string, dayId: string, date: string) => {
-    const planned = planWorkout(program, dayId, date);
-    if (planned) {
-      workouts[key] = { title: planned.title, movements: planned.movements.map(draftPlanned) };
-    }
-  };
-  const keyOf = (place: number) => `place-${String(place)}`;
-  program.weeks.flatMap(({ days }) => days).forEach(({ dayId }, place) => { addDraft(keyOf(place), dayId, addDays(program.start, place)); });
-  program.days.forEach(({ id }) => { addDraft(id, id, startDate); });
-  const hasDays = program.days.length > 0;
   return (
     <WorkoutForm
       heading="Log a finished workout"
       startDate={startDate}
-      workouts={workouts}
-      findKey={(date) => hasDays ? keyOf(findPlace(program, date)) : "empty"}
-      choices={hasDays ? { ...Object.fromEntries(program.days.map(({ id, title }) => [id, title])), empty: "Empty workout" } : undefined}
+      {...draftWorkouts(program, startDate)}
       usesKilograms={program.usesKilograms}
-      cancel="/"
       send={(workout) => addWorkout(getId(), workout)}
     />
   );

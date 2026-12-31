@@ -221,6 +221,9 @@ namespace Workouts.Data.Migrations
                     b.Property<DateOnly?>("SeenRoundEnd")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("SkippedUntil")
+                        .HasColumnType("date");
+
                     b.Property<string>("Username")
                         .IsRequired()
                         .HasMaxLength(30)

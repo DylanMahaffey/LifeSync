@@ -34,6 +34,9 @@ public class Person
     /// <summary>The end of the newest round that they closed the message about. Null when they never did.</summary>
     public DateOnly? SeenRoundEnd { get; set; }
 
+    /// <summary>The start page doesn't ask about missed sessions on this day or before it. Null when they never skipped one.</summary>
+    public DateOnly? SkippedUntil { get; set; }
+
     /// <summary>Whether the start page no longer asks for a goal.</summary>
     public bool HidesGoal { get; set; }
 

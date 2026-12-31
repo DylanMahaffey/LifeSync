@@ -392,6 +392,22 @@ public class AccessibilityTests(Apps apps)
         await apps.SignInWithFullWeekAsync(page);
         await apps.LogTwoRoundsAsync(page, "Test Dips");
         await page.GotoAsync(apps.WorkoutsUrl);
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "12 sessions without a log" })).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Fill them in" }).ClickAsync();
+        await HasHeadingAsync(page, $"Missed session: {DateTime.Today.AddDays(-13).ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture)}");
+        await page.IsAccessibleAsync();
+        await page.RouteAsync("**/api/program/skipped", route => route.FulfillAsync(new() { Status = 500 }));
+        await PressAsync(page, "Skip");
+        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("Nothing was skipped.");
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Finish later" }).ClickAsync();
+        await HasHeadingAsync(page, "Your workouts"); // Both pages have a button to skip all.
+        await PressAsync(page, "Skip all");
+        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("Nothing was skipped.");
+        await page.IsAccessibleAsync();
+        await page.UnrouteAsync("**/api/program/skipped");
+        await PressAsync(page, "Skip all");
         await Expect(page.GetByRole(AriaRole.Dialog)).ToBeVisibleAsync();
         await page.IsAccessibleAsync();
         await PressAsync(page, "See suggestions");
@@ -401,6 +417,9 @@ public class AccessibilityTests(Apps apps)
         await page.GetByRole(AriaRole.Link, new() { Name = $"Set the numbers for {DateTime.Today.DayOfWeek}" }).ClickAsync();
         await HasHeadingAsync(page, $"{DateTime.Today.DayOfWeek}: Push A");
         await Expect(page.Locator(".suggestion")).ToHaveCountAsync(2);
+        await page.IsAccessibleAsync();
+        await page.GotoAsync($"{apps.WorkoutsUrl}/missed");
+        await HasHeadingAsync(page, "No missed sessions");
         await page.IsAccessibleAsync();
     }
 

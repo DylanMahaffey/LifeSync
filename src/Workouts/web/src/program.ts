@@ -34,6 +34,8 @@ interface Schedule {
   start: string;
   /** The day the person switched to the current program. Null when they never switched. Unlike the start, it never moves. */
   since: string | null;
+  /** The last day whose missed sessions the person skipped, together with those before it. Null when they never did. */
+  skippedUntil: string | null;
   usesKilograms: boolean;
 }
 
@@ -74,6 +76,7 @@ export async function loadSchedule(context: LoaderFunctionArgs["context"], weekI
     usesKilograms: saved?.usesKilograms ?? false,
     start: saved?.start ?? "",
     since: saved?.since ?? null,
+    skippedUntil: saved?.skippedUntil ?? null,
     weeks: (saved?.weeks ?? []).map(({ id, days }) => ({
       id,
       days: weekdays.map((_, index) => days.find(({ weekday }) => weekday === index + 1) ?? { dayId: "", numbers: [] }),
