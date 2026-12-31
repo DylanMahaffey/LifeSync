@@ -6,7 +6,7 @@ import { Link, useLoaderData, useSearchParams } from "react-router";
 import { addDays, describeDate, isPastDate, writeDate } from "./dates";
 import { MovementList } from "./DayTemplates";
 import { describeSets, draftLogged } from "./logging";
-import { findDay, findPlace, weekdays, type Program } from "./program";
+import { plannedDayId, weekdays, type Program } from "./program";
 import { WorkoutForm } from "./WorkoutForm";
 import { addWorkout, deleteWorkout, draftWorkouts, saveWorkout, type loadWorkout, type WorkoutSummary } from "./workouts";
 
@@ -17,7 +17,7 @@ export function AddWorkoutPage() {
   const today = writeDate(new Date());
   const lastDates = weekdays.map((_, daysAgo) => addDays(today, -daysAgo));
   const asked = useSearchParams()[0].get("date") ?? "";
-  const startDate = isPastDate(asked, today) ? asked : lastDates.find((date) => findDay(program, findPlace(program, date))?.dayId) ?? today;
+  const startDate = isPastDate(asked, today) ? asked : lastDates.find((date) => plannedDayId(program, date) !== "") ?? today;
   return (
     <WorkoutForm
       heading="Log a finished workout"

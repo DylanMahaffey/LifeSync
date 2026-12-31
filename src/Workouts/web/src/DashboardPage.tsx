@@ -1,12 +1,12 @@
 import { Page } from "@lifesync/shared/Page";
 import { useState } from "react";
 import { Link, useLoaderData } from "react-router";
-import { useToday } from "./dates";
+import { addDays, useToday } from "./dates";
 import { DayCarousel } from "./DayCarousel";
 import { GoalCard } from "./goalPages";
-import { findMissed } from "./missed";
+import { daysBack, findMissed } from "./missed";
 import { MissedCard } from "./MissedCard";
-import { describeWeek, findDay, findPlace, weekAddress, weekOf } from "./program";
+import { describeWeek, findPlace, plannedDayId, weekAddress, weekOf } from "./program";
 import { SuggestionPopup } from "./SuggestionPopup";
 import { WeightCard } from "./WeightCard";
 import type { loadDashboard } from "./workouts";
@@ -14,17 +14,17 @@ import type { loadDashboard } from "./workouts";
 /** The days around today, with what to do on each. A program of only rest days still has to be filled in. */
 export function DashboardPage() {
   const { program, workouts, suggestions, goalState, weightState } = useLoaderData<typeof loadDashboard>();
-  const { name: programName, weeks } = program;
+  const { name: programName, weeks, changedDates } = program;
   const [hasWeightErrors, setHasWeightErrors] = useState(false);
   const [hasSkipErrors, setHasSkipErrors] = useState(false);
   const date = useToday();
-  const place = findPlace(program, date);
-  const week = weeks[weekOf(place)];
+  const week = weeks[weekOf(findPlace(program, date))];
   const programAddress = week ? weekAddress(week.id) : "/program";
-  const hasWorkouts = weeks.some(({ days }) => days.some(({ dayId }) => dayId !== ""));
+  const hasWorkouts = weeks.some(({ days }) => days.some(({ dayId }) => dayId !== ""))
+    || changedDates.some((changed) => changed.dayId !== "" && changed.date >= addDays(date, -daysBack)); // Also when the weeks only have rest days.
   const open = workouts.find(({ isFinished }) => !isFinished);
   const missed = findMissed(program, workouts, date);
-  const isPlanned = Boolean(findDay(program, place)?.dayId);
+  const isPlanned = plannedDayId(program, date) !== "";
   const isDone = workouts.some((workout) => workout.isFinished && workout.date === date);
 
   return (

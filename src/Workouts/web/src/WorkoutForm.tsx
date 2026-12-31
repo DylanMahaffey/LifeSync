@@ -93,14 +93,14 @@ export function WorkoutForm({ heading, startDate, workouts, findKey, choices, us
         </Field>
       )}
       {choices && (isChoosing || chosen !== "" || !planned ? (
-        <Choice name="workout" label="Workout" required error={errors["workout"]} value={chosen} choices={{ "": planned ? `${planned.title}, as in your program` : "Choose a workout", ...choices }} onChange={(choice) => {
+        <Choice name="workout" label="Workout" required error={errors["workout"]} value={chosen} choices={{ "": planned ? `${planned.title}, as planned` : "Choose a workout", ...choices }} onChange={(choice) => {
           setIsChoosing(true); // So that the list stays, whatever is chosen.
           setChosen(choice);
         }} />
       ) : (
         <button type="button" className="button secondary" onClick={() => { changeAndFocus(() => { setIsChoosing(true); }, "[name=workout]"); }}>Choose another workout</button>
       ))}
-      <div role="status">{draft ? <h2>{draft.title}</h2> : <p>Your program has no workout on that day.</p>}</div>
+      <div role="status">{draft ? <h2>{draft.title}</h2> : <p>No workout is planned on that day.</p>}</div>
       {movements.map((movement) => (
         <MovementLog
           key={movement.key}

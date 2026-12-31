@@ -93,7 +93,8 @@ export const deleteWorkout = (id: string) => fetch(address(id), { method: "DELET
 
 /**
  * A day template with its numbers from the program, without any sets yet. When it is on more than one day of the program,
- * the numbers are those of this date, or else of the last one before it. Null when there is no such template.
+ * the numbers are those of this date, or else of the last one before it. It has none when it isn't in the program, such as
+ * on a date that was changed to it. Null when there is no such template.
  */
 export function planWorkout(program: Program, dayId: string, date: string): WorkoutContent | null {
   const day = program.days.find(({ id }) => id === dayId);
@@ -118,8 +119,8 @@ export interface WorkoutDraft {
 }
 
 /**
- * What the form for a finished workout can fill in: each day of the program, each day template, and an empty workout. The
- * templates get the numbers of this date.
+ * What the form for a finished workout can fill in: each day of the program, each date that was changed, each day template,
+ * and an empty workout. The templates get the numbers of this date.
  */
 export function draftWorkouts(program: Program, date: string) {
   const workouts: Record<string, WorkoutDraft> = { empty: { title: emptyWorkout("").title, movements: [draftNew()] } };
@@ -131,11 +132,14 @@ export function draftWorkouts(program: Program, date: string) {
   };
   const keyOf = (place: number) => `place-${String(place)}`;
   program.weeks.flatMap(({ days }) => days).forEach(({ dayId }, place) => { addDraft(keyOf(place), dayId, addDays(program.start, place)); });
+  program.changedDates.forEach((changed) => { addDraft(changed.date, changed.dayId, changed.date); });
   program.days.forEach(({ id }) => { addDraft(id, id, date); });
   const hasDays = program.days.length > 0;
   return {
     workouts,
-    findKey: (day: string) => hasDays ? keyOf(findPlace(program, day)) : "empty",
+    findKey: (day: string) => !hasDays ? "empty"
+      : program.changedDates.some((changed) => changed.date === day) ? day
+      : keyOf(findPlace(program, day)),
     choices: hasDays ? { ...Object.fromEntries(program.days.map(({ id, title }) => [id, title])), empty: "Empty workout" } : undefined,
   };
 }

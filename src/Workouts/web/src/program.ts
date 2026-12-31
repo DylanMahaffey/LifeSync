@@ -23,6 +23,13 @@ export interface Week {
   days: PlannedDay[];
 }
 
+/** What someone does on one date, whatever their program says. */
+export interface ChangedDate {
+  date: string;
+  /** The ID of a day template. Empty for a rest day. */
+  dayId: string;
+}
+
 interface Schedule {
   id: string;
   name: string;
@@ -36,6 +43,7 @@ interface Schedule {
   since: string | null;
   /** The last day whose missed sessions the person skipped, together with those before it. Null when they never did. */
   skippedUntil: string | null;
+  changedDates: ChangedDate[];
   usesKilograms: boolean;
 }
 
@@ -45,7 +53,7 @@ export interface Program extends Schedule {
 }
 
 /** What the server sends. It leaves out rest days. */
-type SavedSchedule = Omit<Schedule, "weeks"> & { weeks: { id: string; days: (PlannedDay & { weekday: number })[] }[] };
+type SavedSchedule = Omit<Schedule, "weeks" | "changedDates"> & { changedDates: { date: string; dayId: string | null }[]; weeks: { id: string; days: (PlannedDay & { weekday: number })[] }[] };
 
 /** The page of a week. It has the ID, because the week's number changes when an earlier week is deleted. */
 export const weekAddress = (weekId: string) => `/program/${encodeURIComponent(weekId)}`;
@@ -77,6 +85,7 @@ export async function loadSchedule(context: LoaderFunctionArgs["context"], weekI
     start: saved?.start ?? "",
     since: saved?.since ?? null,
     skippedUntil: saved?.skippedUntil ?? null,
+    changedDates: (saved?.changedDates ?? []).map(({ date, dayId }) => ({ date, dayId: dayId ?? "" })),
     weeks: (saved?.weeks ?? []).map(({ id, days }) => ({
       id,
       days: weekdays.map((_, index) => days.find(({ weekday }) => weekday === index + 1) ?? { dayId: "", numbers: [] }),
@@ -102,6 +111,13 @@ export function findPlace({ weeks, start }: Schedule, date: string) {
 export const weekOf = (place: number) => Math.floor(place / 7);
 
 export const findDay = ({ weeks }: Schedule, place: number) => weeks[weekOf(place)]?.days[place % 7];
+
+/** The day template that the weeks of the program have for a date. Empty for a rest day. */
+export const programDayId = (program: Schedule, date: string) => findDay(program, findPlace(program, date))?.dayId ?? "";
+
+/** What to do on a date: the day template that it was changed to, or else the one in the program. Empty for a rest day. */
+export const plannedDayId = (program: Schedule, date: string) =>
+  program.changedDates.find((changed) => changed.date === date)?.dayId ?? programDayId(program, date);
 
 /** The name of the program, and which of its weeks a date is in when it has more than one. */
 export const describeWeek = (program: Schedule, date: string) =>

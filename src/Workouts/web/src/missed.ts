@@ -6,7 +6,8 @@ import { saveInTurn, type Program } from "./program";
 import { findSessions } from "./sessions";
 import type { WorkoutSummary } from "./workouts";
 
-const daysBack = 14;
+/** How many days back a missed session is asked about. */
+export const daysBack = 14;
 
 /**
  * The past days that had a planned workout, with nothing logged or begun on them, and that weren't skipped. The oldest
