@@ -186,6 +186,13 @@ export const setCurrentWeek = (weekId: string) =>
 
 export const deleteWeek = (weekId: string) => fetch(`${savedWeekAddress(weekId)}?today=${writeDate(new Date())}`, { method: "DELETE" });
 
+/**
+ * Chooses a day template for one date of the current program, or a rest day when the ID is empty. Choosing what the program
+ * says undoes an earlier change.
+ */
+export const changeDate = (programId: string, date: string, dayId: string) =>
+  saveInTurn(() => sendJson("PUT", `/api/program/dates/${encodeURIComponent(date)}`, { programId, dayId: dayId || null }));
+
 /** Saves the numbers of a day, for the version of its day template that they were filled in for. */
 export const saveNumbers = (weekId: string, weekday: number, day: Day, usesKilograms: boolean, movements: Numbers[]) =>
   sendJson("PUT", `${dayAddress(weekId, weekday)}/numbers`, { dayUpdatedAtUtc: day.updatedAtUtc, usesKilograms, movements });

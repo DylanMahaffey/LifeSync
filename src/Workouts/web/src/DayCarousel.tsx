@@ -4,15 +4,13 @@ import { useBegin } from "./BeginPage";
 import { addDays, describeDate } from "./dates";
 import { MovementList } from "./DayTemplates";
 import type { Program } from "./program";
-import { findSessions, isBefore, logAddress, type DaySessions } from "./sessions";
+import { changeAddress, daysAround, findSessions, isBefore, logAddress, useFirstCard, type DaySessions } from "./sessions";
 import { planWorkout, type WorkoutContent, type WorkoutSummary } from "./workouts";
-
-const daysAround = 7;
 
 interface DayCarouselProps {
   program: Program;
   workouts: WorkoutSummary[];
-  /** The day to start with. Needs a new key when it changes. */
+  /** The day to start with, unless someone just changed another one. Needs a new key when it changes. */
   today: string;
 }
 
@@ -24,7 +22,8 @@ interface DayCarouselProps {
 export function DayCarousel({ program, workouts, today }: DayCarouselProps) {
   const dates = Array.from({ length: 2 * daysAround + 1 }, (_, index) => addDays(today, index - daysAround))
     .filter((date) => !isBefore(program, date, today));
-  const [center, setCenter] = useState(() => dates.indexOf(today));
+  const first = dates.indexOf(useFirstCard(today));
+  const [center, setCenter] = useState(() => first >= 0 ? first : dates.indexOf(today));
   const [announced, setAnnounced] = useState("");
   const list = useRef<HTMLOListElement>(null);
   const goal = useRef<number | null>(null); // Where a button is scrolling to. The cards on the way there don't count.
@@ -87,6 +86,7 @@ export function DayCarousel({ program, workouts, today }: DayCarouselProps) {
             <h2>{nameOf(day, today)}</h2>
             <p>{describeDate(day.date, "medium")}</p>
             <p className="summary">{summarize(day)}</p>
+            {day.isChanged && day.done.length === 0 && <p>Changed for this day</p>}
             {day.done.length === 0 && day.movements.length > 0 && <MovementList names={day.movements} />}
             <DayActions day={day} today={today} open={open} plan={planWorkout(program, day.planned?.id ?? "", day.date)} />
           </li>
@@ -128,7 +128,7 @@ interface DayActionsProps {
 /** What someone can do on a day. An open workout comes first, because they can't start another one. */
 function DayActions({ day: { date, done }, today, open, plan }: DayActionsProps) {
   if (date > today) {
-    return null;
+    return done.length === 0 && <div className="actions"><Link className="button secondary" to={changeAddress(date)}>Change this day</Link></div>;
   }
 
   const isToday = date === today;

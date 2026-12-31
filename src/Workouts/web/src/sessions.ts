@@ -1,3 +1,5 @@
+import { useLocation } from "react-router";
+import { addDays } from "./dates";
 import type { Day } from "./days";
 import { describeNumbers } from "./numbers";
 import { findPlace, plannedDayId, programDayId, weekdays, type Program } from "./program";
@@ -42,6 +44,24 @@ export function findSessions(program: Program, workouts: WorkoutSummary[], date:
     done: workouts.filter((workout) => workout.isFinished && workout.date === date),
     open: workouts.find((workout) => !workout.isFinished && workout.date === date),
   };
+}
+
+/** How many days the start page shows before and after today. The same as in src/Workouts/ChangedDateInput.cs. Change both together. */
+export const daysAround = 7;
+
+/** Whether a date can get another plan than the program has. False for what isn't a date. */
+export const canChange = (date: string, today: string) =>
+  addDays(date, 0) === date && date > today && date <= addDays(today, daysAround);
+
+export const changeAddress = (date: string) => `/week/${date}`;
+
+/** What to give a link to the start page, so that it starts with the card of this date. */
+export const showCard = (card: string, today: string) => ({ card, today });
+
+/** The date of the card to start with. That is today again the next day, because the browser remembers what a link gave. */
+export function useFirstCard(today: string) {
+  const state = useLocation().state as Partial<ReturnType<typeof showCard>> | null;
+  return state?.today === today && state.card ? state.card : today;
 }
 
 /** The page to log a finished workout on, with this date filled in. */

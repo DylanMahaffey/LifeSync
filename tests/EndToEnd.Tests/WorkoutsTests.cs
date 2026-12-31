@@ -196,6 +196,39 @@ public class WorkoutsTests(Apps apps)
     }
 
     [Fact]
+    public async Task Someone_can_change_one_day_and_go_back_to_the_program_on_a_phone()
+    {
+        var page = await apps.NewPageAsync(phone: true);
+        await apps.SignInWithFullWeekAsync(page);
+        var change = $"{apps.WorkoutsUrl}/week/{DateTime.Today.AddDays(1):yyyy-MM-dd}";
+        var card = Center(page);
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
+        await PressAsync(page, "Next day");
+        await card.GetByRole(AriaRole.Link, new() { Name = "Change this day" }).ClickAsync();
+        await Expect(page).ToHaveURLAsync(change);
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToBeFocusedAsync();
+        await Apps.FitsPhoneAsync(page);
+        await PressAsync(page, "Choose Rest");
+        await Expect(Dashboard(page)).ToBeFocusedAsync();
+        await Expect(card.GetByRole(AriaRole.Heading)).ToHaveTextAsync($"{DateTime.Today.AddDays(1):dddd}");
+        await Expect(card.Locator(".summary")).ToHaveTextAsync("Rest");
+        await Expect(card.GetByText("Changed for this day")).ToBeVisibleAsync();
+        await Apps.FitsPhoneAsync(page);
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Change your program" }).ClickAsync();
+        foreach (var weekday in Apps.Weekdays)
+        {
+            await Expect(page.GetByLabel(weekday, new() { Exact = true }).Locator("option:checked")).ToHaveTextAsync("Push A");
+        }
+
+        await page.GotoAsync(change);
+        await PressAsync(page, "Choose Push A");
+        await Expect(card.Locator(".summary")).ToHaveTextAsync("Push A");
+        await Expect(card.GetByText("Changed for this day")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
     public async Task Someone_can_keep_several_programs_on_a_phone()
     {
         var page = await apps.NewPageAsync(phone: true);
@@ -304,7 +337,7 @@ public class WorkoutsTests(Apps apps)
         await IsCenteredAsync(page, page.Locator("[aria-current=date]"));
         await PressAsync(page, "Next day");
         await IsCenteredAsync(page, page.Locator("[aria-current=date] + li"));
-        await Expect(Center(page).GetByRole(AriaRole.Link)).ToHaveCountAsync(0);
+        await Expect(Center(page).GetByRole(AriaRole.Link)).ToHaveTextAsync(["Change this day"]);
         await PressAsync(page, "Next day");
         await PressAsync(page, "Next day"); // Before the first one has finished scrolling.
         await IsCenteredAsync(page, page.Locator("[aria-current=date] + li + li + li"));

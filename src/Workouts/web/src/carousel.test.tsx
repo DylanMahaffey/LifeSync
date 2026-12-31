@@ -47,7 +47,7 @@ test("goes to the days before and after, and says which one it shows", async () 
   turn("Next day", 2);
   expect(title()).toBe("Friday");
   expect(screen.getAllByRole("status").map(({ textContent }) => textContent)).toContain("Friday, Jan 1, 2027: Push A");
-  expect(choices()).toEqual([]); // Nothing to do yet on a future day.
+  expect(choices()).toEqual(["Change this day"]); // Nothing else to do yet on a future day.
 
   turn("Previous day", 4);
   expect(title()).toBe("Monday");
