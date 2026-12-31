@@ -14,6 +14,8 @@ import { NumbersPage } from "./NumbersPage";
 import { loadProgram, openCurrentWeek } from "./program";
 import { DeleteWeekPage, ProgramPage } from "./ProgramPage";
 import { AddProgramPage, DeleteProgramPage, ProgramsPage, RenameProgramPage } from "./programPages";
+import { loadProgress, loadProgressList } from "./progress";
+import { ProgressListPage, ProgressPage } from "./progressPages";
 import { loadDayInPrograms, loadPrograms, loadSavedProgram } from "./programs";
 import { loadSuggestedProgram } from "./suggestions";
 import { loadWeights } from "./weight";
@@ -56,6 +58,8 @@ export const routes = appRoutes(app, [
   { path: "workouts/begin", loader: loadStart, Component: BeginPage },
   { path: "workouts/:id", loader: loadWorkout, Component: WorkoutPage },
   { path: "workouts/:id/delete", loader: loadWorkout, Component: DeleteWorkoutPage },
+  { path: "progress", loader: loadProgressList, Component: ProgressListPage },
+  { path: "progress/:id", loader: loadProgress, Component: ProgressPage },
   { path: "goal", loader: loadSavedGoal, Component: GoalPage },
   { path: "goal/edit", loader: loadGoal, Component: GoalForm },
   { path: "goal/numbers", loader: loadSavedGoal, Component: OwnNumbersPage },
