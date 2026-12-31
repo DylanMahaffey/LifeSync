@@ -9,17 +9,23 @@ public class WorkoutsTests(Apps apps)
     private static ILocator Dashboard(IPage page) => page.GetByRole(AriaRole.Heading, new() { Name = "Your workouts" });
     private static ILocator Center(IPage page) => page.Locator(".carousel > ol > li:not([inert])");
 
-    /// <summary>Whether a card is in the middle of the screen, and the only one that can be used.</summary>
+    /// <summary>
+    /// Waits until a card is in the middle of the screen, and the only one that can be used. The cards must have stopped too:
+    /// an arrow key that is pressed in the last moment of a move only finishes that move.
+    /// </summary>
     private static async Task IsCenteredAsync(IPage page, ILocator card)
     {
         await Expect(Center(page)).ToHaveCountAsync(1);
         await Expect(card).Not.ToHaveAttributeAsync("inert", "");
+        await page.EvaluateAsync("() => { delete window.lastLeft; }"); // Every card stops at the same place.
         await page.WaitForFunctionAsync("""
             () => {
                 const { left, right } = document.querySelector(".carousel > ol > li:not([inert])").getBoundingClientRect();
-                return Math.abs((left + right) / 2 - document.documentElement.clientWidth / 2) < 2;
+                const hasStopped = window.lastLeft === left;
+                window.lastLeft = left;
+                return hasStopped && Math.abs((left + right) / 2 - document.documentElement.clientWidth / 2) < 2;
             }
-            """);
+            """, null, new() { PollingInterval = 100 });
     }
 
     [Fact]
