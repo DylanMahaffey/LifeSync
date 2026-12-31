@@ -1,13 +1,26 @@
+import { useLayoutEffect } from "react";
 import { Link, useRevalidator } from "react-router";
 import { useSkip } from "./missed";
 
+interface MissedCardProps {
+  missed: string[];
+  /** Hears whether skipping failed, for the title of the page. Has to stay the same function. */
+  onErrors: (hasErrors: boolean) => void;
+}
+
 /** On the start page: asks about planned days without a log, until each one is filled in or skipped. */
-export function MissedCard({ missed }: { missed: string[] }) {
+export function MissedCard({ missed, onErrors }: MissedCardProps) {
   const { revalidate } = useRevalidator();
   const { failure, skipping, skip } = useSkip(".missed", async () => {
     await revalidate();
     document.querySelector("h1")?.focus(); // The card is gone, or about to be.
   });
+  const hasFailed = failure !== "";
+  useLayoutEffect(() => {
+    onErrors(hasFailed);
+    return () => { onErrors(false); };
+  }, [onErrors, hasFailed]);
+
   const isOne = missed.length === 1;
   return (
     <section className="ask missed" aria-labelledby="missed-sessions">

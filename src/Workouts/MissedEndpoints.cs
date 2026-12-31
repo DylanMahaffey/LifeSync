@@ -28,5 +28,5 @@ public static class MissedEndpoints
     }
 }
 
-/// <summary>The last day to skip. One in the future would also hide sessions that are missed later.</summary>
-public sealed record SkipInput([Required, NotTooOld, NotInFuture] DateOnly? Until);
+/// <summary>The last day to skip. One that isn't over yet would also hide sessions that are missed later.</summary>
+public sealed record SkipInput([Required, NotTooOld, CanBeOver] DateOnly? Until);

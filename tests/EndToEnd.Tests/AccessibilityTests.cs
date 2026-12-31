@@ -402,6 +402,7 @@ public class AccessibilityTests(Apps apps)
         await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("Nothing was skipped.");
         await page.IsAccessibleAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Finish later" }).ClickAsync();
+        await HasHeadingAsync(page, "Your workouts"); // Both pages have a button to skip all.
         await PressAsync(page, "Skip all");
         await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("Nothing was skipped.");
         await page.IsAccessibleAsync();

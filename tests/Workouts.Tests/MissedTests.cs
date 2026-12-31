@@ -27,15 +27,18 @@ public class MissedTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
     }
 
     [Fact]
-    public async Task Only_a_day_that_can_have_passed_can_be_skipped()
+    public async Task Only_a_day_that_can_be_over_can_be_skipped()
     {
         var http = app.SignedIn();
-        foreach (var date in new DateOnly?[] { null, DateOnly.MaxValue, WeekTests.Today.AddDays(4), new(1999, 12, 31) })
+        foreach (var date in new DateOnly?[] { null, DateOnly.MaxValue, WeekTests.Today.AddDays(2), WeekTests.Today.AddDays(1), new(1999, 12, 31) })
         {
             Assert.Equal(HttpStatusCode.BadRequest, await SkipAsync(http, date));
         }
 
         Assert.Null(await SkippedUntilAsync(http));
+
+        // East of the server, its today can already be yesterday.
+        Assert.Equal(HttpStatusCode.NoContent, await SkipAsync(http, WeekTests.Today));
     }
 
     [Fact]

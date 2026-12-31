@@ -131,7 +131,20 @@ test.each([["/", 500, "Try again in a moment."], ["/missed", 401, "signed out"]]
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain(words);
   expect(document.activeElement).toBe(alert);
+  expect(document.title).toMatch(/^Error: /);
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Skip all" }).disabled).toBe(false);
+});
+
+test("takes the error out of the title of the start page when skipping works after all", async () => {
+  const server = serve({ since: "2026-12-21" });
+  let tries = 0;
+  open("/", signedIn, { ...server, "/api/program/skipped": (request) => ++tries === 1 ? new Response(null, { status: 500 }) : server["/api/program/skipped"](request) });
+  fireEvent.click(await screen.findByRole("button", { name: "Skip all" }));
+  await screen.findByRole("alert");
+  press("Skip all");
+
+  await waitFor(() => { expect(card()).toBeNull(); });
+  expect(document.title).toBe("Your workouts - LifeSync Workouts");
 });
 
 test("says at both places what failed", async () => {
