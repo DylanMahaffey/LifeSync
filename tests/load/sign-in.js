@@ -1,5 +1,6 @@
 // Many people opening the sign-in page while others sign in with a password. Run it with k6 through
-// tests/temporary-apps.mjs, as the README shows. The address is fixed so it can't be pointed at a live site.
+// tests/temporary-apps.mjs, as docs/reference/github-checks.md shows. The address is fixed so it can't be pointed at
+// a live site.
 import http from "k6/http";
 import { check, fail } from "k6";
 

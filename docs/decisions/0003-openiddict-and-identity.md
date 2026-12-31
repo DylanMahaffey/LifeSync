@@ -14,6 +14,6 @@ and they are made to work together. We write the pages and the rules, but not th
 
 ## What it costs
 
-- We are responsible for running it safely: updates, keys, backups and monitoring. The README lists what is needed
-  before production.
+- We are responsible for running it safely: updates, keys, backups and monitoring.
+  [Production](../reference/production.md) lists what is needed before production.
 - Features that a ready-made server includes, such as signing in with Google, have to be added.

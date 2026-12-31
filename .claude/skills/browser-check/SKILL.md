@@ -8,7 +8,7 @@ description: Use the apps in a real browser, as a person would. Once a day, befo
 The scripted browser tests only find what they were written to look for. This check looks for what they miss:
 confusing wording, broken layout, dead ends.
 
-It is done once a day (rule 13 in `CLAUDE.md`). To see what to check, look in the latest pull requests for the date of the
+It is done once a day (rule 13 in `AGENTS.md`). To see what to check, look in the latest pull requests for the date of the
 last check, and at what changed in the apps since then. If the last one was today, stop here.
 
 The automatic tests already check on every page that the keyboard reaches everything, that the focus is visible, and that
@@ -26,7 +26,7 @@ hand.
    Do several steps in one call, and read the text of a page instead of taking a screenshot when the layout doesn't matter.
 3. Then try to break it: leave fields empty, enter wrong values, go back, reload, and open a link twice.
 4. Go through each changed page with the keyboard only, including its errors. Check that the order makes sense and that
-   the focus goes where a person would look next (rule 14 in `CLAUDE.md`).
+   the focus goes where a person would look next (rule 14 in `AGENTS.md`).
 5. Look at each page with a changed layout once at desktop and once at phone width, with text enlarged to 200%.
    Read the browser console at the end, because the tests ignore files that fail to load.
 6. Press Ctrl+C in the terminal. Check that it removed its database: `docker ps` should not list it.
@@ -34,4 +34,4 @@ hand.
    that looked wrong.
 
 If something is wrong, stop before pushing. Add a scripted test that catches it, fix it, and check again. Rule 12
-in `CLAUDE.md` limits the tries. If no browser is available, say that the check was not done.
+in `AGENTS.md` limits the tries. If no browser is available, say that the check was not done.
