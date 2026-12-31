@@ -4,7 +4,7 @@ using Microsoft.Playwright;
 
 namespace EndToEnd.Tests;
 
-/// <summary>Checks one page, as it is now, against rule 14 in CLAUDE.md.</summary>
+/// <summary>Checks one page, as it is now, against rule 14 in AGENTS.md.</summary>
 public static class Accessibility
 {
     private const int NarrowWidth = 320;

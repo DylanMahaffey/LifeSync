@@ -35,7 +35,8 @@ jobs:
             Review pull request ${{ github.event.pull_request.number }} of ${{ github.repository }}. Its code is in the
             current folder. Start with `gh pr view` and `gh pr diff`, then read the code around each change.
 
-            The rules are in CLAUDE.md, and AGENTS.md says where things are. Look for:
+            The rules are in AGENTS.md, which also says where things are. Their details are in docs/workflow and
+            docs/reference. Look for:
             - bugs, including wrong results, missed errors and requests that can overlap
             - security problems, such as missing permission checks, unsafe input and leaked secrets
             - limits, rounding or conversions that differ between a form and the server. Work out what happens
