@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { card, heading, myProgram, open, press, push, savedWeeks, signedIn } from "./testApp";
 
@@ -193,7 +193,7 @@ test("goes on to the new day when a page that was left open is looked at again",
 
   vi.setSystemTime(new Date(2026, 11, 31, 8));
   act(() => { document.dispatchEvent(new Event("visibilitychange")); });
-  expect(title()).toBe("Today, Thursday");
+  await waitFor(() => { expect(title()).toBe("Today, Thursday"); }); // The page may only start listening after it is shown, and then catches up.
   press("Previous day");
   expect(title()).toBe("Wednesday");
 });
