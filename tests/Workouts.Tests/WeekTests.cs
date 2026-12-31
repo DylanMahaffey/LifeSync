@@ -204,35 +204,13 @@ public class WeekTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "PlannedMovements" WHERE "WeekId" = {weekId} FOR UPDATE""", cancellationToken);
         var deletesWeek = DeleteAsync(http, weekId);
-        await WaitForAsync(1);
+        await app.WaitForLocksAsync(1);
         var deletesDay = http.DeleteAsync($"/api/days/{day.Id}");
-        await WaitForAsync(2);
+        await app.WaitForLocksAsync(2);
         await transaction.CommitAsync(cancellationToken);
 
         Assert.Equal(HttpStatusCode.NoContent, await deletesWeek);
         Assert.Equal(HttpStatusCode.NoContent, (await deletesDay).StatusCode);
-    }
-
-    /// <summary>Waits until this many requests are held up by what another one has locked.</summary>
-    private async Task WaitForAsync(int requests)
-    {
-        using var scope = app.Services.CreateScope(); // Its own connection, because a transaction keeps seeing the same activity.
-        var db = scope.ServiceProvider.GetRequiredService<WorkoutsDbContext>();
-        for (var tries = 0; tries < 100; tries++)
-        {
-            var waiting = await db.Database.SqlQuery<int>($"""
-                SELECT count(*)::int AS "Value" FROM pg_stat_activity
-                WHERE datname = current_database() AND wait_event_type = 'Lock'
-                """).SingleAsync(TestContext.Current.CancellationToken);
-            if (waiting == requests)
-            {
-                return;
-            }
-
-            await Task.Delay(50, TestContext.Current.CancellationToken);
-        }
-
-        Assert.Fail($"There were never {requests} requests waiting.");
     }
 
     [Fact]

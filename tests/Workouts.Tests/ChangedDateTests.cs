@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Workouts.Data;
 
 namespace Workouts.Tests;
 
@@ -142,6 +145,45 @@ public class ChangedDateTests(WorkoutsFactory app) : IClassFixture<WorkoutsFacto
 
         (await http.DeleteAsync($"{Days.Address}/{push}")).EnsureSuccessStatusCode();
         Assert.Equal([(Tomorrow.AddDays(1), run), (Tomorrow.AddDays(2), null)], await ChangesAsync(http));
+    }
+
+    [Fact]
+    public async Task Deleting_a_template_waits_for_someone_who_is_choosing_it()
+    {
+        var http = app.SignedIn();
+        var day = await AddDayAsync(http);
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<WorkoutsDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+
+        // Holds the choice after it found the template, and before it is saved.
+        await db.Database.ExecuteSqlAsync($"""LOCK TABLE "ChangedDates" IN SHARE ROW EXCLUSIVE MODE""", TestContext.Current.CancellationToken);
+        var choosing = ChangeAsync(http, Tomorrow, day);
+        await app.WaitForLocksAsync(1);
+        var deleting = http.DeleteAsync($"{Days.Address}/{day}", TestContext.Current.CancellationToken);
+        await app.WaitForLocksAsync(2);
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, (await choosing).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await deleting).StatusCode);
+        Assert.Empty(await ChangesAsync(http));
+    }
+
+    [Fact]
+    public async Task Choosing_a_template_that_is_being_deleted_is_refused()
+    {
+        var http = app.SignedIn();
+        var day = await AddDayAsync(http);
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<WorkoutsDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+
+        await db.Days.Where(template => template.Id == day).ExecuteDeleteAsync(TestContext.Current.CancellationToken);
+        var choosing = ChangeAsync(http, Tomorrow, day);
+        await app.WaitForLocksAsync(1);
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
+
+        await RefusesAsync("template has been deleted", await choosing);
     }
 
     [Fact]
