@@ -15,9 +15,10 @@ protein, and log their weight. The dashboard comes next. The recipe app is built
 
 1. Workouts: plan programs, log workouts and see progress
 2. Calendar: a weekly planner that shows the workouts, and later the meals
-3. Meal plan for the week, in the recipe app and then in the weekly planner
+3. Meal plan for the week, in the recipe app and then in the weekly planner. Then logging what was really eaten, with its
+   calories and protein.
 4. [Trainers](#trainers-and-creators), in the workout app, free at first. This starts with the shared place that knows who
-   trains whom.
+   trains whom, and includes a view of each client's week.
 5. [Styling](#styling): how all three apps look, and a closer look at accessibility
 6. [Deployment](#deployment): the apps go online for real users
 7. Public recipes, with a way to report and remove them
@@ -49,6 +50,8 @@ protein, and log their weight. The dashboard comes next. The recipe app is built
 - Link an ingredient to another of your own recipes, such as a pizza dough. A recipe can't use itself, also not through
   other recipes. Calculated macros count it by servings instead of by weight, and follow changes to the other recipe.
 - Plan the week's meals, so that the calendar can show them. This comes after the first version of the calendar.
+- Log what was really eaten, also when eating out, with its calories and protein. A planned meal should take one press.
+  Trainers need this to see a client's week. Whether it belongs in this app or the workout app is decided when it starts.
 
 **Target**
 
@@ -58,7 +61,6 @@ protein, and log their weight. The dashboard comes next. The recipe app is built
 - Creators that people can follow, and later subscribe to. See [Trainers and creators](#trainers-and-creators).
 - Shopping lists that leave out what is already in the pantry
 - Suggestions on whether the planned meals fit the goal set in the workout app
-- Days of eating out and what was eaten, to track the week's calories. This might fit the workout app better.
 
 ## Workouts
 
@@ -148,7 +150,9 @@ lose their own recipes, programs or logs.
 
 - Trainers who join after charging starts will pay, and clients never do
 - Clients accept an invitation, see what their trainer can see, and can stop sharing at any time
-- Trainers build programs for their clients, and see what was done compared with what was planned
+- Trainers build programs for their clients
+- Trainers see a client's week on one page: the workouts that were logged and the meals that were eaten, each compared with
+  the plan, and the calories and protein of each day compared with the client's goal. They only see what the client shares.
 - Trainers send meal plans. These can have a snack allowance: any food, up to a number of calories.
 
 **Creators, in the recipe app**
@@ -159,8 +163,8 @@ lose their own recipes, programs or logs.
 
 **Needed first**
 
-- For trainers: the meal plan, and one shared place that knows who trains whom and who joined early, because more than one
-  app needs it
+- For trainers: the meal plan, logging what was eaten, and one shared place that knows who trains whom and who joined
+  early, because more than one app needs it
 - For creators: public recipes
 - For charging: a payment service that can also pay creators
 
