@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { addDays, countDays, describeDate, writeDate } from "./dates";
-import { checkSets, describeSets, draftLogged, draftPlanned, isTimed, planSwap, suggestSet } from "./logging";
+import { checkSets, describeNext, describeSets, draftLogged, draftPlanned, isTimed, planSwap, suggestSet } from "./logging";
 import { noNumbers, type Numbers, type Target } from "./numbers";
 import { myProgram } from "./testApp";
 import { planWorkout } from "./workouts";
@@ -30,6 +30,21 @@ test("fills in what the plan leaves out from the last time, but not over what wa
 
   const each = { sets: 2, targets: [target({ reps: 8, weight: 135 }), target({ reps: 6 })] };
   expect(suggestSet(each, [target({ reps: 8, weight: 135 })], last)).toEqual(target({ reps: 6 }));
+});
+
+test.each<[string, Numbers, number, string]>([
+  ["a range", { sets: 3, targets: [target({ reps: 8, repsTo: 12, weight: 135 })] }, 1, "Set 2 of 3: aim for 8-12 reps at 135 lb"],
+  ["each set's own numbers", { sets: 2, targets: [target({ reps: 8, weight: 135 }), target({ reps: 1, weight: 145 })] }, 1, "Set 2 of 2: aim for 1 rep at 145 lb"],
+  ["a set of its own without numbers", { sets: 2, targets: [target({ reps: 8 }), target()] }, 1, "Set 2 of 2"],
+  ["a time", { sets: 3, targets: [target({ seconds: 90 })] }, 0, "Set 1 of 3: aim for 1 min 30 s"],
+  ["a weight in the other unit", { sets: 1, targets: [target({ reps: 5, weight: 100, inKilograms: true })] }, 0, "Set 1 of 1: aim for 5 reps at 220.5 lb"],
+  ["only the sets", { sets: 3, targets: [] }, 0, "Set 1 of 3"],
+  ["only the reps", { sets: null, targets: [target({ reps: 8 })] }, 4, "Set 5: aim for 8 reps"],
+  ["only the weight", { sets: null, targets: [target({ weight: 135 })] }, 0, "Set 1: aim for 135 lb"],
+  ["nothing", noNumbers, 2, "No sets or reps planned"],
+  ["fewer sets", { sets: 3, targets: [target({ reps: 8 })] }, 3, "Extra set, set 4"],
+])("says what to do next when the plan has %s", (_, plan, done, text) => {
+  expect(describeNext(plan, done, false)).toBe(text);
 });
 
 test("plans the sets that are left for a swap, without weights", () => {

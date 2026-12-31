@@ -151,12 +151,137 @@ test.each<[string, Target[][], string]>([
   expect(screen.getAllByRole("heading", { level: 2 })[0]?.textContent).toBe(name);
 });
 
-test("says when every planned set is done, and still allows another", async () => {
+const planDone = "You've done every set you planned.";
+const buttons = (name: string) => screen.queryAllByRole("button", { name });
+
+/** Checks that the fields are closed, and that focus is on what the page says instead. */
+function expectClosed() {
+  expect(screen.queryByLabelText("Reps")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByText(planDone));
+}
+
+test("says what to do in each set, with its own numbers", async () => {
+  const each = { sets: 2, targets: [set(8, 135), set(6, 145)] };
+  open("/workouts/9/log", signedIn, stored({ ...begun, movements: [{ name: "Bench Press", plan: each, sets: [] }] }));
+  await heading("Push A");
+  expect(screen.getByRole("group", { name: "Set 1 of 2: aim for 8 reps at 135 lb" })).toBeTruthy();
+  press("Set 1 done");
+
+  await screen.findByText("Set 1 is saved.");
+  const goal = screen.getByText("Set 2 of 2: aim for 6 reps at 145 lb");
+  expect(goal.getAttribute("role")).toBe("status"); // So that screen readers say it when it changes.
+  expect([field("Reps").value, field("Weight (lb)").value]).toEqual(["6", "145"]);
+});
+
+test("closes the fields after the last planned set, and opens them for each extra one", async () => {
+  open("/workouts/9/log", signedIn, stored({ ...begun, movements: [{ name: "Dips", plan: dips, sets: [set(10)] }, ...begun.movements.slice(2)] }));
+  await heading("Push A");
+  type("Reps", "9");
+  press("Set 2 done");
+  await screen.findByText("Set 2 is saved.");
+  expectClosed();
+  expect([buttons("Next movement"), buttons("Finish workout")].map(({ length }) => length)).toEqual([1, 1]);
+
+  for (const number of ["3", "4"]) {
+    press("Add another set");
+    expect(screen.getByRole("group", { name: `Extra set, set ${number}` })).toBeTruthy();
+    expect(screen.queryByText(planDone)).toBeNull();
+    expect(document.activeElement).toBe(field("Reps"));
+    expect(field("Reps").value).toBe("9");
+    press(`Set ${number} done`);
+    await screen.findByText(`Set ${number} is saved.`);
+    expectClosed();
+  }
+
+  expect(lastSent().workout.movements[0]).toEqual({ name: "Dips", plan: dips, sets: [set(10), set(9), set(9), set(9)] });
+  press("Next movement");
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Pushups" }));
+});
+
+test("only moves on when the last movement is done too", async () => {
+  open("/workouts/9/log", signedIn, stored({ ...begun, movements: [{ name: "Bench Press", plan: dips, sets: [set(8), set(8)] }, { name: "Dips", plan: dips, sets: [set(10), set(10)] }] }));
+  await heading("Push A");
+  press("Bench Press: 2 of 2 sets");
+  press("Next movement"); // "Finish workout" takes its place, and must not be pressed by the same click.
+
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Dips" }));
+  expect(buttons("Finish workout")).toHaveLength(1);
+  expect(sent("PUT")).toBeUndefined();
+});
+
+test("offers to finish once every set of the last movement is done", async () => {
+  open("/workouts/9/log", signedIn, stored({ ...begun, movements: [{ name: "Dips", plan: dips, sets: [set(10), set(10), set(8)] }] })); // Already past its plan.
+  await heading("Push A");
+  expect(screen.getByText(planDone)).toBeTruthy();
+  expect(screen.queryByLabelText("Reps")).toBeNull();
+  expect(buttons("Next movement")).toHaveLength(0);
+  expect(buttons("Finish workout")).toHaveLength(1);
+
+  press("Add another set");
+  expect(buttons("Finish workout")).toHaveLength(1);
+  type("Reps", "7");
+  press("Finish workout"); // Also saves the extra set that was only typed.
+  await waitFor(() => { expect(sent("PUT")).toBeDefined(); });
+  expect(lastSent().workout).toMatchObject({ isFinished: true, movements: [{ sets: [set(10), set(10), set(8), set(7)] }] });
+});
+
+test("doesn't log an extra set that nobody typed", async () => {
   open("/workouts/9/log", signedIn, stored({ ...begun, movements: [{ name: "Dips", plan: dips, sets: [set(10), set(10)] }] }));
   await heading("Push A");
+  press("Add another set");
+  press("Finish workout");
 
-  expect(screen.getByText("You've done every set you planned.")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Set 3 done" })).toBeTruthy();
+  await waitFor(() => { expect(sent("PUT")).toBeDefined(); });
+  expect(lastSent().workout.movements[0]?.sets).toEqual([set(10), set(10)]);
+});
+
+test.each<[string, Target[], string]>([
+  ["planned", [set(10), set(80)], "Set 2 of 2: aim for 10 reps"],
+  ["extra", [set(10), set(10), set(80)], "Extra set, set 3"],
+])("opens the fields again to correct the last %s set", async (_, sets, goal) => {
+  open("/workouts/9/log", signedIn, stored({ ...begun, movements: [{ name: "Dips", plan: dips, sets }] }));
+  await heading("Push A");
+  press("Undo last set");
+
+  expect(await screen.findByRole("group", { name: goal })).toBeTruthy();
+  expect(field("Reps").value).toBe("80");
+  expect(document.activeElement).toBe(field("Reps"));
+  type("Reps", "8");
+  press(`Set ${String(sets.length)} done`);
+  await screen.findByText(`Set ${String(sets.length)} is saved.`);
+  expect(lastSent().workout.movements[0]?.sets).toEqual([...sets.slice(0, -1), set(8)]);
+  expectClosed();
+});
+
+test("keeps the fields open without a planned number of sets, and leads to the program", async () => {
+  open("/workouts/9/log", signedIn, stored({ ...begun, movements: [{ name: "Pushups", plan: none, sets: [set(15)] }] }));
+  await heading("Push A");
+  expect(screen.getByRole("link", { name: "Add them to your program for next time" }).getAttribute("href")).toBe("/program");
+  type("Reps", "16");
+  expect(screen.queryByRole("link", { name: /^Add them/ })).toBeNull(); // Leaving now would lose the set.
+  type("Reps", "15");
+  press("Set 2 done");
+
+  await screen.findByText("Set 2 is saved.");
+  expect(screen.getByRole("group", { name: "No sets or reps planned" })).toBeTruthy();
+  expect(field("Reps").value).toBe("15");
+});
+
+test.each<[string, Numbers, string]>([
+  ["with", dips, planDone],
+  ["without", none, "You've logged 50 sets, the most for one movement."],
+])("stops at the most sets %s a plan", async (_, plan, text) => {
+  open("/workouts/9/log", signedIn, stored({ ...begun, movements: [{ name: "Dips", plan, sets: Array.from({ length: 49 }, () => set(10)) }] }));
+  await heading("Push A");
+  if (plan === dips) {
+    press("Add another set");
+  }
+
+  press("Set 50 done");
+  await screen.findByText("Set 50 is saved.");
+  expect(document.activeElement).toBe(screen.getByText(text));
+  expect(buttons("Add another set")).toHaveLength(0);
+  expect(buttons("Finish workout")).toHaveLength(1);
 });
 
 test("asks for the reps before a set is saved", async () => {
@@ -328,6 +453,7 @@ test("swaps a movement that has no sets yet, and keeps its planned reps", async 
   await screen.findByText("Bench Press is swapped for Machine Press.");
   expect(lastSent().workout.movements).toEqual([{ name: "Machine Press", plan: { sets: 3, targets: [{ ...set(8), repsTo: 12 }] }, sets: [] }, ...begun.movements.slice(1)]);
   expect([field("Reps").value, field("Weight (lb)").value]).toEqual(["8", ""]);
+  expect(screen.getByText("Set 1 of 3: aim for 8-12 reps")).toBeTruthy();
 });
 
 test("keeps the sets that were done before a swap, also one that was only typed", async () => {
@@ -344,6 +470,98 @@ test("keeps the sets that were done before a swap, also one that was only typed"
   expect(lastSent().workout.movements).toMatchObject([{ name: "Bench Press", sets: [set(9, 135)] }, { name: "Machine Press", plan: { sets: 2 }, sets: [] }, { name: "Dips" }, { name: "Pushups" }]);
 });
 
+test("moves on before every planned set is done, and comes back to the rest", async () => {
+  open("/workouts/9/log", signedIn, stored({ ...begun, movements: [{ name: "Bench Press", plan: bench, sets: [set(8, 135)] }, ...begun.movements.slice(1)] }));
+  await heading("Push A");
+  expect(screen.getByText("Next: Dips")).toBeTruthy();
+  press("Next movement");
+  expect(screen.getByText("Next: Pushups")).toBeTruthy();
+  expect(sent("PUT")).toBeUndefined();
+
+  press("Bench Press: 1 of 3 sets");
+  expect(screen.getByText("Set 2 of 3: aim for 8-12 reps at 135 lb")).toBeTruthy();
+});
+
+test("changes the next movement, and stays at the current one", async () => {
+  const movements = [begun.movements[0], { name: "Dips", plan: { sets: 2, targets: [set(10, 25)] }, sets: [] }] as WorkoutContent["movements"];
+  open("/workouts/9/log", signedIn, stored({ ...begun, movements }));
+  await heading("Push A");
+  press("Change next movement");
+  expect(document.activeElement).toBe(field("Movement instead of Dips"));
+  press("Cancel");
+  type("Reps", "9");
+  press("Change next movement"); // Also saves the set that was only typed.
+  await screen.findByText("Set 1 of Bench Press is saved.");
+  type("Movement instead of Dips", "Machine Dips");
+  press("Swap movement");
+
+  await screen.findByText("Dips is swapped for Machine Dips.");
+  expect(lastSent().workout.movements).toEqual([{ name: "Bench Press", plan: bench, sets: [set(9, 135)] }, { name: "Machine Dips", plan: { sets: 2, targets: [set(10)] }, sets: [] }]);
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Bench Press" }));
+  expect(screen.getByText("Next: Machine Dips")).toBeTruthy();
+  press("Next movement");
+  expect(screen.queryByText(/^Next:/)).toBeNull(); // The last movement.
+  expect(buttons("Change next movement")).toHaveLength(0);
+});
+
+test("keeps the sets of the next movement when it is changed", async () => {
+  open("/workouts/9/log", signedIn, stored({ ...begun, movements: [{ name: "Bench Press", plan: dips, sets: [set(8), set(8)] }, { name: "Dips", plan: dips, sets: [set(10)] }] }));
+  await heading("Push A");
+  press("Bench Press: 2 of 2 sets");
+  press("Change next movement"); // Also with the fields closed.
+  expect(screen.getByText("The sets of Dips that you did stay.")).toBeTruthy();
+  type("Movement instead of Dips", "Rowing");
+  press("Swap movement");
+
+  await screen.findByText("Dips is swapped for Rowing.");
+  expect(lastSent().workout.movements).toMatchObject([{ name: "Bench Press" }, { name: "Rowing", plan: { sets: 1 }, sets: [] }, { name: "Dips", sets: [set(10)] }]);
+  expect(screen.getByText("Next: Rowing")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Bench Press" }));
+  expect(screen.getByText(planDone)).toBeTruthy();
+});
+
+test("keeps the fields as they were while the next movement is changed", async () => {
+  open("/workouts/9/log", signedIn, stored({ ...begun, movements: [{ name: "Bench Press", plan: none, sets: [] }, { name: "Dips", plan: dips, sets: [] }] }));
+  await heading("Push A");
+  press("Time instead of reps for Bench Press");
+  press("Change next movement");
+  press("Cancel");
+  expect(field("Time (seconds or 1:30)")).toBeTruthy();
+  press("Change next movement");
+  type("Movement instead of Dips", "Rowing");
+  press("Swap movement");
+
+  await screen.findByText("Next: Rowing");
+  expect(field("Time (seconds or 1:30)")).toBeTruthy();
+});
+
+test.each<[string, Target[], string]>([
+  ["a set that was taken back", [set(10), set(80)], "Undo last set"],
+  ["an extra set", [set(10), set(80)], "Add another set"],
+])("keeps %s while the next movement is changed", async (_, sets, button) => {
+  open("/workouts/9/log", signedIn, stored({ ...begun, movements: [{ name: "Bench Press", plan: dips, sets }, { name: "Dips", plan: dips, sets: [] }] }));
+  await heading("Push A");
+  press("Bench Press: 2 of 2 sets");
+  press(button);
+  await waitFor(() => { expect(field("Reps").value).toBe("80"); });
+  await waitFor(() => { expect(screen.queryByRole("button", { name: "Saving…" })).toBeNull(); });
+  press("Change next movement");
+  type("Movement instead of Dips", "Rowing");
+  press("Swap movement");
+
+  await screen.findByText("Next: Rowing");
+  expect(field("Reps").value).toBe("80");
+});
+
+test("doesn't offer to change a next movement that is done", async () => {
+  open("/workouts/9/log", signedIn, stored({ ...begun, movements: [{ name: "Bench Press", plan: bench, sets: [] }, { name: "Dips", plan: dips, sets: [set(10), set(10)] }] }));
+  await heading("Push A");
+  press("Bench Press: 0 of 3 sets");
+
+  expect(buttons("Next movement")).toHaveLength(1);
+  expect(buttons("Change next movement")).toHaveLength(0);
+});
+
 test("adds a movement after the current one", async () => {
   open("/workouts/9/log", signedIn, stored(begun));
   await heading("Push A");
@@ -358,6 +576,7 @@ test("adds a movement after the current one", async () => {
 
   await screen.findByText("Rowing is added.");
   expect(lastSent().workout.movements.map(({ name }) => name)).toEqual(["Bench Press", "Rowing", "Dips", "Pushups"]);
+  expect(screen.getByText("No sets or reps planned")).toBeTruthy();
 });
 
 test("shows what was done last time, and fills in what the plan leaves open", async () => {
