@@ -16,9 +16,10 @@ filling in missed sessions. The recipe app is built, apart from the meal plan fo
 
 1. Workouts: plan programs, log workouts and see progress
 2. Calendar: a weekly planner that shows the workouts, and later the meals
-3. Meal plan for the week, in the recipe app and then in the weekly planner
+3. Meal plan for the week, in the recipe app and then in the weekly planner. Then logging what was really eaten, with its
+   calories and protein.
 4. [Trainers](#trainers-and-creators), in the workout app, free at first. This starts with the shared place that knows who
-   trains whom.
+   trains whom, and includes a view of each client's week.
 5. [Styling](#styling): how all three apps look, and a closer look at accessibility
 6. [Deployment](#deployment): the apps go online for real users
 7. Public recipes, with a way to report and remove them
@@ -29,7 +30,7 @@ filling in missed sessions. The recipe app is built, apart from the meal plan fo
 | App | Status |
 |---|---|
 | Login server | Built |
-| Recipes | Built, apart from the meal plan for the week |
+| Recipes | Built, apart from the meal plan for the week and logging what was eaten, which may go into the workout app |
 | Workouts | Being built |
 | Calendar | Not started. It comes after the first version of workouts. |
 | AI interface | Not started. It comes after deployment. |
@@ -50,6 +51,8 @@ filling in missed sessions. The recipe app is built, apart from the meal plan fo
 - Link an ingredient to another of your own recipes, such as a pizza dough. A recipe can't use itself, also not through
   other recipes. Calculated macros count it by servings instead of by weight, and follow changes to the other recipe.
 - Plan the week's meals, so that the calendar can show them. This comes after the first version of the calendar.
+- Log what was really eaten, also when eating out, with its calories and protein. A planned meal should take one press.
+  Trainers need this to see a client's week. Whether it belongs in this app or the workout app is decided when it starts.
 
 **Target**
 
@@ -59,7 +62,6 @@ filling in missed sessions. The recipe app is built, apart from the meal plan fo
 - Creators that people can follow, and later subscribe to. See [Trainers and creators](#trainers-and-creators).
 - Shopping lists that leave out what is already in the pantry
 - Suggestions on whether the planned meals fit the goal set in the workout app
-- Days of eating out and what was eaten, to track the week's calories. This might fit the workout app better.
 
 ## Workouts
 
@@ -79,6 +81,11 @@ filling in missed sessions. The recipe app is built, apart from the meal plan fo
 - **Logging** what was really done, one set at a time, or all at once afterwards for people who don't want their phone
   out while they train. The program suggests, and the log is what counts: any movement can
   be swapped, skipped or added, and the whole day can be replaced. That doesn't change the program.
+  While someone logs a session, the screen:
+  - shows the planned reps and weight of the set they are on
+  - lets them go on to the next movement early
+  - lets them change the next movement before they get to it
+  - lets them add more sets than planned
 - **A goal**, for those who want one: lose weight, lose fat and build muscle, maintain their physique, or build muscle.
   They agree to what is stored first. The app then calculates calories and protein for a day, which they can change. See
   [decision 13](decisions/0013-calories-and-protein.md).
@@ -157,7 +164,9 @@ lose their own recipes, programs or logs.
 
 - Trainers who join after charging starts will pay, and clients never do
 - Clients accept an invitation, see what their trainer can see, and can stop sharing at any time
-- Trainers build programs for their clients, and see what was done compared with what was planned
+- Trainers build programs for their clients
+- Trainers see a client's week on one page: the workouts that were logged and the meals that were eaten, each compared with
+  the plan, and the calories and protein of each day compared with the client's goal. They only see what the client shares.
 - Trainers send meal plans. These can have a snack allowance: any food, up to a number of calories.
 
 **Creators, in the recipe app**
@@ -168,8 +177,8 @@ lose their own recipes, programs or logs.
 
 **Needed first**
 
-- For trainers: the meal plan, and one shared place that knows who trains whom and who joined early, because more than one
-  app needs it
+- For trainers: the meal plan, logging what was eaten, and one shared place that knows who trains whom and who joined
+  early, because more than one app needs it
 - For creators: public recipes
 - For charging: a payment service that can also pay creators
 
@@ -192,9 +201,9 @@ decided together when it starts:
 
 ## Needed along the way
 
-- **Before storing height, weight or anything else about someone's body or health:** the person agrees to terms that say
-  what is stored, what for, and who can see it. Nothing of it is required, and people can delete it. Sharing it with a
-  trainer needs its own consent.
+- **Before storing height, weight, what someone eats, or anything else about their body or health:** the person agrees to
+  terms that say what is stored, what for, and who can see it. Nothing of it is required, and people can delete it.
+  Sharing it with a trainer needs its own consent.
 - **Before the AI interface and the calendar:** tokens that work for only one service. See
   [decision 5](decisions/0005-short-lived-tokens.md).
 - **Before public recipes and comments:** a way to report and remove content.
