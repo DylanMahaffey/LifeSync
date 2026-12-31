@@ -2,8 +2,8 @@
 
 What LifeSync is meant to become, and what is being built now. Work goes one piece at a time, in the order below.
 
-What the three apps do comes first, and how they look comes after that. Until then, the automatic accessibility tests
-and the WCAG guidelines are enough. See [Styling](#styling).
+What the three apps do comes first, and how they look comes after that. Only the trainer meal plans come later.
+Until then, the automatic accessibility tests and the WCAG guidelines are enough. See [Styling](#styling).
 
 **Now:** the first version of the [workout app](#workouts). People can sign in, make day templates,
 plan one week or more that repeat, with sets, reps and weights, and log their workouts, also when they do something
@@ -22,11 +22,13 @@ meal plan for the week and logging what was eaten.
 4. [Trainers](#trainers-and-creators), in the workout app, free at first. This starts with the shared place that knows who
    trains whom, and includes a view of each client's week.
 5. [Styling](#styling): how all three apps look, and a closer look at accessibility
-6. [Deployment](#deployment): the apps go online for real users
-7. Public recipes, with a way to report and remove them
-8. [Creators](#trainers-and-creators), in the recipe app, also free at first
-9. [AI interface](#ai-interface): for recipes and workouts. It needs the public address that deployment gives it.
-10. Charging for some of it, once enough people use the apps
+6. [Trainer meal plans](#trainers-and-creators), also free at first: trainers send meal plans to their clients, and review
+   the past week with them. This is the last step before deployment.
+7. [Deployment](#deployment): the apps go online for real users
+8. Public recipes, with a way to report and remove them
+9. [Creators](#trainers-and-creators), in the recipe app, also free at first
+10. [AI interface](#ai-interface): for recipes and workouts. It needs the public address that deployment gives it.
+11. Charging for some of it, once enough people use the apps
 
 | App | Status |
 |---|---|
@@ -169,8 +171,14 @@ lose their own recipes, programs or logs.
 - Clients accept an invitation, see what their trainer can see, and can stop sharing at any time
 - Trainers build programs for their clients
 - Trainers see a client's week on one page: the workouts that were logged and the meals that were eaten, each compared with
-  the plan, and the calories and protein of each day compared with the client's goal. They only see what the client shares.
-- Trainers send meal plans. These can have a snack allowance: any food, up to a number of calories.
+  the client's own plan, and the calories and protein of each day compared with the client's goal. They only see what the
+  client shares.
+
+**Trainer meal plans**, the last step before deployment
+
+- Trainers send a client a meal plan for a week. It can have a snack allowance: any food, up to a number of calories.
+- Trainers review a client's past week. The page with the client's week then also shows, for each day, the meals of the plan
+  they sent next to what the client logged, and they can leave a comment about the week.
 
 **Creators, in the recipe app**
 
@@ -187,7 +195,8 @@ lose their own recipes, programs or logs.
 
 ## Styling
 
-Starts when all three apps do what their first versions should, and the trainer features work. This is also when
+Starts when all three apps do what their first versions should, and the trainer features work, apart from the trainer meal
+plans. Those come after it, so their pages get the same styling and the same checks when they are built. This is also when
 accessibility gets a closer look:
 
 - Every page with text enlarged to 200%
