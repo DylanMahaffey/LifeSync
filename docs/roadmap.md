@@ -80,6 +80,11 @@ protein, and log their weight. The dashboard comes next. The recipe app is built
 - **Logging** what was really done, one set at a time, or all at once afterwards for people who don't want their phone
   out while they train. The program suggests, and the log is what counts: any movement can
   be swapped, skipped or added, and the whole day can be replaced. That doesn't change the program.
+  While someone logs a session, the screen:
+  - shows the planned reps and weight of the set they are on
+  - lets them go on to the next movement early
+  - lets them change the next movement before they get to it
+  - lets them add more sets than planned
 - **A goal**, for those who want one: lose weight, lose fat and build muscle, maintain their physique, or build muscle.
   They agree to what is stored first. The app then calculates calories and protein for a day, which they can change. See
   [decision 13](decisions/0013-calories-and-protein.md).
