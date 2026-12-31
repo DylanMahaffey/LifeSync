@@ -37,20 +37,22 @@ public static class WorkoutEndpoints
     private static async Task<Ok<List<LastTime>>> ListLastAsync(
         ClaimsPrincipal user, WorkoutsDbContext db, CancellationToken cancellationToken)
     {
-        var ownerId = user.GetId();
-        var last = db.LoggedMovements.FromSql($"""
-            SELECT DISTINCT ON (logged."MovementId") logged.*
-            FROM "LoggedMovements" AS logged JOIN "Workouts" AS workout ON workout."Id" = logged."WorkoutId"
-            WHERE workout."OwnerId" = {ownerId} AND workout."IsFinished" AND jsonb_array_length(logged."Sets") > 0
-            ORDER BY logged."MovementId", workout."Date" DESC, workout."Id" DESC, logged."Position"
-            """).AsNoTracking();
         var found = await (
-            from logged in last
+            from logged in LastOfEach(db, user.GetId())
             join workout in db.Workouts on logged.WorkoutId equals workout.Id
             join movement in db.Movements on logged.MovementId equals movement.Id
             select new { movement.Name, workout.Date, logged.Sets }).ToListAsync(cancellationToken);
         return TypedResults.Ok(found.ConvertAll(time => new LastTime(time.Name, time.Date, [.. time.Sets.Select(TargetNumbers.From)])));
     }
+
+    /// <summary>For each movement, the first place in the newest finished workout where any sets of it were done.</summary>
+    internal static IQueryable<LoggedMovement> LastOfEach(WorkoutsDbContext db, Guid ownerId) =>
+        db.LoggedMovements.FromSql($"""
+            SELECT DISTINCT ON (logged."MovementId") logged.*
+            FROM "LoggedMovements" AS logged JOIN "Workouts" AS workout ON workout."Id" = logged."WorkoutId"
+            WHERE workout."OwnerId" = {ownerId} AND workout."IsFinished" AND jsonb_array_length(logged."Sets") > 0
+            ORDER BY logged."MovementId", workout."Date" DESC, workout."Id" DESC, logged."Position"
+            """).AsNoTracking();
 
     // Someone else's workout looks the same as one that doesn't exist.
     private static async Task<Results<Ok<WorkoutDetails>, NotFound>> GetAsync(

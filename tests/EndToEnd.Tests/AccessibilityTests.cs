@@ -339,7 +339,16 @@ public class AccessibilityTests(Apps apps)
         await page.IsAccessibleAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
         await HasHeadingAsync(page, "Your workouts"); // With today's workout done.
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Your progress: Bench Press" })).ToBeVisibleAsync();
         await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "All movements" }).ClickAsync();
+        await HasHeadingAsync(page, "Your progress");
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Bench Press" }).ClickAsync();
+        await HasHeadingAsync(page, "Bench Press");
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "LifeSync Workouts" }).ClickAsync();
+        await HasHeadingAsync(page, "Your workouts");
 
         // With the question about a goal on the start page, which was checked above.
         await page.GetByRole(AriaRole.Link, new() { Name = "Lose weight" }).ClickAsync();

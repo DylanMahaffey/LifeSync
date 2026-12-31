@@ -15,6 +15,7 @@ requests and `...Input.cs` for limits.
 | Which workouts someone can begin | `BeginPage.tsx`, `planWorkout` in `workouts.ts` | |
 | Logging set by set | `LogPage.tsx`, `logging.ts` | [WorkoutEndpoints.cs](WorkoutEndpoints.cs) |
 | Logging afterwards, correcting, showing | `WorkoutForm.tsx`, `workoutPages.tsx` | [WorkoutInput.cs](WorkoutInput.cs) |
+| Progress on a movement | `ProgressCard.tsx`, `progressPages.tsx`, `progress.ts` | [ProgressEndpoints.cs](ProgressEndpoints.cs), with the rule for the best set in [BestSet.cs](BestSet.cs) |
 | Missed sessions | `missed.ts`, `MissedCard.tsx`, `MissedPage.tsx` | [MissedEndpoints.cs](MissedEndpoints.cs) |
 | The plus or minus after a program | `SuggestionMark.tsx`, `SuggestionPopup.tsx` | Rules in [Progression.cs](Progression.cs), when a program is finished in [Rounds.cs](Rounds.cs), logs in [SuggestionEndpoints.cs](SuggestionEndpoints.cs) |
 | Goals | `GoalForm.tsx`, `goal.ts`, `goalPages.tsx` | [GoalEndpoints.cs](GoalEndpoints.cs) |
@@ -31,6 +32,7 @@ requests and `...Input.cs` for limits.
 - **Limits:** the form and the server have the same ones, such as `goal.ts` and `GoalInput.cs`, or `weight.ts` and
   `Weights.cs`.
 - **How many days ahead can be changed:** `daysAround` in `sessions.ts` and [ChangedDateInput.cs](ChangedDateInput.cs).
+- **How a weight is shown in the other unit:** `convertWeight` in `numbers.ts` and `Show` in [Weights.cs](Weights.cs).
 - **What people agree to before anything about their body is stored:** `GoalForm.tsx` and `WeightPage.tsx`. Then raise
   the version in [agreement.ts](web/src/agreement.ts) and [Agreement.cs](Agreement.cs).
 

@@ -7,13 +7,14 @@ import { GoalCard } from "./goalPages";
 import { daysBack, findMissed } from "./missed";
 import { MissedCard } from "./MissedCard";
 import { describeWeek, findPlace, plannedDayId, weekAddress, weekOf } from "./program";
+import { ProgressCard } from "./ProgressCard";
 import { SuggestionPopup } from "./SuggestionPopup";
 import { WeightCard } from "./WeightCard";
 import type { loadDashboard } from "./workouts";
 
 /** The days around today, with what to do on each. A program of only rest days still has to be filled in. */
 export function DashboardPage() {
-  const { program, workouts, suggestions, goalState, weightState } = useLoaderData<typeof loadDashboard>();
+  const { program, workouts, suggestions, goalState, weightState, progress } = useLoaderData<typeof loadDashboard>();
   const { name: programName, weeks, changedDates } = program;
   const [hasWeightErrors, setHasWeightErrors] = useState(false);
   const [hasSkipErrors, setHasSkipErrors] = useState(false);
@@ -43,6 +44,7 @@ export function DashboardPage() {
           <p>{programName} has no workouts yet. It says what you do on each day of the week.</p>
         </>
       )}
+      {progress && <ProgressCard progress={progress} />}
       {goalState && <GoalCard state={goalState} />}
       {weightState?.isTracked && <WeightCard state={weightState} onErrors={setHasWeightErrors} />}
       <div className="actions">
@@ -53,6 +55,7 @@ export function DashboardPage() {
         {goalState?.isHidden && !goalState.goal && <Link to="/goal/edit">Set a goal</Link>}
         {weightState && !weightState.isTracked && <Link to="/weight">Track your weight</Link>}
         {workouts.length > 0 && <Link to="/workouts">Past workouts</Link>}
+        {workouts.length > 0 && <Link to="/progress">Progress</Link>}
       </div>
     </Page>
   );
