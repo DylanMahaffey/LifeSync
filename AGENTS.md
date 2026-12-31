@@ -41,8 +41,10 @@ Read the page of the area that you work in, and not the others. Then search the 
 | Tests, and a temporary copy of the apps | [tests](tests/CONTEXT.md) |
 | The smallest app that signs people in | [SampleApp](samples/SampleApp/Program.cs) |
 | Changing a database | [docs/reference/database.md](docs/reference/database.md) |
+| Adding an app | [docs/reference/add-an-app.md](docs/reference/add-an-app.md) |
+| Settings for production, and known limits | [docs/reference/production.md](docs/reference/production.md) |
 | How to run and test the apps | [README.md](README.md) |
-| Checks on GitHub, and the review before each push | [.github/workflows](.github/workflows) and [change-reviewer.md](.claude/agents/change-reviewer.md) |
+| Checks on GitHub | [docs/reference/github-checks.md](docs/reference/github-checks.md) |
 | Packages, after asking (rule 8) | [Directory.Packages.props](Directory.Packages.props) for .NET, [package.json](package.json) for React |
 | Code style | [.editorconfig](.editorconfig) for C#, [eslint.config.js](eslint.config.js) for React |
 | Changing these documents | [docs/CONTEXT.md](docs/CONTEXT.md) |
