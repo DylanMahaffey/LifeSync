@@ -48,7 +48,7 @@ Read the page of the area that you work in, and not the others. Then search the 
 | Packages, after asking (rule 8) | [Directory.Packages.props](Directory.Packages.props) for .NET, [package.json](package.json) for React |
 | Code style | [.editorconfig](.editorconfig) for C#, [eslint.config.js](eslint.config.js) for React |
 | Changing these documents | [docs/CONTEXT.md](docs/CONTEXT.md) |
-| What is planned | [docs/roadmap.md](docs/roadmap.md) |
+| What is planned | [docs/roadmap](docs/roadmap/CONTEXT.md) |
 | Why something is as it is | [docs/decisions](docs/decisions/README.md) |
 
 ## Easy to get wrong

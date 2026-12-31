@@ -5,7 +5,7 @@ One job: a plan that the user approves. Rules 1, 2 and 8.
 ## Read first
 
 - The request, and the `CONTEXT.md` of each area that it touches
-- For a new feature: its part of [the roadmap](../roadmap.md)
+- For a new feature: [the roadmap](../roadmap/CONTEXT.md), and the page of its app or topic there
 - Before changing course on a big choice: the matching [decision](../decisions/README.md)
 
 ## Steps

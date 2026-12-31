@@ -9,7 +9,7 @@ each step, and everything else read only when it is needed.
 | [workflow](workflow) | The steps of every change, in order. Each one says what to read, what to do, and how it is checked |
 | [reference](reference) | What stays the same for every change, such as how to change a database |
 | [decisions](decisions/README.md) | Why something is as it is |
-| [roadmap.md](roadmap.md) | What is planned, and what is being built now |
+| [roadmap](roadmap/CONTEXT.md) | What is planned. Its `CONTEXT.md` has what is being built now, the order and the status, and each app or topic has a page |
 
 - Each fact has one home. Other pages link to it. `AGENTS.md` has a short version of each rule, and the page it links to
   has the details. Change both together.

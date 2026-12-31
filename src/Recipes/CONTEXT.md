@@ -1,6 +1,6 @@
 # Recipe app: a .NET server, with React pages in `web`
 
-What it should do is in the [roadmap](../../docs/roadmap.md#recipes).
+What it should do is in the [roadmap](../../docs/roadmap/recipes.md).
 
 | To change | Pages, in [web/src](web/src) | Server |
 |---|---|---|
