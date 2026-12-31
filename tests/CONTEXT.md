@@ -1,6 +1,6 @@
 # Tests: of the servers, and in a real browser
 
-Rule 3 says [which tests a change needs](../CLAUDE.md).
+Rule 3 says [which tests a change needs](../docs/workflow/03-review-and-test.md).
 
 | Tests of | Where |
 |---|---|
