@@ -8,12 +8,16 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using OpenIddict.Abstractions;
 
 namespace LoginServer.Tests;
 
 public class OpenIdTests(LoginServerFactory server) : IClassFixture<LoginServerFactory>
 {
     private const string Verifier = "a-code-verifier-that-is-long-enough-to-be-accepted";
+    private const string BasicScopes = "openid email profile offline_access";
+    private const string AllScopes =
+        $"{BasicScopes} {LoginServerFactory.WorkoutsService} {LoginServerFactory.RecipesService}";
     private readonly Browser _browser = server.CreateBrowser();
 
     private static string AuthorizeUrl(Dictionary<string, string?>? changes = null)
@@ -23,7 +27,7 @@ public class OpenIdTests(LoginServerFactory server) : IClassFixture<LoginServerF
             ["client_id"] = "web",
             ["redirect_uri"] = LoginServerFactory.RedirectUri,
             ["response_type"] = "code",
-            ["scope"] = "openid email profile offline_access",
+            ["scope"] = BasicScopes,
             ["state"] = "some-state",
             ["nonce"] = "some-nonce",
             ["code_challenge"] = WebEncoders.Base64UrlEncode(
@@ -62,8 +66,9 @@ public class OpenIdTests(LoginServerFactory server) : IClassFixture<LoginServerF
         return _browser.Http.PostAsync("/connect/token", new FormUrlEncodedContent(form));
     }
 
-    private Task<HttpResponseMessage> RedeemAsync(string code, string verifier = Verifier, string? secret = null) =>
-        TokenAsync(new()
+    private Task<HttpResponseMessage> RedeemAsync(string code, string verifier = Verifier, string? secret = null,
+        Dictionary<string, string>? changes = null) =>
+        TokenAsync(new(changes ?? [])
         {
             ["grant_type"] = "authorization_code",
             ["code"] = code,
@@ -72,8 +77,18 @@ public class OpenIdTests(LoginServerFactory server) : IClassFixture<LoginServerF
             ["client_secret"] = secret ?? LoginServerFactory.ClientSecret,
         });
 
-    private Task<HttpResponseMessage> RefreshAsync(string token) =>
-        TokenAsync(new() { ["grant_type"] = "refresh_token", ["refresh_token"] = token });
+    private Task<HttpResponseMessage> RefreshAsync(string token, Dictionary<string, string>? changes = null) =>
+        TokenAsync(new(changes ?? []) { ["grant_type"] = "refresh_token", ["refresh_token"] = token });
+
+    private async Task<JsonElement> RefreshForAsync(string service, JsonElement tokens) =>
+        await JsonAsync(await RefreshAsync(Text(tokens, "refresh_token"), new() { ["scope"] = service }));
+
+    private async Task<JsonElement> UserInfoAsync(JsonElement tokens)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/connect/userinfo");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Text(tokens, "access_token"));
+        return await JsonAsync(await _browser.Http.SendAsync(request, TestContext.Current.CancellationToken));
+    }
 
     private static async Task<JsonElement> JsonAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -87,16 +102,19 @@ public class OpenIdTests(LoginServerFactory server) : IClassFixture<LoginServerF
     private static JsonElement Claims(string jwt) =>
         JsonDocument.Parse(WebEncoders.Base64UrlDecode(jwt.Split('.')[1])).RootElement;
 
-    private async Task<(Data.ApplicationUser User, JsonElement Tokens)> SignInAndGetTokensAsync()
+    private async Task<(Data.ApplicationUser User, JsonElement Tokens)> SignInAndGetTokensAsync(string scope = BasicScopes)
     {
         var user = await server.CreateUserAsync();
         await _browser.SignInAsync(user.Email!);
-        var response = await RedeemAsync(await GetCodeAsync());
+        var response = await RedeemAsync(await GetCodeAsync(new() { ["scope"] = scope }));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (user, await JsonAsync(response));
     }
 
     private static string Text(JsonElement json, string name) => json.GetProperty(name).GetString()!;
+
+    private static void IsFor(string recipient, JsonElement tokens) =>
+        Assert.Equal(recipient, Text(Claims(Text(tokens, "access_token")), "aud"));
 
     [Fact]
     public async Task Discovery_offers_only_the_secure_flow()
@@ -153,9 +171,7 @@ public class OpenIdTests(LoginServerFactory server) : IClassFixture<LoginServerF
         Assert.Equal(user.Id.ToString(), Text(access, "sub"));
         Assert.False(access.TryGetProperty("email", out _));
 
-        var request = new HttpRequestMessage(HttpMethod.Get, "/connect/userinfo");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Text(tokens, "access_token"));
-        var info = await JsonAsync(await _browser.Http.SendAsync(request, TestContext.Current.CancellationToken));
+        var info = await UserInfoAsync(tokens);
         Assert.Equal(user.Email, Text(info, "email"));
         Assert.True(info.GetProperty("email_verified").GetBoolean());
     }
@@ -229,6 +245,94 @@ public class OpenIdTests(LoginServerFactory server) : IClassFixture<LoginServerF
         Assert.NotEqual(Text(tokens, "refresh_token"), Text(refreshed, "refresh_token"));
         Assert.Equal(Claims(Text(tokens, "id_token")).GetProperty("auth_time").GetInt64(),
             Claims(Text(refreshed, "id_token")).GetProperty("auth_time").GetInt64());
+    }
+
+    [Fact]
+    public async Task Each_access_token_is_for_one_recipient()
+    {
+        // Signing in gives a token for the login server, also when the app may call services.
+        var (user, signedIn) = await SignInAndGetTokensAsync(AllScopes);
+        IsFor(LoginServerFactory.LoginUrl, signedIn);
+
+        var workouts = await RefreshForAsync(LoginServerFactory.WorkoutsService, signedIn);
+        IsFor(LoginServerFactory.WorkoutsService, workouts);
+        Assert.Equal(LoginServerFactory.WorkoutsService, Text(Claims(Text(workouts, "access_token")), "scope"));
+
+        // A service that gets this token can't use it to read the person's name or email address.
+        var info = await UserInfoAsync(workouts);
+        Assert.Equal(user.Id.ToString(), Text(info, "sub"));
+        Assert.Single(info.EnumerateObject());
+
+        var recipes = await RefreshForAsync(LoginServerFactory.RecipesService, workouts);
+        IsFor(LoginServerFactory.RecipesService, recipes);
+
+        IsFor(LoginServerFactory.LoginUrl, await JsonAsync(await RefreshAsync(Text(recipes, "refresh_token"))));
+    }
+
+    [Theory]
+    [InlineData(AllScopes, $"{LoginServerFactory.WorkoutsService} {LoginServerFactory.RecipesService}", "invalid_scope")]
+    [InlineData(AllScopes, $"{LoginServerFactory.WorkoutsService} email", "invalid_scope")]
+    [InlineData(BasicScopes, LoginServerFactory.WorkoutsService, "invalid_grant")] // Not asked for when signing in.
+    public async Task A_service_is_asked_for_when_signing_in_and_then_alone(string signedInWith, string scope, string error)
+    {
+        var (_, tokens) = await SignInAndGetTokensAsync(signedInWith);
+        await FailsWithAsync(await RefreshAsync(Text(tokens, "refresh_token"), new() { ["scope"] = scope }), error);
+    }
+
+    [Fact]
+    public async Task An_app_that_loses_a_service_gets_no_more_tokens_for_it()
+    {
+        await using var ownServer = new LoginServerFactory(); // The other tests need the app as it is.
+        var tests = new OpenIdTests(ownServer);
+        var (_, tokens) = await tests.SignInAndGetTokensAsync(AllScopes);
+
+        await using var scope = ownServer.Services.CreateAsyncScope();
+        var apps = scope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>();
+        var app = (await apps.FindByClientIdAsync("web", TestContext.Current.CancellationToken))!;
+        var descriptor = new OpenIddictApplicationDescriptor();
+        await apps.PopulateAsync(descriptor, app, TestContext.Current.CancellationToken);
+        Assert.True(descriptor.Permissions.Remove(
+            OpenIddictConstants.Permissions.Prefixes.Scope + LoginServerFactory.WorkoutsService));
+        await apps.UpdateAsync(app, descriptor, TestContext.Current.CancellationToken);
+
+        Assert.False((await tests.RefreshForAsync(LoginServerFactory.WorkoutsService, tokens))
+            .TryGetProperty("access_token", out _));
+        IsFor(LoginServerFactory.RecipesService, await tests.RefreshForAsync(LoginServerFactory.RecipesService, tokens));
+    }
+
+    [Fact]
+    public async Task Refreshing_cannot_name_a_service_as_a_resource()
+    {
+        var (_, tokens) = await SignInAndGetTokensAsync(AllScopes);
+        await FailsWithAsync(await RefreshAsync(Text(tokens, "refresh_token"),
+            new() { ["resource"] = LoginServerFactory.WorkoutsService }), "invalid_request");
+    }
+
+    [Theory]
+    [InlineData("scope")]
+    [InlineData("resource")]
+    public async Task Redeeming_a_code_never_gives_a_service_token(string parameter)
+    {
+        var user = await server.CreateUserAsync();
+        await _browser.SignInAsync(user.Email!);
+        await FailsWithAsync(await RedeemAsync(await GetCodeAsync(new() { ["scope"] = AllScopes }),
+            changes: new() { [parameter] = LoginServerFactory.WorkoutsService }), "invalid_request");
+    }
+
+    [Theory]
+    [InlineData("mobile", "com.example.app:/callback", LoginServerFactory.WorkoutsService)] // May not call any service.
+    [InlineData("web", LoginServerFactory.RedirectUri, "other-api")] // Doesn't exist.
+    public async Task Apps_only_reach_the_services_in_their_settings(string app, string redirect, string service)
+    {
+        var user = await server.CreateUserAsync();
+        await _browser.SignInAsync(user.Email!);
+        var response = await _browser.GetAsync(AuthorizeUrl(new()
+        {
+            ["client_id"] = app,
+            ["redirect_uri"] = redirect,
+            ["scope"] = $"openid {service}",
+        }));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]

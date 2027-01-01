@@ -31,7 +31,7 @@ public static class UserClaims
                 .SetClaim(Claims.FamilyName, user.FamilyName);
         }
 
-        // Access tokens reach every service, so they identify the user and carry nothing personal.
+        // Access tokens reach other services, so they identify the user and carry nothing personal.
         identity.SetDestinations(claim => claim.Type == Claims.Subject
             ? [Destinations.AccessToken, Destinations.IdentityToken]
             : [Destinations.IdentityToken]);
