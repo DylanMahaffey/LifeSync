@@ -5,7 +5,8 @@
   Sharing it with a trainer needs its own consent.
 - **Before the calendar shows meals, and before the AI interface:** the recipe app has to accept only tokens that are for it, as
   the workout app does. See [add an app](../reference/add-an-app.md#let-an-app-call-a-service).
-- **Before public recipes and comments:** a way to report and remove content.
+- **Before public recipes and comments:** a way to report and remove content. The [gardening app](gardening.md) needs
+  this for its updates and chat too, and a way to block someone.
 - **Before real users:** a way for people to delete their account and their data in every app. The terms and the privacy
   policy are reviewed, also by a lawyer, because some places have their own laws for health data.
 - **Before running more than one copy of an app** behind a load balancer:
