@@ -12,7 +12,8 @@ export const daysBack = 14;
 /**
  * The past days that had a planned workout, with nothing logged or begun on them, and that weren't skipped. The oldest
  * comes first. Someone who never switched programs may have just made theirs, so only the days since their first workout
- * count. The program has no older versions, so a past day counts when it has a workout now, also when it was added later.
+ * count. SessionEndpoints.cs in src/Workouts counts from the same day, so change both together. The program has no older
+ * versions, so a past day counts when it has a workout now, also when it was added later.
  */
 export function findMissed(program: Program, workouts: WorkoutSummary[], today: string) {
   const first = program.since ?? workouts.at(-1)?.date; // The newest workout comes first.

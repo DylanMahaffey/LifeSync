@@ -26,4 +26,5 @@ Each access token is for one recipient: the login server, or one service. See
 3. To call the service, the app refreshes with `scope=workouts-api` and nothing else. It keeps the new refresh token, and
    can use it to ask for another service.
 4. The service accepts a token only if all of these are right: the signature, the issuer, the expiry time, the type
-   (`at+jwt`), and its own name as both the audience (`aud`) and the scope.
+   (`at+jwt`), and its own name as both the audience (`aud`) and the scope. The workout app does this in
+   [ServiceTokens.cs](../../src/Workouts/ServiceTokens.cs). Move that to `src/Shared` when a second app needs it.

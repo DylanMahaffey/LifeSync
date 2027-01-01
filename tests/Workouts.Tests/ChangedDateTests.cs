@@ -13,13 +13,13 @@ public class ChangedDateTests(WorkoutsFactory app) : IClassFixture<WorkoutsFacto
 
     private static string AddressOf(DateOnly date) => $"{Programs.Address}/dates/{date:yyyy-MM-dd}";
 
-    private static async Task<HttpResponseMessage> ChangeAsync(HttpClient http, DateOnly date, Guid? dayId, Guid? programId = null) =>
+    internal static async Task<HttpResponseMessage> ChangeAsync(HttpClient http, DateOnly date, Guid? dayId, Guid? programId = null) =>
         await http.PutAsJsonAsync(AddressOf(date), new { programId = programId ?? (await http.GetProgramAsync()).Id, dayId });
 
     private static async Task<(DateOnly, Guid?)[]> ChangesAsync(HttpClient http) =>
         [.. (await http.GetProgramAsync()).ChangedDates.Select(changed => (changed.Date, changed.DayId))];
 
-    private static async Task<Guid> AddDayAsync(HttpClient http, string title = "Push")
+    internal static async Task<Guid> AddDayAsync(HttpClient http, string title = "Push")
     {
         var added = await http.SendDayAsync(new JsonObject { ["title"] = title, ["movements"] = new JsonArray("Dips") });
         return (await added.Content.ReadFromJsonAsync<SavedDay>())!.Id;
@@ -28,7 +28,7 @@ public class ChangedDateTests(WorkoutsFactory app) : IClassFixture<WorkoutsFacto
     private static int WeekdayOf(DateOnly date) => ((int)date.DayOfWeek + 6) % 7 + 1;
 
     /// <summary>Puts a day template in the program, in the week that a date from today on is in.</summary>
-    private static async Task PlanAsync(HttpClient http, DateOnly date, Guid dayId)
+    internal static async Task PlanAsync(HttpClient http, DateOnly date, Guid dayId)
     {
         var program = await http.GetProgramAsync();
         var week = program.Weeks[(date.DayNumber - program.Start.DayNumber) / 7 % program.Weeks.Count];
@@ -36,7 +36,7 @@ public class ChangedDateTests(WorkoutsFactory app) : IClassFixture<WorkoutsFacto
     }
 
     /// <summary>Adds an empty program and makes it the current one.</summary>
-    private static async Task SwitchToNewAsync(HttpClient http)
+    internal static async Task SwitchToNewAsync(HttpClient http)
     {
         var id = Guid.CreateVersion7();
         (await http.PostAsJsonAsync(SavedProgramTests.Address, new { id, name = "Cut", copyOf = (Guid?)null })).EnsureSuccessStatusCode();

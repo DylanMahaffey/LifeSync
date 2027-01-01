@@ -39,7 +39,7 @@ public static class ChangedDateEndpoints
         await db.ChangedDates.Where(changed => changed.ProgramId == program.Id && changed.Date == date)
             .ExecuteDeleteAsync(cancellationToken);
         var weekId = program.Weeks[ProgramEndpoints.FindCurrent(person, program.Weeks.Count, date)].Id;
-        var weekday = date.DayNumber - ProgramEndpoints.MondayOf(date).DayNumber + 1;
+        var weekday = ProgramEndpoints.WeekdayOf(date);
         var inProgram = await db.ProgramDays.Where(day => day.WeekId == weekId && day.Weekday == weekday)
             .Select(day => (Guid?)day.DayTemplateId).SingleOrDefaultAsync(cancellationToken);
         if (input.DayId != inProgram)

@@ -285,7 +285,10 @@ public static class ProgramEndpoints
         return ((passed % weeks) + weeks) % weeks; // Also right for a start that is still to come.
     }
 
-    internal static DateOnly MondayOf(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
+    internal static DateOnly MondayOf(DateOnly date) => date.AddDays(1 - WeekdayOf(date));
+
+    /// <summary>From 1 for Monday to 7 for Sunday, as in <see cref="ProgramDay.Weekday"/>.</summary>
+    internal static int WeekdayOf(DateOnly date) => ((int)date.DayOfWeek + 6) % 7 + 1;
 }
 
 public sealed record ProgramDayInput([Required] Guid? DayId);
