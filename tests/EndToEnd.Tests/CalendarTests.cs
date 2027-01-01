@@ -39,4 +39,31 @@ public class CalendarTests(Apps apps)
         await SignInLink(page).ClickAsync();
         await Expect(Week(page)).ToBeVisibleAsync();
     }
+
+    [Fact]
+    public async Task The_week_shows_the_workouts_and_links_to_them()
+    {
+        var page = await apps.NewPageAsync();
+        await apps.SignInWithFullWeekAsync(page);
+        await page.GotoAsync($"{apps.CalendarUrl}/sign-in");
+        await Expect(page.GetByText("Planned: Push A")).Not.ToHaveCountAsync(0);
+
+        var today = page.Locator(".calendar > [aria-current=date]");
+        await Expect(today).ToContainTextAsync("Planned: Push A");
+        await page.IsAccessibleAsync();
+        await today.GetByRole(AriaRole.Link, new() { Name = "Push A" }).ClickAsync();
+        await Expect(page).ToHaveURLAsync($"{apps.WorkoutsUrl}/week");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "This week" })).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task Someone_who_never_used_the_workout_app_is_told_where_to_plan()
+    {
+        var page = await apps.NewPageAsync();
+        var email = await apps.RegisterAsync(page);
+        await page.GotoAsync($"{apps.CalendarUrl}/sign-in");
+        await Apps.SignInAsync(page, email);
+        await page.GetByRole(AriaRole.Link, new() { Name = "workout app" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "LifeSync Workouts" })).ToBeVisibleAsync();
+    }
 }

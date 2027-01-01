@@ -42,12 +42,16 @@ public class AppFactory<T> : WebApplicationFactory<T>
         return SignedInAs(new("sub", id.ToString()), new("preferred_username", username));
     }
 
-    public HttpClient SignedInAs(params Claim[] claims)
+    public HttpClient SignedInAs(params Claim[] claims) => SignedInWith(new AuthenticationProperties(), claims);
+
+    /// <param name="properties">What the cookie also holds, such as tokens.</param>
+    /// <param name="claims">What the login server said about the person.</param>
+    protected HttpClient SignedInWith(AuthenticationProperties properties, params Claim[] claims)
     {
         const string scheme = CookieAuthenticationDefaults.AuthenticationScheme;
         var person = new ClaimsPrincipal(new ClaimsIdentity(claims, scheme));
         var cookie = Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(scheme);
-        var value = cookie.TicketDataFormat.Protect(new AuthenticationTicket(person, scheme));
+        var value = cookie.TicketDataFormat.Protect(new AuthenticationTicket(person, properties, scheme));
 
         var http = SignedOut();
         http.DefaultRequestHeaders.Add("Cookie", $"{cookie.Cookie.Name}={value}");

@@ -3,9 +3,8 @@
 - **Before storing height, weight, what someone eats, or anything else about their body or health:** the person agrees to
   terms that say what is stored, what for, and who can see it. Nothing of it is required, and people can delete it.
   Sharing it with a trainer needs its own consent.
-- **Before the calendar shows workouts, and before the AI interface:** services that accept only tokens that are for them. The login server can
-  give such tokens, and the workout app checks them. The calendar still has to be allowed to ask for them, and to do so. See
-  [add an app](../reference/add-an-app.md#let-an-app-call-a-service).
+- **Before the calendar shows meals, and before the AI interface:** the recipe app has to accept only tokens that are for it, as
+  the workout app does. See [add an app](../reference/add-an-app.md#let-an-app-call-a-service).
 - **Before public recipes and comments:** a way to report and remove content.
 - **Before real users:** a way for people to delete their account and their data in every app. The terms and the privacy
   policy are reviewed, also by a lawyer, because some places have their own laws for health data.

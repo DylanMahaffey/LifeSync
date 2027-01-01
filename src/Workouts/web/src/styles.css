@@ -16,8 +16,7 @@ h2 + p { margin-bottom: 1rem; }
 .carousel li .actions, .carousel ol + .actions { margin-top: 1rem; }
 .carousel > .actions { gap: .75rem; padding: 0 1.5rem; }
 .carousel [aria-disabled=true] { color: #414c5a; background: #e3e7ec; border-color: #7b8794; cursor: default; }
-.summary { margin: .5rem 0 0; font-weight: 600; color: inherit; }
-.calendar .summary, .calendar ol { font-size: 1rem; }
+.calendar ol { font-size: 1rem; }
 @media (prefers-reduced-motion: no-preference) { .carousel > ol { scroll-behavior: smooth; } }
 @media (min-width: 64rem) {
   .calendar ol { padding-left: 1.25rem; }

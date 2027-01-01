@@ -347,6 +347,32 @@ public class OpenIdTests(LoginServerFactory server) : IClassFixture<LoginServerF
         await FailsWithAsync(await RefreshAsync(Text(tokens, "refresh_token")), "invalid_grant");
     }
 
+    /// <summary>
+    /// When two refreshes arrive at the same moment, the login server can refuse one. Right after that, it accepts the used
+    /// token for a short time, so trying again works. ServiceTokens.cs in src/Calendar relies on this.
+    /// </summary>
+    [Fact]
+    public async Task Apps_that_refresh_twice_at_once_can_try_again_and_go_on()
+    {
+        var (_, tokens) = await SignInAndGetTokensAsync(AllScopes);
+        Dictionary<string, string> scope = new() { ["scope"] = LoginServerFactory.WorkoutsService };
+        var answers = await Task.WhenAll(Enumerable.Range(0, 2).Select(async _ =>
+        {
+            var first = await RefreshAsync(Text(tokens, "refresh_token"), scope);
+            if (first.IsSuccessStatusCode)
+            {
+                return await JsonAsync(first);
+            }
+
+            await FailsWithAsync(first, "invalid_grant");
+            return await RefreshForAsync(LoginServerFactory.WorkoutsService, tokens);
+        }));
+        foreach (var answer in answers)
+        {
+            IsFor(LoginServerFactory.WorkoutsService, await RefreshForAsync(LoginServerFactory.WorkoutsService, answer));
+        }
+    }
+
     [Fact]
     public async Task Apps_can_revoke_a_refresh_token()
     {
