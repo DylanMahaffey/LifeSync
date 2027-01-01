@@ -84,8 +84,9 @@ To decide when it starts:
 - Whether two programs is the limit
 - Where sessions without a time of day go in the order
 
-It changes what is stored, and what the calendar gets from the workout app. Doing it before deployment means that no
-real user's data has to be moved.
+It changes what is stored. The calendar already gets a list of sessions for each day, each with a title. New for it are
+the time of day and the exact time, a way to tell planned sessions on the same date apart, and planned sessions that stay
+when another one that day is logged. Doing it before deployment means that no real user's data has to be moved.
 
 ## Target
 
