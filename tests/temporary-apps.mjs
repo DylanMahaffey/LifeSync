@@ -121,6 +121,8 @@ async function main() {
     ...client(1, "recipes", recipesUrl, "/sign-in"),
     ...client(2, "workouts", workoutsUrl, "/sign-in"),
     ...client(3, "calendar", calendarUrl, "/sign-in"),
+    LoginServer__Services__0: "workouts-api",
+    LoginServer__Clients__3__Services__0: "workouts-api",
     ...(forLoadTests && { LoginServer__AccountPostsPerMinute: "1000000", Logging__LogLevel__Default: "Warning" }),
   });
   if (forLoadTests) {
@@ -136,7 +138,7 @@ async function main() {
     ConnectionStrings__Workouts: connectTo("workouts"),
     ...signInAs("workouts"),
   });
-  await start("src/Calendar", calendarUrl, calendarUrl, signInAs("calendar"));
+  await start("src/Calendar", calendarUrl, calendarUrl, { Workouts__Url: workoutsUrl, ...signInAs("calendar") });
 
   if (!command) {
     await createAccount();

@@ -33,6 +33,8 @@ requests and `...Input.cs` for limits.
 - **Limits:** the form and the server have the same ones, such as `goal.ts` and `GoalInput.cs`, or `weight.ts` and
   `Weights.cs`.
 - **How many days ahead can be changed:** `daysAround` in `sessions.ts` and [ChangedDateInput.cs](ChangedDateInput.cs).
+- **What other apps get:** `SessionDay` in [SessionEndpoints.cs](SessionEndpoints.cs), and `workouts.ts` in
+  [the calendar](../Calendar/web/src/workouts.ts).
 - **What is planned on a date, and from which day on:** `findSessions` in `sessions.ts`, `findMissed` in `missed.ts`, and
   [SessionEndpoints.cs](SessionEndpoints.cs).
 - **How a weight is shown in the other unit:** `convertWeight` in `numbers.ts` and `Show` in [Weights.cs](Weights.cs).

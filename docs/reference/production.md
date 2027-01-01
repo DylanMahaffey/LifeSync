@@ -20,12 +20,15 @@ Still to do:
 The recipe app needs `ConnectionStrings:Recipes`, and the workout app `ConnectionStrings:Workouts`. The
 calendar has no database. All three need `Login:Authority` (the login server's address), `Login:ClientId` and `Login:ClientSecret`, and a matching entry in
 `LoginServer:Clients`. Services that apps call are listed in `LoginServer:Services`, see
-[add an app](add-an-app.md#let-an-app-call-a-service). ASP.NET Core's data protection keys must also survive restarts,
+[add an app](add-an-app.md#let-an-app-call-a-service). The calendar calls `workouts-api`, and needs `Workouts:Url`, the
+workout app's address. ASP.NET Core's data protection keys must also survive restarts,
 or everyone is signed out of the app each time it restarts.
 
 ## Known limits
 
 - Signing out ends the central session and the app you signed out from. Other apps keep their own session until it expires.
+- Signing out of the calendar while another tab is getting a new token can sign that browser in again. Keeping the tokens on
+  the server, and not in the cookie, would prevent it.
 - After a password change, access tokens already issued last up to 15 minutes. Other browsers are signed out within about a minute.
 - An authenticator code can be used again while it is still valid.
 - Users can't yet change their email address or username, or delete their account.

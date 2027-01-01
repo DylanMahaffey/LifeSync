@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using LoginServer.Data;
 using LoginServer.Email;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -261,6 +262,8 @@ public sealed class Apps : IAsyncLifetime
             AddClient(builder, 1, "recipes", apps.RecipesUrl, "/sign-in");
             AddClient(builder, 2, "workouts", apps.WorkoutsUrl, "/sign-in");
             AddClient(builder, 3, "calendar", apps.CalendarUrl, "/sign-in");
+            builder.UseSetting("LoginServer:Services:0", "workouts-api");
+            builder.UseSetting("LoginServer:Clients:3:Services:0", "workouts-api");
             builder.ConfigureTestServices(services => services.AddSingleton<IEmailTransport>(apps.Mailbox));
         }
 
@@ -282,7 +285,14 @@ public sealed class Apps : IAsyncLifetime
 
     private sealed class WorkoutsApp(Apps apps) : AppWithDatabase<Workouts.AppMarker>(apps, "workouts", "Workouts");
 
-    private sealed class CalendarApp(Apps apps) : ClientApp<Calendar.AppMarker>(apps, "calendar");
+    private sealed class CalendarApp(Apps apps) : ClientApp<Calendar.AppMarker>(apps, "calendar")
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            base.ConfigureWebHost(builder);
+            builder.UseSetting("Workouts:Url", Apps.WorkoutsUrl);
+        }
+    }
 
     /// <summary>An app with its own empty database.</summary>
     private abstract class AppWithDatabase<T>(Apps apps, string clientId, string connectionName) : ClientApp<T>(apps, clientId)
@@ -301,21 +311,29 @@ public sealed class Apps : IAsyncLifetime
     private abstract class ClientApp<T>(Apps apps, string clientId) : WebApplicationFactory<T>
         where T : class
     {
+        protected Apps Apps { get; } = apps;
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
-            builder.UseSetting("Login:Authority", apps.LoginUrl);
+            builder.UseSetting("Login:Authority", Apps.LoginUrl);
             builder.UseSetting("Login:ClientId", clientId);
             builder.UseSetting("Login:ClientSecret", "test-client-secret");
-            builder.ConfigureTestServices(services => services.Configure<OpenIdConnectOptions>(
-                OpenIdConnectDefaults.AuthenticationScheme,
-                options => options.BackchannelHttpHandler = new HttpClientHandler
-                {
-                    // Trust only the certificate made for this test run.
-                    ServerCertificateCustomValidationCallback = (_, certificate, _, _) =>
-                        certificate?.Thumbprint == apps._certificate.Thumbprint,
-                }));
+            builder.ConfigureTestServices(services =>
+            {
+                services.Configure<OpenIdConnectOptions>(
+                    OpenIdConnectDefaults.AuthenticationScheme, options => options.BackchannelHttpHandler = TrustTestCertificate());
+                services.Configure<JwtBearerOptions>(
+                    JwtBearerDefaults.AuthenticationScheme, options => options.BackchannelHttpHandler = TrustTestCertificate());
+                services.ConfigureHttpClientDefaults(http => http.ConfigurePrimaryHttpMessageHandler(TrustTestCertificate));
+            });
         }
+
+        // Trust only the certificate made for this test run.
+        private HttpClientHandler TrustTestCertificate() => new()
+        {
+            ServerCertificateCustomValidationCallback = (_, certificate, _, _) => certificate?.Thumbprint == Apps._certificate.Thumbprint,
+        };
     }
 }
 

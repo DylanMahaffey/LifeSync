@@ -6,12 +6,17 @@ What it should do is in the [roadmap](../../docs/roadmap/calendar.md). It stores
 |---|---|
 | Which address shows which page | [routes.tsx](web/src/routes.tsx) and [Program.cs](Program.cs) |
 | The week | [WeekPage.tsx](web/src/WeekPage.tsx). The cards of its days are in [Week.tsx](../Shared/web/Week.tsx) |
+| What it shows of the workouts | [workouts.ts](web/src/workouts.ts) and [WorkoutEndpoints.cs](WorkoutEndpoints.cs), which asks [SessionEndpoints.cs](../Workouts/SessionEndpoints.cs) in the workout app |
+| How it gets tokens to ask other apps | [ServiceTokens.cs](ServiceTokens.cs) |
 
 **Tests:** pages next to their file, the server in [tests/Calendar.Tests](../../tests/Calendar.Tests), and
 `CalendarTests.cs` in the browser tests.
 
 ## Easy to get wrong
 
+- The workout app's answer goes to the page as it is, so its `SessionDay` and the one in `workouts.ts` have to match.
+- The tokens are in the sign-in cookie. Each refresh token works once, so the browser has to get the new
+  cookie before anything slow, such as asking the other app.
 - The workout app shows its week with the same `Week.tsx`, so a change to it affects both.
 - The build makes `wwwroot`. Change `web` instead.
 - Each new address in `routes.tsx` must also be listed in `Program.cs`, and its page in the

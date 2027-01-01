@@ -136,6 +136,7 @@ public class AccessibilityTests(Apps apps)
         await page.GotoAsync($"{apps.CalendarUrl}/sign-in");
         await Apps.SignInAsync(page, email);
         await HasHeadingAsync(page, "Your week");
+        await Expect(page.GetByText("Your workouts show here once you plan them")).ToBeVisibleAsync();
         await page.IsAccessibleAsync();
     }
 

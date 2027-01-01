@@ -52,6 +52,8 @@ fieldset { min-width: 0; margin: 0 0 1rem; padding: 0 0 1rem; border: 0; border-
 /* A week of cards: below each other, or next to each other when there is room. */
 .calendar h2 { font-size: 1.125rem; }
 .calendar h2 + p { margin: 0; font-size: 1rem; }
+.summary { margin: .5rem 0 0; font-weight: 600; color: inherit; }
+.calendar .summary { font-size: 1rem; }
 @media (min-width: 64rem) {
   header + main:has(.calendar) { max-width: 90rem; }
   .calendar { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5rem; }
