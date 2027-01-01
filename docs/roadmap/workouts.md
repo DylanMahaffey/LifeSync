@@ -58,6 +58,35 @@ It is built in this order, and the details of each step are settled when it star
 10. The dashboard: first the cards and the whole week, then missed sessions, then changing one date, and then progress on
     one movement
 
+## Sessions, before deployment
+
+More than one workout a day should be easy, and a workout doesn't have to be one in the gym. Now a program has one
+template for each day, people follow one program at a time, and a template needs at least one movement.
+
+- **"Session" instead of "day template"**, everywhere in the app. A day can have several, so a name for the whole day
+  doesn't fit anymore.
+- **Sessions without movements:** a title is enough, with a note for those who want one, such as "Bike riding" or "Jiu
+  Jitsu class". This makes the app useful for sports and classes too, and for the [trainers and coaches](trainers.md)
+  who teach them.
+- **Several sessions a day, in two ways:**
+  - In one program, by adding another session to a day
+  - By following two programs at once, such as one for strength and one for running. Each keeps its own weeks.
+- **A time of day** for each planned session: morning, afternoon, night, or not set. Not set is the default. Sessions
+  with a time of day are shown in that order.
+- **The exact time**, when logging, only for those who want to add it
+
+To decide when it starts:
+
+- How "session" stays clear when it means both what people make once, such as "Push A", and what they do on a date
+- What logging looks like for a session without movements, and whether it can have a duration
+- How the start page, missed sessions, changing one date and the suggestions after a program work with several sessions
+  a day and two programs
+- Whether two programs is the limit
+- Where sessions without a time of day go in the order
+
+It changes what is stored, and what the calendar gets from the workout app. Doing it before deployment means that no
+real user's data has to be moved.
+
 ## Target
 
 - More to fill in for those who want it, with or without a trainer:
@@ -66,7 +95,7 @@ It is built in this order, and the details of each step are settled when it star
   - The effort of a set: how many more reps would have been possible
   - Once: goal, experience, available days, equipment, injuries and a standard health screening
   - Waist size
-- Trainers with clients. See [Trainers and creators](trainers-and-creators.md).
+- Trainers with clients, in an app of their own. See [Trainers app](trainers.md).
 - Count the week's sets for each muscle
 - Rename or remove a movement of your own
 - Something of its own for stretches

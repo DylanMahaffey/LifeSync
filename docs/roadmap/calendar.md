@@ -7,9 +7,14 @@ In this order:
 1. An app that people can sign in to, with a week. This is built. It stores nothing of its own yet, so it has no database.
 2. The week shows the workouts from the workout app, with links to them. This is built.
 3. People can look at the weeks before and after this one. This is built.
-4. The week shows the meals too. The recipe app has to be able to plan them first.
-5. Sync with a Google calendar, and then with an Apple calendar. These two connect in different ways, so each is a
-   separate step. They come after the meals, because the planner is already useful without them.
+4. Sync with a Google calendar, and then with an Apple calendar. These two connect in different ways, so each is a
+   separate step.
+5. The week shows the meals too. The recipe app has to be able to plan them first, so this is part of the meal plan.
+
+For now, the calendar is finished with what the other apps know and these two syncs.
+
+When the workout app gets [several sessions a day](workouts.md#sessions-before-deployment), the week shows them in the
+order of the day, with their time of day.
 
 ## Target
 
