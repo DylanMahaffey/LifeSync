@@ -1,9 +1,9 @@
+import { describeDate, weekdays, writeDate } from "@lifesync/shared/dates";
 import { sendJson } from "@lifesync/shared/server";
 import { getOwnJson } from "@lifesync/shared/user";
 import type { LoaderFunctionArgs } from "react-router";
 import { loadDay } from "./days";
-import { describeDate, writeDate } from "./dates";
-import { loadSchedule, saveInTurn, waitForSaves, weekdays } from "./program";
+import { loadSchedule, saveInTurn, waitForSaves } from "./program";
 
 /** What the list shows of a program. */
 export interface ProgramSummary {

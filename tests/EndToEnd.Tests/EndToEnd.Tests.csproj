@@ -16,6 +16,7 @@
     <Compile Include="../LoginServer.Tests/Totp.cs" Link="Totp.cs" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/Calendar/Calendar.csproj" />
     <ProjectReference Include="../../src/LoginServer/LoginServer.csproj" />
     <ProjectReference Include="../../src/Recipes/Recipes.csproj" />
     <ProjectReference Include="../../src/Workouts/Workouts.csproj" />

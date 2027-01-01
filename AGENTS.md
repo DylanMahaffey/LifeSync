@@ -37,6 +37,7 @@ Read the page of the area that you work in, and not the others. Then search the 
 | Accounts, signing in, tokens, emails | [src/LoginServer](src/LoginServer/CONTEXT.md) |
 | Recipes | [src/Recipes](src/Recipes/CONTEXT.md) |
 | Workouts, goals, body weight | [src/Workouts](src/Workouts/CONTEXT.md) |
+| Calendar, the weekly planner | [src/Calendar](src/Calendar/CONTEXT.md) |
 | What every app shares: sign-in, layout, fields, saving | [src/Shared](src/Shared/CONTEXT.md) |
 | Tests, and a temporary copy of the apps | [tests](tests/CONTEXT.md) |
 | The smallest app that signs people in | [SampleApp](samples/SampleApp/Program.cs) |

@@ -11,7 +11,9 @@
     <PackageReference Include="xunit.v3" />
     <Using Include="Xunit" />
     <Compile Include="../LoginServer.Tests/TestDatabase.cs" Link="TestDatabase.cs" />
+    <Compile Include="../Calendar.Tests/StartTests.cs" Link="StartTests.cs" />
     <Compile Include="../Recipes.Tests/AppFactory.cs" Link="AppFactory.cs" />
+    <Compile Include="../Recipes.Tests/DatabaseAppFactory.cs" Link="DatabaseAppFactory.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Workouts/Workouts.csproj" />

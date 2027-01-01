@@ -1,8 +1,8 @@
+import { useToday } from "@lifesync/shared/dates";
 import { Field } from "@lifesync/shared/Field";
 import { useForm } from "@lifesync/shared/useForm";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useRevalidator } from "react-router";
-import { useToday } from "./dates";
 import { unitOf } from "./numbers";
 import { checkEntry, compareWeeks, describeWeight, saveWeight, type WeightState } from "./weight";
 

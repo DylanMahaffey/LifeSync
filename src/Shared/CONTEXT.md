@@ -11,6 +11,7 @@ Part of every app that uses it, so it knows nothing about recipes or any other a
 | Layout, landing page and styles | [web](web): `Layout.tsx`, `LandingPage.tsx`, `styles.css` |
 | Form fields, and suggestions while typing | [Field.tsx](web/Field.tsx) and [SuggestingInput.tsx](web/SuggestingInput.tsx) |
 | How forms are saved, and things deleted | [useForm.ts](web/useForm.ts) and [DeletePage.tsx](web/DeletePage.tsx) |
+| Dates, and a week with a card for each day | [dates.ts](web/dates.ts) and [Week.tsx](web/Week.tsx) |
 | How pages talk to their server | [server.ts](web/server.ts) |
 | How an app's own pages fit into the layout | [appRoutes.tsx](web/appRoutes.tsx) |
 

@@ -20,8 +20,8 @@ hand.
 
        node tests/temporary-apps.mjs
 
-2. In the browser, start at https://localhost:7211 (recipes), https://localhost:7311 (workouts) or
-   https://localhost:7111 (sample app) and do what the changes affect from start to finish. Sign in with the
+2. In the browser, start at https://localhost:7211 (recipes), https://localhost:7311 (workouts),
+   https://localhost:7411 (calendar) or https://localhost:7111 (sample app) and do what the changes affect from start to finish. Sign in with the
    account that the terminal shows next to `Ready`. Only make a new one to check signing up. Emails are printed there too.
    Do several steps in one call, and read the text of a page instead of taking a screenshot when the layout doesn't matter.
 3. Then try to break it: leave fields empty, enter wrong values, go back, reload, and open a link twice.

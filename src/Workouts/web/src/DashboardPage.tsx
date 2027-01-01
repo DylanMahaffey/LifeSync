@@ -1,7 +1,7 @@
+import { addDays, useToday } from "@lifesync/shared/dates";
 import { Page } from "@lifesync/shared/Page";
 import { useState } from "react";
 import { Link, useLoaderData } from "react-router";
-import { addDays, useToday } from "./dates";
 import { DayCarousel } from "./DayCarousel";
 import { GoalCard } from "./goalPages";
 import { daysBack, findMissed } from "./missed";

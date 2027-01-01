@@ -1,9 +1,10 @@
+import { addDays, mondayOf, writeDate } from "@lifesync/shared/dates";
 import { sendJson } from "@lifesync/shared/server";
 import { getOwnJson } from "@lifesync/shared/user";
 import type { Errors } from "@lifesync/shared/useForm";
 import type { LoaderFunctionArgs } from "react-router";
 import { agreement } from "./agreement";
-import { addDays, checkDate, mondayOf, writeDate } from "./dates";
+import { checkDate } from "./dates";
 import { convertExactly, convertWeight, parseWeight, roundToTenth, unitOf } from "./numbers";
 
 /** What someone weighed on a day, in the unit that it was typed in. */

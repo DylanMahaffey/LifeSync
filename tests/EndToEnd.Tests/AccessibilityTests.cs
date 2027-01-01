@@ -125,6 +125,21 @@ public class AccessibilityTests(Apps apps)
     }
 
     [Fact]
+    public async Task Calendar_pages_are_accessible()
+    {
+        var page = await apps.NewPageAsync();
+        await page.GotoAsync(apps.CalendarUrl);
+        await HasHeadingAsync(page, "LifeSync Calendar");
+        await page.IsAccessibleAsync();
+
+        var email = await apps.RegisterAsync(page);
+        await page.GotoAsync($"{apps.CalendarUrl}/sign-in");
+        await Apps.SignInAsync(page, email);
+        await HasHeadingAsync(page, "Your week");
+        await page.IsAccessibleAsync();
+    }
+
+    [Fact]
     public async Task Workout_pages_are_accessible()
     {
         var page = await apps.NewPageAsync();

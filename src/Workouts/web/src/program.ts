@@ -1,11 +1,10 @@
+import { countDays, useToday, weekdays, writeDate } from "@lifesync/shared/dates";
 import { sendJson } from "@lifesync/shared/server";
 import { getOwnJson } from "@lifesync/shared/user";
 import { replace, useLocation, useParams, type LoaderFunctionArgs } from "react-router";
-import { countDays, useToday, writeDate } from "./dates";
 import { loadDays, type Day } from "./days";
 import type { Numbers } from "./numbers";
 
-export const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /** The limit is the same as in src/Workouts/ProgramEndpoints.cs. Change both together. */
 export const mostWeeks = 52;

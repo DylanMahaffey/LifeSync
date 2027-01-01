@@ -18,11 +18,13 @@ public static class SignIn
     /// <summary>Uses the settings Login:Authority, Login:ClientId and Login:ClientSecret.</summary>
     /// <param name="builder">The app.</param>
     /// <param name="cookieName">Different for each app. Browsers only accept a name that starts with "__Host-" over HTTPS.</param>
-    /// <param name="savePersonAsync">Keeps a copy of the person's ID and username, each time someone signs in.</param>
+    /// <param name="savePersonAsync">
+    /// Keeps a copy of the person's ID and username, each time someone signs in. An app that stores nothing leaves it out.
+    /// </param>
     public static void AddSignIn(
         this WebApplicationBuilder builder,
         string cookieName,
-        Func<IServiceProvider, Guid, string, CancellationToken, Task> savePersonAsync)
+        Func<IServiceProvider, Guid, string, CancellationToken, Task>? savePersonAsync = null)
     {
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options =>
@@ -52,8 +54,8 @@ public static class SignIn
                 options.Events.OnTicketReceived = context =>
                 {
                     var person = context.Principal!;
-                    return savePersonAsync(context.HttpContext.RequestServices, person.GetId(),
-                        person.FindFirstValue("preferred_username")!, context.HttpContext.RequestAborted);
+                    return savePersonAsync?.Invoke(context.HttpContext.RequestServices, person.GetId(),
+                        person.FindFirstValue("preferred_username")!, context.HttpContext.RequestAborted) ?? Task.CompletedTask;
                 };
                 options.Events.OnRemoteFailure = context =>
                 {

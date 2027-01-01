@@ -33,6 +33,7 @@ public sealed class Apps : IAsyncLifetime
     private SampleWebApp? _sample;
     private RecipesApp? _recipes;
     private WorkoutsApp? _workouts;
+    private CalendarApp? _calendar;
     private IPlaywright? _playwright;
     private IBrowser? _browser;
 
@@ -40,6 +41,7 @@ public sealed class Apps : IAsyncLifetime
     public string SampleUrl { get; } = $"https://localhost:{FreePort()}";
     public string RecipesUrl { get; } = $"https://localhost:{FreePort()}";
     public string WorkoutsUrl { get; } = $"https://localhost:{FreePort()}";
+    public string CalendarUrl { get; } = $"https://localhost:{FreePort()}";
     public Mailbox Mailbox { get; } = new();
 
     public async ValueTask InitializeAsync()
@@ -48,6 +50,7 @@ public sealed class Apps : IAsyncLifetime
         Start(_sample = new SampleWebApp(this), SampleUrl);
         Start(_recipes = new RecipesApp(this), RecipesUrl);
         Start(_workouts = new WorkoutsApp(this), WorkoutsUrl);
+        Start(_calendar = new CalendarApp(this), CalendarUrl);
 
         _playwright = await Playwright.CreateAsync();
         _browser = await _playwright.Chromium.LaunchAsync(new()
@@ -211,6 +214,7 @@ public sealed class Apps : IAsyncLifetime
     {
         if (_browser is not null) await _browser.DisposeAsync();
         _playwright?.Dispose();
+        if (_calendar is not null) await _calendar.DisposeAsync();
         if (_workouts is not null) await _workouts.DisposeAsync();
         if (_recipes is not null) await _recipes.DisposeAsync();
         if (_sample is not null) await _sample.DisposeAsync();
@@ -256,6 +260,7 @@ public sealed class Apps : IAsyncLifetime
             AddClient(builder, 0, "sample-app", apps.SampleUrl, "/me");
             AddClient(builder, 1, "recipes", apps.RecipesUrl, "/sign-in");
             AddClient(builder, 2, "workouts", apps.WorkoutsUrl, "/sign-in");
+            AddClient(builder, 3, "calendar", apps.CalendarUrl, "/sign-in");
             builder.ConfigureTestServices(services => services.AddSingleton<IEmailTransport>(apps.Mailbox));
         }
 
@@ -276,6 +281,8 @@ public sealed class Apps : IAsyncLifetime
     private sealed class RecipesApp(Apps apps) : AppWithDatabase<Recipes.AppMarker>(apps, "recipes", "Recipes");
 
     private sealed class WorkoutsApp(Apps apps) : AppWithDatabase<Workouts.AppMarker>(apps, "workouts", "Workouts");
+
+    private sealed class CalendarApp(Apps apps) : ClientApp<Calendar.AppMarker>(apps, "calendar");
 
     /// <summary>An app with its own empty database.</summary>
     private abstract class AppWithDatabase<T>(Apps apps, string clientId, string connectionName) : ClientApp<T>(apps, clientId)

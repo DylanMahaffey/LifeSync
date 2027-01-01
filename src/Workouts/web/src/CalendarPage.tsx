@@ -1,9 +1,10 @@
+import { useToday } from "@lifesync/shared/dates";
 import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
 import { Page } from "@lifesync/shared/Page";
+import { Week } from "@lifesync/shared/Week";
 import { Link, useLoaderData } from "react-router";
-import { addDays, describeDate, mondayOf, useToday } from "./dates";
 import { MovementList } from "./DayTemplates";
-import { describeWeek, weekdays } from "./program";
+import { describeWeek } from "./program";
 import { changeAddress, findSessions, isBefore, logAddress } from "./sessions";
 import type { loadStart } from "./workouts";
 
@@ -15,18 +16,14 @@ export function CalendarPage() {
     return <NotFoundPage />;
   }
 
-  const monday = mondayOf(today);
   return (
     <Page heading="This week">
       <p>{describeWeek(program, today)}</p>
-      <ol className="cards calendar">
-        {weekdays.map((weekday, index) => {
-          const { date, planned, isChanged, movements, done, open } = findSessions(program, workouts, addDays(monday, index), today);
-          const isToday = date === today;
+      <Week today={today}>
+        {(day, weekday) => {
+          const { date, planned, isChanged, movements, done, open } = findSessions(program, workouts, day, today);
           return (
-            <li key={weekday} aria-current={isToday ? "date" : undefined}>
-              <h2>{isToday && "Today, "}{weekday}</h2>
-              <p>{describeDate(date, "medium")}</p>
+            <>
               {done.length === 0 && <p className="summary">{planned?.title ?? (isBefore(program, date, today) ? "Before this program" : "Rest")}</p>}
               {done.length === 0 && isChanged && <p>Changed for this day</p>}
               {done.length === 0 && movements.length > 0 && <MovementList names={movements} />}
@@ -34,10 +31,10 @@ export function CalendarPage() {
               {open && <Link to={`/workouts/${open.id}/log`} aria-label={`Continue session: ${open.title}`}>Continue session</Link>}
               {planned && !open && done.length === 0 && date <= today && <Link to={logAddress(date)} aria-label={`Log session of ${weekday}`}>Log session</Link>}
               {date > today && done.length === 0 && <Link to={changeAddress(date)} aria-label={`Change this day: ${weekday}`}>Change this day</Link>}
-            </li>
+            </>
           );
-        })}
-      </ol>
+        }}
+      </Week>
       <div className="actions"><Link className="button secondary" to="/">Back to today</Link></div>
     </Page>
   );

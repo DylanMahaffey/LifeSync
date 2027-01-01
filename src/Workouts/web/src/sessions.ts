@@ -1,8 +1,8 @@
+import { addDays, weekdays } from "@lifesync/shared/dates";
 import { useLocation } from "react-router";
-import { addDays } from "./dates";
 import type { Day } from "./days";
 import { describeNumbers } from "./numbers";
-import { findPlace, plannedDayId, programDayId, weekdays, type Program } from "./program";
+import { findPlace, plannedDayId, programDayId, type Program } from "./program";
 import { planWorkout, type WorkoutSummary } from "./workouts";
 
 /**

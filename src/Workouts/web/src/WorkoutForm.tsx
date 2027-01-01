@@ -1,10 +1,11 @@
+import { writeDate } from "@lifesync/shared/dates";
 import { Choice, Field } from "@lifesync/shared/Field";
 import { FormPage } from "@lifesync/shared/FormPage";
 import { changeRow, newRow, withoutRow } from "@lifesync/shared/rows";
 import { useForm, type Errors } from "@lifesync/shared/useForm";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { checkDate, firstDate, writeDate } from "./dates";
+import { checkDate, firstDate } from "./dates";
 import { mostMovements } from "./days";
 import { checkSets, describeSets, draftNew, draftSwap, suggestSet, type LogDraft } from "./logging";
 import { MovementField } from "./MovementField";

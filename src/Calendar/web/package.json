@@ -1,0 +1,13 @@
+{
+  "name": "calendar-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc && vite build",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lifesync/shared": "*"
+  }
+}
