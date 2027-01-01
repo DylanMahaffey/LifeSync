@@ -20,19 +20,20 @@ eaten.
 **The order:**
 
 1. [Workouts](workouts.md): plan programs, log workouts and see progress
-2. [Calendar](calendar.md): a weekly planner that shows the workouts, and later the meals
-3. Meal plan for the week, in the [recipe app](recipes.md) and then in the weekly planner. Then logging what was really eaten, with its
-   calories and protein.
-4. [Trainers](trainers-and-creators.md), in the workout app, free at first. This starts with the shared place
+2. [Calendar](calendar.md): a weekly planner that shows the workouts
+3. Meal plan for the week, in the [recipe app](recipes.md) and then in the weekly planner, next to the workouts
+4. Sync the [calendar](calendar.md) with Google, and then with Apple
+5. Logging what was really eaten, with its calories and protein. See [recipes](recipes.md).
+6. [Trainers](trainers-and-creators.md), in the workout app, free at first. This starts with the shared place
    that knows who trains whom, and includes a view of each client's week.
-5. [Styling](styling.md): how all three apps look, and a closer look at accessibility
-6. [Trainer meal plans](trainers-and-creators.md), also free at first: trainers send meal plans to their clients, and review
+7. [Styling](styling.md): how all three apps look, and a closer look at accessibility
+8. [Trainer meal plans](trainers-and-creators.md), also free at first: trainers send meal plans to their clients, and review
    the past week with them. This is the last step before deployment.
-7. [Deployment](deployment.md): the apps go online for real users
-8. [Public recipes](recipes.md), with a way to report and remove them
-9. [Creators](trainers-and-creators.md), in the recipe app, also free at first
-10. [AI interface](ai-interface.md): for recipes and workouts. It needs the public address that deployment gives it.
-11. Charging for some of it, once enough people use the apps
+9. [Deployment](deployment.md): the apps go online for real users
+10. [Public recipes](recipes.md), with a way to report and remove them
+11. [Creators](trainers-and-creators.md), in the recipe app, also free at first
+12. [AI interface](ai-interface.md): for recipes and workouts. It needs the public address that deployment gives it.
+13. Charging for some of it, once enough people use the apps
 
 | App | Status |
 |---|---|
