@@ -1,7 +1,7 @@
+import { addDays, describeDate } from "@lifesync/shared/dates";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useBegin } from "./BeginPage";
-import { addDays, describeDate } from "./dates";
 import { MovementList } from "./DayTemplates";
 import type { Program } from "./program";
 import { changeAddress, daysAround, findSessions, isBefore, logAddress, useFirstCard, type DaySessions } from "./sessions";

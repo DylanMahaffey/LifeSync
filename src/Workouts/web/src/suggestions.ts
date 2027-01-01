@@ -1,7 +1,7 @@
+import { writeDate } from "@lifesync/shared/dates";
 import { sendJson } from "@lifesync/shared/server";
 import { getOwnJson } from "@lifesync/shared/user";
 import type { LoaderFunctionArgs } from "react-router";
-import { writeDate } from "./dates";
 import { loadProgram, saveInTurn, waitForSaves } from "./program";
 
 /** Up when every set reached its goal, every time. Down when sets fell short on more than one day. */

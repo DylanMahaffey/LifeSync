@@ -1,3 +1,4 @@
+import { describeDate, useToday } from "@lifesync/shared/dates";
 import { DeletePage } from "@lifesync/shared/DeletePage";
 import { Field } from "@lifesync/shared/Field";
 import { FormPage } from "@lifesync/shared/FormPage";
@@ -6,7 +7,7 @@ import { useForm } from "@lifesync/shared/useForm";
 import { useState } from "react";
 import { Link, useLoaderData, useParams, useRevalidator } from "react-router";
 import { Check } from "./Check";
-import { describeDate, firstDate, useToday } from "./dates";
+import { firstDate } from "./dates";
 import { showWeight, unitOf } from "./numbers";
 import { checkEntry, compareWeeks, deleteWeight, deleteWeights, describeWeight, saveWeight, type WeightState } from "./weight";
 

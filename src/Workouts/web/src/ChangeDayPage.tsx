@@ -1,8 +1,8 @@
+import { describeDate, useToday } from "@lifesync/shared/dates";
 import { FormPage } from "@lifesync/shared/FormPage";
 import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
 import { useForm } from "@lifesync/shared/useForm";
 import { Link, useLoaderData, useNavigate, useParams } from "react-router";
-import { describeDate, useToday } from "./dates";
 import { MovementList } from "./DayTemplates";
 import { changeDate, plannedDayId, programDayId, type Program } from "./program";
 import { canChange, showCard } from "./sessions";

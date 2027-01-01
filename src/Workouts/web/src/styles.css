@@ -16,16 +16,10 @@ h2 + p { margin-bottom: 1rem; }
 .carousel li .actions, .carousel ol + .actions { margin-top: 1rem; }
 .carousel > .actions { gap: .75rem; padding: 0 1.5rem; }
 .carousel [aria-disabled=true] { color: #414c5a; background: #e3e7ec; border-color: #7b8794; cursor: default; }
-[aria-current=date] { outline: 3px solid #1f5fae; outline-offset: -3px; }
 .summary { margin: .5rem 0 0; font-weight: 600; color: inherit; }
-.calendar h2 { font-size: 1.125rem; }
-.calendar h2 + p { margin: 0; font-size: 1rem; }
 .calendar .summary, .calendar ol { font-size: 1rem; }
 @media (prefers-reduced-motion: no-preference) { .carousel > ol { scroll-behavior: smooth; } }
 @media (min-width: 64rem) {
-  header + main:has(.calendar) { max-width: 90rem; }
-  .calendar { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5rem; }
-  .calendar > li { padding: .75rem; }
   .calendar ol { padding-left: 1.25rem; }
 }
 .weeks { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: 1rem 0; padding: 0; list-style: none; }

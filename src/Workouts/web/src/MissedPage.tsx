@@ -1,8 +1,8 @@
+import { describeDate, writeDate } from "@lifesync/shared/dates";
 import { useNewId } from "@lifesync/shared/ids";
 import { Page } from "@lifesync/shared/Page";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useLoaderData, useNavigate, useRevalidator } from "react-router";
-import { describeDate, writeDate } from "./dates";
 import { findMissed, useSkip } from "./missed";
 import type { Program } from "./program";
 import { WorkoutForm } from "./WorkoutForm";

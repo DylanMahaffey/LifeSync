@@ -1,7 +1,7 @@
+import { addDays } from "@lifesync/shared/dates";
 import { sendJson } from "@lifesync/shared/server";
 import { useState } from "react";
 import { flushSync } from "react-dom";
-import { addDays } from "./dates";
 import { saveInTurn, type Program } from "./program";
 import { findSessions } from "./sessions";
 import type { WorkoutSummary } from "./workouts";

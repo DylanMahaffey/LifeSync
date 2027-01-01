@@ -6,7 +6,7 @@ requests and `...Input.cs` for limits.
 | To change | Pages, in [web/src](web/src) | Server |
 |---|---|---|
 | Which address shows which page | `routes.tsx` | [Program.cs](Program.cs) |
-| The start page, its cards and the calendar | `DashboardPage.tsx`, `DayCarousel.tsx`, `CalendarPage.tsx` | |
+| The start page, its cards and the calendar | `DashboardPage.tsx`, `DayCarousel.tsx`, `CalendarPage.tsx`, with the shared [Week.tsx](../Shared/web/Week.tsx) | |
 | Changing one date, and what is planned on a date | `ChangeDayPage.tsx`, `sessions.ts`, `plannedDayId` in `program.ts` | [ChangedDateEndpoints.cs](ChangedDateEndpoints.cs) |
 | Day templates | `DayForm.tsx`, `dayDraft.ts`, `days.ts`, `dayPages.tsx` | [DayEndpoints.cs](DayEndpoints.cs) |
 | A program's weeks, and which week it is now | `ProgramPage.tsx`, `program.ts` | [ProgramEndpoints.cs](ProgramEndpoints.cs) |

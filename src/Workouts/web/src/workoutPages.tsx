@@ -1,12 +1,13 @@
+import { addDays, describeDate, weekdays, writeDate } from "@lifesync/shared/dates";
 import { DeletePage } from "@lifesync/shared/DeletePage";
 import { useNewId } from "@lifesync/shared/ids";
 import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
 import { Page } from "@lifesync/shared/Page";
 import { Link, useLoaderData, useSearchParams } from "react-router";
-import { addDays, describeDate, isPastDate, writeDate } from "./dates";
+import { isPastDate } from "./dates";
 import { MovementList } from "./DayTemplates";
 import { describeSets, draftLogged } from "./logging";
-import { plannedDayId, weekdays, type Program } from "./program";
+import { plannedDayId, type Program } from "./program";
 import { WorkoutForm } from "./WorkoutForm";
 import { addWorkout, deleteWorkout, draftWorkouts, saveWorkout, type loadWorkout, type WorkoutSummary } from "./workouts";
 

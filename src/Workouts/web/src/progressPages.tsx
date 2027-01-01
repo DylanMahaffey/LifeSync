@@ -1,7 +1,7 @@
+import { describeDate } from "@lifesync/shared/dates";
 import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
 import { Page } from "@lifesync/shared/Page";
 import { Link, useLoaderData } from "react-router";
-import { describeDate } from "./dates";
 import { describeSet, type MovementProgress, type ProgressList } from "./progress";
 
 /** Every movement that was done, with the best set of the last time. */

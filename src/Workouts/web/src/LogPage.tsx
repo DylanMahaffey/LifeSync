@@ -1,3 +1,4 @@
+import { describeDate } from "@lifesync/shared/dates";
 import { FormPage } from "@lifesync/shared/FormPage";
 import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
 import type { Row } from "@lifesync/shared/rows";
@@ -5,7 +6,6 @@ import { useForm } from "@lifesync/shared/useForm";
 import { useState } from "react";
 import { Link, useLoaderData, useNavigate } from "react-router";
 import { newMovement } from "./dayDraft";
-import { describeDate } from "./dates";
 import { mostMovements } from "./days";
 import { checkSets, countPlanned, describeNext, describeSets, isTimed as isLoggedTimed, planSwap, suggestSet } from "./logging";
 import { MovementField } from "./MovementField";

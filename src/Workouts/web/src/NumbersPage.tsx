@@ -1,3 +1,4 @@
+import { weekdays } from "@lifesync/shared/dates";
 import { Field } from "@lifesync/shared/Field";
 import { FormPage } from "@lifesync/shared/FormPage";
 import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
@@ -7,7 +8,7 @@ import { useState } from "react";
 import { Link, useLoaderData, useNavigate, useParams } from "react-router";
 import type { Day } from "./days";
 import { addSet, checkNumbers, draftNumbers, mostSets, togglePerSet, type MovementDraft, type Numbers } from "./numbers";
-import { saveNumbers, useWeek, weekAddress, weekdays } from "./program";
+import { saveNumbers, useWeek, weekAddress } from "./program";
 import { SuggestionMark } from "./SuggestionMark";
 import { suggestionsFor, type loadSuggestedProgram, type Suggestion } from "./suggestions";
 import { TargetFields, TimeButton } from "./TargetFields";

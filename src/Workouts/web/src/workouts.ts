@@ -1,7 +1,7 @@
+import { addDays } from "@lifesync/shared/dates";
 import { sendJson } from "@lifesync/shared/server";
 import { getOwnJson } from "@lifesync/shared/user";
 import { redirect, type LoaderFunctionArgs } from "react-router";
-import { addDays } from "./dates";
 import { loadGoal } from "./goal";
 import { draftNew, draftPlanned, type LogDraft } from "./logging";
 import { noNumbers, type Numbers, type Target } from "./numbers";

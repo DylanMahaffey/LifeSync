@@ -1,3 +1,4 @@
+import { weekdays } from "@lifesync/shared/dates";
 import { DeletePage } from "@lifesync/shared/DeletePage";
 import { Choice } from "@lifesync/shared/Field";
 import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
@@ -8,7 +9,7 @@ import { Link, Navigate, useLoaderData, useNavigate, useRevalidator } from "reac
 import { dayChoices } from "./days";
 import { DayTemplates } from "./DayTemplates";
 import { isTimedPlan } from "./numbers";
-import { addWeek, deleteWeek, mostWeeks, numbersAddress, saveChoice, setCurrentWeek, useWeek, weekAddress, weekdays, type Program, type Week } from "./program";
+import { addWeek, deleteWeek, mostWeeks, numbersAddress, saveChoice, setCurrentWeek, useWeek, weekAddress, type Program, type Week } from "./program";
 import { switchProgram } from "./programs";
 import { SuggestionMark } from "./SuggestionMark";
 import { suggestionsFor, turnSuggestions, type loadSuggestedProgram, type Suggestions } from "./suggestions";

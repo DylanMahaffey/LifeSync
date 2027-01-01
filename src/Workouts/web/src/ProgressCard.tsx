@@ -1,5 +1,5 @@
+import { describeDate } from "@lifesync/shared/dates";
 import { Link } from "react-router";
-import { describeDate } from "./dates";
 import { describeSet, type MovementProgress } from "./progress";
 
 /** On the start page: the best set of the last two times. It doesn't judge them, because a lighter day can be planned. */
