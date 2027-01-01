@@ -1,4 +1,3 @@
-import { mondayOf } from "@lifesync/shared/dates";
 import { readReason } from "@lifesync/shared/server";
 import { useEffect, useState } from "react";
 
@@ -29,9 +28,9 @@ export interface Workouts {
 /** The reason is why the workout app refused to answer, such as a wrong date on the device. */
 type Answer = Workouts | { reason: string } | "signed out" | "unavailable";
 
-async function load(today: string): Promise<Answer> {
+async function load(monday: string, today: string): Promise<Answer> {
   try {
-    const response = await fetch(`/api/workouts?from=${mondayOf(today)}&today=${today}`);
+    const response = await fetch(`/api/workouts?from=${monday}&today=${today}`);
     return response.ok ? (await response.json()) as Workouts
       : response.status === 400 ? { reason: await readReason(response) }
       : response.status === 401 ? "signed out"
@@ -41,19 +40,19 @@ async function load(today: string): Promise<Answer> {
   }
 }
 
-/** The workouts of the week that today is in. The week itself doesn't wait for them, because the workout app can be slow. */
-export function useWorkouts(today: string): Answer | "loading" {
-  const [loaded, setLoaded] = useState<{ today: string; answer: Answer }>();
+/** The workouts of the week that starts on a Monday. The week itself doesn't wait for them, because the workout app can be slow. */
+export function useWorkouts(monday: string, today: string): Answer | "loading" {
+  const [loaded, setLoaded] = useState<{ monday: string; today: string; answer: Answer }>();
   useEffect(() => {
     let isCurrent = true;
-    void load(today).then((answer) => {
+    void load(monday, today).then((answer) => {
       if (isCurrent) {
-        setLoaded({ today, answer });
+        setLoaded({ monday, today, answer });
       }
     });
     return () => { isCurrent = false; };
-  }, [today]);
-  return loaded?.today === today ? loaded.answer : "loading";
+  }, [monday, today]);
+  return loaded?.monday === monday && loaded.today === today ? loaded.answer : "loading";
 }
 
 /** The page in the workout app to go on with a session, to look at it, or to see it in its week. */

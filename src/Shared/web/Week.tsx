@@ -3,13 +3,14 @@ import { addDays, describeDate, mondayOf, weekdays } from "./dates";
 
 interface WeekProps {
   today: string;
+  /** The Monday that it starts on. Without it, this is the week that today is in. */
+  monday?: string;
   /** What a day shows below its date. */
   children?: (date: string, weekday: string) => ReactNode;
 }
 
-/** The week that today is in, from Monday to Sunday, with a card for each day. */
-export function Week({ today, children }: WeekProps) {
-  const monday = mondayOf(today);
+/** A week from Monday to Sunday, with a card for each day. */
+export function Week({ today, monday = mondayOf(today), children }: WeekProps) {
   return (
     <ol className="cards calendar">
       {weekdays.map((weekday, index) => {

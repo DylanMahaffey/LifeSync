@@ -1,23 +1,61 @@
-import { useToday } from "@lifesync/shared/dates";
+import { addDays, describeDate, isDate, mondayOf, useToday } from "@lifesync/shared/dates";
+import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
 import { Page } from "@lifesync/shared/Page";
 import { Week } from "@lifesync/shared/Week";
+import { Link, useParams } from "react-router";
 import { sessionAddress, useWorkouts, type SessionDay, type Workouts } from "./workouts";
 
-/** This week, from Monday to Sunday, with what the person planned and did in the workout app. */
-export function WeekPage() {
+/**
+ * Whether the workout app answers for a week. Its limits are in src/Workouts/WeekInput.cs. Change both together. It allows
+ * one day more, because it counts from its own date, and it can already be tomorrow where the person is.
+ */
+const canShow = (monday: string, today: string) => monday >= "2000-01-01" && monday <= addDays(today, 365);
+
+export function ThisWeekPage() {
   const today = useToday();
-  const answer = useWorkouts(today);
+  return <WeekPage monday={mondayOf(today)} today={today} />;
+}
+
+/** The week of the date in the address. */
+export function OtherWeekPage() {
+  const today = useToday();
+  const { date = "" } = useParams();
+  const monday = mondayOf(date);
+  return isDate(date) && canShow(monday, today) ? <WeekPage monday={monday} today={today} /> : <NotFoundPage />;
+}
+
+interface WeekPageProps {
+  monday: string;
+  today: string;
+}
+
+/** A week from Monday to Sunday, with what the person planned and did in the workout app. */
+function WeekPage({ monday, today }: WeekPageProps) {
+  const isThisWeek = monday === mondayOf(today);
+  const answer = useWorkouts(monday, today);
   const workouts = typeof answer === "object" && "days" in answer ? answer : null;
   return (
-    <Page heading="Your week">
+    <Page heading={isThisWeek ? "Your week" : `Week of ${describeDate(monday, "medium")}`}>
+      <nav className="actions" aria-label="Weeks">
+        <WeekLink monday={addDays(monday, -7)} today={today}>Previous week</WeekLink>
+        {!isThisWeek && <WeekLink monday={mondayOf(today)} today={today}>This week</WeekLink>}
+        <WeekLink monday={addDays(monday, 7)} today={today}>Next week</WeekLink>
+      </nav>
       <div role="status"><Message answer={answer} /></div>
-      <Week today={today}>
+      <Week today={today} monday={monday}>
         {(date) => {
           const day = workouts?.days.find((found) => found.date === date);
-          return workouts && day && <Sessions day={day} url={workouts.url} />;
+          return workouts && day && <Sessions day={day} url={workouts.url} isThisWeek={isThisWeek} />;
         }}
       </Week>
     </Page>
+  );
+}
+
+/** Nothing for a week that can't be shown. This week has no date in its address, so that it stays this week. */
+function WeekLink({ monday, today, children }: WeekPageProps & { children: string }) {
+  return canShow(monday, today) && (
+    <Link className="button secondary" to={monday === mondayOf(today) ? "/" : `/weeks/${monday}`}>{children}</Link>
   );
 }
 
@@ -38,12 +76,22 @@ function Message({ answer }: { answer: ReturnType<typeof useWorkouts> }) {
 
 const labels = { Planned: "Planned", Open: "Not finished", Done: "Done" };
 
-function Sessions({ day, url }: { day: SessionDay; url: Workouts["url"] }) {
+interface SessionsProps {
+  day: SessionDay;
+  url: Workouts["url"];
+  isThisWeek: boolean;
+}
+
+function Sessions({ day, url, isThisWeek }: SessionsProps) {
   if (day.sessions.length === 0) {
     return <p className="summary">{day.isBeforeProgram ? "Nothing logged" : "Rest"}</p>;
   }
 
   return day.sessions.map((session, index) => (
-    <p key={index} className="summary">{labels[session.status]}: <a href={sessionAddress(url, session)}>{session.title}</a></p>
+    <p key={index} className="summary">
+      {labels[session.status]}:{" "}
+      {/* The workout app has no page with the plan of another week. */}
+      {session.workoutId === null && !isThisWeek ? session.title : <a href={sessionAddress(url, session)}>{session.title}</a>}
+    </p>
   ));
 }

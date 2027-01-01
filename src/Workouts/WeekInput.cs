@@ -34,7 +34,10 @@ public sealed class NotTooOldAttribute() : ValidationAttribute("Choose a date fr
     public override bool IsValid(object? value) => value is not DateOnly date || date.Year >= 2000;
 }
 
-/// <summary>Limits how far ahead someone can look, which also keeps counting on from the date possible.</summary>
+/// <summary>
+/// Limits how far ahead someone can look, which also keeps counting on from the date possible. The calendar's WeekPage.tsx
+/// offers weeks up to this limit. Change both together.
+/// </summary>
 [AttributeUsage(AttributeTargets.Parameter)]
 public sealed class UpToAYearAheadAttribute : CloseToNowAttribute
 {

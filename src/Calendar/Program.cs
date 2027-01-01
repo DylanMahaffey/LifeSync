@@ -9,7 +9,7 @@ var app = builder.Build();
 app.UseReactPages();
 app.MapSignIn();
 app.MapWorkouts();
-app.MapReactPages();
+app.MapReactPages("/weeks/{date}");
 app.Run();
 
 namespace Calendar

@@ -178,7 +178,7 @@ public class SessionTests(WorkoutsFactory app) : IClassFixture<WorkoutsFactory>
         Assert.Equal(HttpStatusCode.BadRequest, await AskAsync(AddressOf(Today, Today.AddDays(-4))));
         Assert.Equal(HttpStatusCode.BadRequest, await AskAsync("/api/sessions"));
         Assert.Equal(HttpStatusCode.OK, await AskAsync(AddressOf(new(2000, 1, 1))));
-        Assert.Equal(HttpStatusCode.OK, await AskAsync(AddressOf(Today.AddDays(365))));
+        Assert.Equal(HttpStatusCode.OK, await AskAsync(AddressOf(Today.AddDays(366))));
     }
 
     public static TheoryData<string, HttpStatusCode> WrongTokens => new()
