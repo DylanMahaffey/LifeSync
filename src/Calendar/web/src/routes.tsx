@@ -1,4 +1,5 @@
 import { appRoutes } from "@lifesync/shared/appRoutes";
+import { GooglePage, loadGoogle } from "./GooglePage";
 import { OtherWeekPage, ThisWeekPage } from "./WeekPage";
 
 const app = {
@@ -10,4 +11,5 @@ const app = {
 export const routes = appRoutes(app, [
   { index: true, Component: ThisWeekPage },
   { path: "weeks/:date", Component: OtherWeekPage },
+  { path: "google", loader: loadGoogle, Component: GooglePage },
 ]);

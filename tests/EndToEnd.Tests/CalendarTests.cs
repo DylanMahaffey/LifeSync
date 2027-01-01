@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
@@ -79,6 +80,47 @@ public class CalendarTests(Apps apps)
         await Expect(days.GetByText("Nothing logged")).ToHaveCountAsync(7);
         await page.GoBackAsync();
         await Expect(Week(page)).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task Someone_can_connect_Google_Calendar_and_disconnect_it()
+    {
+        var page = await apps.NewPageAsync();
+        var email = await apps.RegisterAsync(page);
+        await page.GotoAsync($"{apps.CalendarUrl}/sign-in");
+        await Apps.SignInAsync(page, email);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Google Calendar" }).ClickAsync();
+
+        // Skips Google's own pages, and comes back as Google sends people: with what the calendar sent, and an answer.
+        var answer = "error=access_denied";
+        await page.RouteAsync("**/google/connect", async route =>
+        {
+            var toGoogle = await route.FetchAsync(new() { MaxRedirects = 0 });
+            var state = QueryHelpers.ParseQuery(new Uri(toGoogle.Headers["location"]).Query)["state"].ToString();
+            await route.FulfillAsync(new()
+            {
+                Status = 302,
+                Headers = new Dictionary<string, string>
+                {
+                    ["Location"] = $"{apps.CalendarUrl}/google/callback?{answer}&state={Uri.EscapeDataString(state)}",
+                },
+            });
+        });
+        var connect = page.GetByRole(AriaRole.Button, new() { Name = "Connect Google Calendar", Exact = true });
+        await connect.ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("isn't connected");
+        await page.IsAccessibleAsync();
+
+        answer = "code=test";
+        await connect.ClickAsync();
+        await Expect(page.GetByText("Google Calendar is connected.")).ToBeVisibleAsync();
+        await Expect(page).ToHaveURLAsync($"{apps.CalendarUrl}/google");
+        await page.IsAccessibleAsync();
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Disconnect Google Calendar" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Status)).ToContainTextAsync("Google Calendar is disconnected.");
+        await Expect(connect).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
     }
 
     [Fact]

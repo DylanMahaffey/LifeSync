@@ -19,7 +19,7 @@ public static class SignIn
     /// <param name="builder">The app.</param>
     /// <param name="cookieName">Different for each app. Browsers only accept a name that starts with "__Host-" over HTTPS.</param>
     /// <param name="savePersonAsync">
-    /// Keeps a copy of the person's ID and username, each time someone signs in. An app that stores nothing leaves it out.
+    /// Keeps a copy of the person's ID and username, each time someone signs in. An app that needs no copy leaves it out.
     /// </param>
     public static void AddSignIn(
         this WebApplicationBuilder builder,

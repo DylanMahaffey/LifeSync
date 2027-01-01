@@ -42,6 +42,7 @@ Read the page of the area that you work in, and not the others. Then search the 
 | Tests, and a temporary copy of the apps | [tests](tests/CONTEXT.md) |
 | The smallest app that signs people in | [SampleApp](samples/SampleApp/Program.cs) |
 | Changing a database | [docs/reference/database.md](docs/reference/database.md) |
+| Connecting to Google Calendar | [docs/reference/google-calendar.md](docs/reference/google-calendar.md) |
 | Adding an app | [docs/reference/add-an-app.md](docs/reference/add-an-app.md) |
 | Settings for production, and known limits | [docs/reference/production.md](docs/reference/production.md) |
 | How to run and test the apps | [README.md](README.md) |

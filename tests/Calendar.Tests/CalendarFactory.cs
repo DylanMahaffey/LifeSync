@@ -1,6 +1,7 @@
 using System.Net;
 using LifeSync.Tests;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.OAuth;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -9,8 +10,8 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace Calendar.Tests;
 
-/// <summary>Runs the calendar, with a stand-in for the login server and for the workout app.</summary>
-public class CalendarFactory : AppFactory<AppMarker>
+/// <summary>Runs the calendar, with a stand-in for the login server, for the workout app and for Google.</summary>
+public class CalendarFactory() : DatabaseAppFactory<AppMarker>("Calendar")
 {
     public const string WorkoutsUrl = "https://workouts.test/";
 
@@ -20,8 +21,11 @@ public class CalendarFactory : AppFactory<AppMarker>
     {
         base.ConfigureWebHost(builder);
         builder.UseSetting("Workouts:Url", WorkoutsUrl.TrimEnd('/'));
+        builder.UseSetting("Google:ClientId", "google-id");
+        builder.UseSetting("Google:ClientSecret", "google-secret");
         builder.ConfigureTestServices(services =>
         {
+            services.Configure<OAuthOptions>(GoogleEndpoints.Google, options => options.BackchannelHttpHandler = Others);
             services.Configure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
             {
                 options.Configuration = new OpenIdConnectConfiguration
@@ -55,6 +59,9 @@ public sealed class OtherServers : HttpMessageHandler
 
     public Func<HttpResponseMessage> Workouts { get; set; } = null!;
 
+    /// <summary>Gets the address that is asked.</summary>
+    public Func<string, HttpResponseMessage> Google { get; set; } = null!;
+
     public static HttpResponseMessage Json(string json, HttpStatusCode status = HttpStatusCode.OK) =>
         new(status) { Content = new StringContent(json, null, "application/json") };
 
@@ -63,6 +70,8 @@ public sealed class OtherServers : HttpMessageHandler
         var address = request.RequestUri!.AbsoluteUri;
         Requests.Add((address, request.Headers.Authorization?.ToString(),
             request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken)));
-        return address == TokenAddress ? Login() : Workouts();
+        return address == TokenAddress ? Login()
+            : request.RequestUri.Host.EndsWith(".googleapis.com", StringComparison.Ordinal) ? Google(address)
+            : Workouts();
     }
 }

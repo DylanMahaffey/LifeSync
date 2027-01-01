@@ -138,7 +138,13 @@ async function main() {
     ConnectionStrings__Workouts: connectTo("workouts"),
     ...signInAs("workouts"),
   });
-  await start("src/Calendar", calendarUrl, calendarUrl, { Workouts__Url: workoutsUrl, ...signInAs("calendar") });
+  await start("src/Calendar", calendarUrl, calendarUrl, {
+    ConnectionStrings__Calendar: connectTo("calendar"),
+    Workouts__Url: workoutsUrl,
+    Google__ClientId: "", // Google only sends people back to your own copy.
+    Google__ClientSecret: "",
+    ...signInAs("calendar"),
+  });
 
   if (!command) {
     await createAccount();
