@@ -28,4 +28,5 @@ used to read them. So a service can't use a token that it receives on another se
 
 - After a password change, access tokens already issued work for up to 15 minutes.
 - An app that calls two services needs a token for each.
-- Each service has to check that a token is for it. No service accepts tokens yet, so the first one adds that check.
+- Each service has to check that a token is for it. The workout app is the first that does, in
+  [ServiceTokens.cs](../../src/Workouts/ServiceTokens.cs).

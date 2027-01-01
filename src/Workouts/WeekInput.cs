@@ -34,6 +34,13 @@ public sealed class NotTooOldAttribute() : ValidationAttribute("Choose a date fr
     public override bool IsValid(object? value) => value is not DateOnly date || date.Year >= 2000;
 }
 
+/// <summary>Limits how far ahead someone can look, which also keeps counting on from the date possible.</summary>
+[AttributeUsage(AttributeTargets.Parameter)]
+public sealed class UpToAYearAheadAttribute : CloseToNowAttribute
+{
+    public override bool IsValid(object? value) => value is not DateOnly date || DaysFromNow(date) <= 366;
+}
+
 /// <summary>Also allows every date in the past.</summary>
 [AttributeUsage(AttributeTargets.Parameter)]
 public sealed class NotInFutureAttribute : CloseToNowAttribute

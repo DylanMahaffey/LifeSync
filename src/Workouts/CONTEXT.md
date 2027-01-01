@@ -21,6 +21,7 @@ requests and `...Input.cs` for limits.
 | Goals | `GoalForm.tsx`, `goal.ts`, `goalPages.tsx` | [GoalEndpoints.cs](GoalEndpoints.cs) |
 | Calories and protein | | [Nutrition.cs](Nutrition.cs), after [decision 13](../../docs/decisions/0013-calories-and-protein.md) |
 | Body weight | `WeightCard.tsx`, `WeightPage.tsx`, `weight.ts` | [WeightEndpoints.cs](WeightEndpoints.cs), with the limits in [Weights.cs](Weights.cs) |
+| What other apps can ask, such as the calendar | | [SessionEndpoints.cs](SessionEndpoints.cs), and the check of their tokens in [ServiceTokens.cs](ServiceTokens.cs) |
 | Suggested movements | `movements.ts`, `MovementField.tsx`, `days.ts` | The person's own, in [DayEndpoints.cs](DayEndpoints.cs) |
 | What is stored | | [Data](Data), then [add a migration](../../docs/reference/database.md) |
 
@@ -32,6 +33,8 @@ requests and `...Input.cs` for limits.
 - **Limits:** the form and the server have the same ones, such as `goal.ts` and `GoalInput.cs`, or `weight.ts` and
   `Weights.cs`.
 - **How many days ahead can be changed:** `daysAround` in `sessions.ts` and [ChangedDateInput.cs](ChangedDateInput.cs).
+- **What is planned on a date, and from which day on:** `findSessions` in `sessions.ts`, `findMissed` in `missed.ts`, and
+  [SessionEndpoints.cs](SessionEndpoints.cs).
 - **How a weight is shown in the other unit:** `convertWeight` in `numbers.ts` and `Show` in [Weights.cs](Weights.cs).
 - **What people agree to before anything about their body is stored:** `GoalForm.tsx` and `WeightPage.tsx`. Then raise
   the version in [agreement.ts](web/src/agreement.ts) and [Agreement.cs](Agreement.cs).

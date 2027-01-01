@@ -11,6 +11,7 @@ builder.Services.AddDbContext<WorkoutsDbContext>(db => db.UseNpgsql(connectionSt
 builder.Services.AddValidation(); // Checks what people send against the rules in the files that end in Input.
 builder.AddSignIn("__Host-workouts", (services, id, username, cancellationToken) =>
     services.GetRequiredService<WorkoutsDbContext>().SavePersonAsync(id, username, cancellationToken));
+builder.AddServiceTokens();
 
 var app = builder.Build();
 
@@ -30,6 +31,7 @@ app.MapMissed();
 app.MapProgram();
 app.MapProgress();
 app.MapSavedPrograms();
+app.MapSessions();
 app.MapSuggestions();
 app.MapWeights();
 app.MapWorkouts();

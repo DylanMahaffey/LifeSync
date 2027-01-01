@@ -30,6 +30,7 @@ export interface DaySessions {
   open: WorkoutSummary | undefined;
 }
 
+/** SessionEndpoints.cs in src/Workouts decides in the same way what is planned on a date. Change both together. */
 export function findSessions(program: Program, workouts: WorkoutSummary[], date: string, today: string): DaySessions {
   const isEarlier = isBefore(program, date, today);
   const dayId = plannedDayId(program, date);
