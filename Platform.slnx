@@ -3,12 +3,14 @@
     <Project Path="samples/SampleApp/SampleApp.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Calendar/Calendar.csproj" />
     <Project Path="src/LoginServer/LoginServer.csproj" />
     <Project Path="src/Recipes/Recipes.csproj" />
     <Project Path="src/Shared/Shared.csproj" />
     <Project Path="src/Workouts/Workouts.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Calendar.Tests/Calendar.Tests.csproj" />
     <Project Path="tests/EndToEnd.Tests/EndToEnd.Tests.csproj" />
     <Project Path="tests/LoginServer.Tests/LoginServer.Tests.csproj" />
     <Project Path="tests/Recipes.Tests/Recipes.Tests.csproj" />

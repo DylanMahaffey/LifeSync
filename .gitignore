@@ -485,6 +485,7 @@ $RECYCLE.BIN/
 *.pfx
 
 # Pages built from the web folder of each app
+src/Calendar/wwwroot/
 src/Recipes/wwwroot/
 src/Workouts/wwwroot/
 

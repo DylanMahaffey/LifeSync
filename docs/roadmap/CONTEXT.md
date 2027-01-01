@@ -13,8 +13,8 @@ else than planned. They can keep several programs and switch between them. After
 say which movements are ready for more, and which need less. They can set a goal, which gives them calories and
 protein, and log their weight. The start page shows the days around today as cards, and asks about missed sessions. A
 day that is still to come can be changed without changing the program. People also see their progress: the best set of
-each time that they did a movement. That was the last planned step of this first version, so the
-[calendar](calendar.md) comes next. The recipe app is built, apart from the meal plan for the week and logging what was
+each time that they did a movement. That was the last planned step of this first version. The
+[calendar](calendar.md) has been started: people can sign in and see an empty week. Showing their workouts comes next. The recipe app is built, apart from the meal plan for the week and logging what was
 eaten.
 
 **The order:**
@@ -40,5 +40,5 @@ eaten.
 | Login server | Built |
 | [Recipes](recipes.md) | Built, apart from the meal plan for the week and logging what was eaten, which may go into the workout app |
 | [Workouts](workouts.md) | First version built. What comes later is under "Target" on its page. |
-| [Calendar](calendar.md) | Not started. It comes after the first version of workouts. |
+| [Calendar](calendar.md) | Started. It shows an empty week. |
 | [AI interface](ai-interface.md) | Not started. It comes after deployment. |

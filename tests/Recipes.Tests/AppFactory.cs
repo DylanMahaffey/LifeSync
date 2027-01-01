@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using LoginServer.Tests;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Hosting;
@@ -9,21 +8,17 @@ using Microsoft.Extensions.Options;
 
 namespace LifeSync.Tests;
 
-/// <summary>Runs a real app in memory with its own empty database, and without a login server.</summary>
+/// <summary>Runs a real app in memory, without a login server.</summary>
 /// <typeparam name="T">A class in the app.</typeparam>
-/// <param name="connectionName">What the app's settings call the connection to its database.</param>
-public abstract class AppFactory<T>(string connectionName) : WebApplicationFactory<T>
+public class AppFactory<T> : WebApplicationFactory<T>
     where T : class
 {
-    public string ConnectionString { get; } = TestDatabase.NewConnectionString();
-
     /// <summary>Does what the app does when someone signs in.</summary>
-    protected abstract Task SavePersonAsync(IServiceProvider services, Guid id, string username);
+    protected virtual Task SavePersonAsync(IServiceProvider services, Guid id, string username) => Task.CompletedTask;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting($"ConnectionStrings:{connectionName}", ConnectionString);
         builder.UseSetting("Login:Authority", "https://login.test");
         builder.UseSetting("Login:ClientId", "test-app");
         builder.UseSetting("Login:ClientSecret", "test-client-secret");

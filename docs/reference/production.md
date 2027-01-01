@@ -17,8 +17,8 @@ Still to do:
 - Check new passwords against a list of breached ones.
 - Limit how many recipes one person can save, and how quickly.
 
-The recipe app needs `ConnectionStrings:Recipes`, and the workout app `ConnectionStrings:Workouts`. Both need
-`Login:Authority` (the login server's address), `Login:ClientId` and `Login:ClientSecret`, and a matching entry in
+The recipe app needs `ConnectionStrings:Recipes`, and the workout app `ConnectionStrings:Workouts`. The
+calendar has no database. All three need `Login:Authority` (the login server's address), `Login:ClientId` and `Login:ClientSecret`, and a matching entry in
 `LoginServer:Clients`. Services that apps call are listed in `LoginServer:Services`, see
 [add an app](add-an-app.md#let-an-app-call-a-service). ASP.NET Core's data protection keys must also survive restarts,
 or everyone is signed out of the app each time it restarts.

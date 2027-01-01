@@ -17,6 +17,7 @@ const loginUrl = "https://localhost:7011";
 const sampleUrl = "https://localhost:7111";
 const recipesUrl = "https://localhost:7211";
 const workoutsUrl = "https://localhost:7311";
+const calendarUrl = "https://localhost:7411";
 const clientSecret = "local-development-only";
 const account = { DisplayName: "Test Person", Email: "test@example.test", Password: "correct horse battery" };
 const root = resolve(import.meta.dirname, "..");
@@ -119,6 +120,7 @@ async function main() {
     ...client(0, "sample-app", sampleUrl, "/me"),
     ...client(1, "recipes", recipesUrl, "/sign-in"),
     ...client(2, "workouts", workoutsUrl, "/sign-in"),
+    ...client(3, "calendar", calendarUrl, "/sign-in"),
     ...(forLoadTests && { LoginServer__AccountPostsPerMinute: "1000000", Logging__LogLevel__Default: "Warning" }),
   });
   if (forLoadTests) {
@@ -134,10 +136,11 @@ async function main() {
     ConnectionStrings__Workouts: connectTo("workouts"),
     ...signInAs("workouts"),
   });
+  await start("src/Calendar", calendarUrl, calendarUrl, signInAs("calendar"));
 
   if (!command) {
     await createAccount();
-    console.log(`\nReady: ${recipesUrl}, ${workoutsUrl}, ${sampleUrl} and ${loginUrl}.\nSign in as ${account.Email} with the password "${account.Password}". Emails are printed here. Press Ctrl+C to stop.\n`);
+    console.log(`\nReady: ${recipesUrl}, ${workoutsUrl}, ${calendarUrl}, ${sampleUrl} and ${loginUrl}.\nSign in as ${account.Email} with the password "${account.Password}". Emails are printed here. Press Ctrl+C to stop.\n`);
     await new Promise((done) => process.once("SIGINT", done));
     return 0;
   }

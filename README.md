@@ -30,9 +30,10 @@ Then, each in its own terminal:
     dotnet run --project samples/SampleApp
     dotnet run --project src/Recipes
     dotnet run --project src/Workouts
+    dotnet run --project src/Calendar
 
-Open https://localhost:7101 for the sample app, https://localhost:7201 for recipes, or https://localhost:7301 for
-workouts. In development, emails (such as the confirmation link) are printed in the login server's terminal. Data survives restarts; `docker compose down --volumes` deletes it.
+Open https://localhost:7101 for the sample app, https://localhost:7201 for recipes, https://localhost:7301 for
+workouts, or https://localhost:7401 for the calendar. In development, emails (such as the confirmation link) are printed in the login server's terminal. Data survives restarts; `docker compose down --volumes` deletes it.
 
 ## Test it
 
@@ -67,8 +68,8 @@ rules are in `eslint.config.js`. After a build:
 
     node tests/temporary-apps.mjs
 
-This runs the recipe app at https://localhost:7211, the workout app at https://localhost:7311, the sample app at
-https://localhost:7111 and the login server at https://localhost:7011, with new, empty databases, next to your own copy.
+This runs the recipe app at https://localhost:7211, the workout app at https://localhost:7311, the calendar at
+https://localhost:7411, the sample app at https://localhost:7111 and the login server at https://localhost:7011, with new, empty databases, next to your own copy.
 It also creates an account to sign in with, and prints its email address and password.
 Ctrl+C stops them and deletes the databases.
 It needs Docker.

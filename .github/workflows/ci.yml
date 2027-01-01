@@ -76,6 +76,7 @@ jobs:
 
       - name: Run unit and integration tests
         run: |
+          dotnet test --project tests/Calendar.Tests --no-build
           dotnet test --project tests/LoginServer.Tests --no-build
           dotnet test --project tests/Recipes.Tests --no-build
           dotnet test --project tests/Workouts.Tests --no-build
