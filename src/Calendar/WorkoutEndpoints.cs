@@ -28,7 +28,7 @@ public static class WorkoutEndpoints
 
     /// <summary>
     /// The seven days from a date on, as the workout app describes them in SessionEndpoints.cs, with the address of that app
-    /// for links. "Unauthorized" means that the person has to sign in again, and "bad gateway" that an app can't be reached.
+    /// for links. "Unauthorized" means that the person has to sign in again, and "bad gateway" that an app can't be reached or used.
     /// Without a token that works, this gets one and sends the browser here again. So the browser has the new cookie before
     /// the workout app is asked, which can take longer than the person stays on the page.
     /// </summary>

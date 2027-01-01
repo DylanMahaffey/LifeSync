@@ -16,6 +16,7 @@ public static class ServiceTokens
 {
     private const string RefreshToken = "refresh_token";
     private const int MostTries = 3;
+    private const int ShortestLifetime = 120; // In seconds. The last minute isn't used, and one more is a margin.
 
     /// <summary>
     /// Asks for the right to call a service when someone signs in. The login server allows it for the apps that have the
@@ -44,7 +45,9 @@ public static class ServiceTokens
     /// the person leaves before it arrives, the browser keeps the old cookie, and they soon have to sign in again. False when
     /// they have to do that now, for example because they changed their password.
     /// </summary>
-    /// <exception cref="HttpRequestException">The login server can't be reached, or has a problem.</exception>
+    /// <exception cref="HttpRequestException">
+    /// The login server can't be reached, has a problem, or gives tokens that last less than two minutes.
+    /// </exception>
     /// <exception cref="InvalidOperationException">The login server's settings can't be read.</exception>
     public static async Task<bool> RefreshServiceTokenAsync(this HttpContext context, string service, CancellationToken cancellationToken)
     {
@@ -83,7 +86,13 @@ public static class ServiceTokens
             return false;
         }
 
-        var expiresAt = DateTimeOffset.UtcNow.AddSeconds(int.Parse(answer.ExpiresIn, CultureInfo.InvariantCulture));
+        if (string.IsNullOrEmpty(answer.AccessToken) || string.IsNullOrEmpty(answer.RefreshToken)
+            || !int.TryParse(answer.ExpiresIn, CultureInfo.InvariantCulture, out var seconds))
+        {
+            throw new HttpRequestException("The login server's answer has no tokens, or doesn't say when they expire.");
+        }
+
+        var expiresAt = DateTimeOffset.UtcNow.AddSeconds(seconds);
         string[] replaced = [RefreshToken, service, ExpiryOf(service)];
         properties.StoreTokens([
             .. properties.GetTokens().Where(token => !replaced.Contains(token.Name)),
@@ -92,7 +101,12 @@ public static class ServiceTokens
             new() { Name = ExpiryOf(service), Value = expiresAt.ToString("O", CultureInfo.InvariantCulture) },
         ]);
         await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, session.Principal!, properties);
-        return true;
+
+        // FindServiceTokenAsync doesn't find a token with a minute or less left, so the page would be sent here again and
+        // again. The cookie above is still sent, because the old refresh token is used up.
+        return seconds >= ShortestLifetime
+            ? true
+            : throw new HttpRequestException($"The login server's tokens last {seconds} seconds. They need {ShortestLifetime}.");
     }
 
     private static string ExpiryOf(string service) => $"{service}_expires_at";
@@ -109,9 +123,21 @@ public static class ServiceTokens
             response.EnsureSuccessStatusCode();
         }
 
-        var answer = new OpenIdConnectMessage(await response.Content.ReadAsStringAsync(cancellationToken));
+        var answer = ReadAnswer(await response.Content.ReadAsStringAsync(cancellationToken));
         return !isRefused ? answer
             : answer.Error == "invalid_grant" ? null
             : throw new HttpRequestException($"The login server refused to refresh: {answer.Error}.");
+    }
+
+    private static OpenIdConnectMessage ReadAnswer(string json)
+    {
+        try
+        {
+            return new OpenIdConnectMessage(json);
+        }
+        catch (ArgumentException failure)
+        {
+            throw new HttpRequestException("The login server's answer can't be read.", failure);
+        }
     }
 }

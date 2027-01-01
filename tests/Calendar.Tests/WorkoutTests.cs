@@ -85,11 +85,32 @@ public sealed class WorkoutTests : IDisposable
     }
 
     [Fact]
-    public async Task A_token_that_is_about_to_expire_is_replaced_with_the_newest_refresh_token()
+    public async Task A_token_that_is_about_to_expire_is_replaced()
+    {
+        var http = _app.SignedInWith(("refresh_token", "refresh-0"), ("workouts-api", "access-0"),
+            ("workouts-api_expires_at", DateTimeOffset.UtcNow.AddSeconds(30).ToString("O")));
+        Assert.Equal(HttpStatusCode.OK, (await AskAsync(http)).StatusCode);
+        Assert.Equal(["refresh-0"], RefreshTokensUsed());
+        Assert.Equal("Bearer access-1", _app.Others.Requests[^1].Token);
+    }
+
+    [Theory]
+    [InlineData(30)]
+    [InlineData(119)]
+    public async Task Tokens_that_expire_too_soon_do_not_send_the_browser_around_in_circles(int seconds)
+    {
+        _app.Others.Login = () => NewTokens("1", seconds);
+        var http = _app.SignedInWith(("refresh_token", "refresh-0"));
+        Assert.Equal(HttpStatusCode.BadGateway, (await http.GetAsync(Address, TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(["refresh-0"], RefreshTokensUsed());
+    }
+
+    [Fact]
+    public async Task The_newest_refresh_token_is_kept_when_the_tokens_expire_too_soon()
     {
         _app.Others.Login = () => NewTokens("1", seconds: 30);
         var http = _app.SignedInWith(("refresh_token", "refresh-0"));
-        await AskAsync(http);
+        KeepCookies(http, await http.GetAsync(Address, TestContext.Current.CancellationToken));
 
         _app.Others.Login = () => NewTokens("2");
         Assert.Equal(HttpStatusCode.OK, (await AskAsync(http)).StatusCode);
@@ -143,7 +164,15 @@ public sealed class WorkoutTests : IDisposable
             () => throw new HttpRequestException("Nothing answers."),
             () => throw new TaskCanceledException("Too slow."),
         ];
-        foreach (var problem in problems.Append(() => OtherServers.Json("""{ "error": "invalid_scope" }""", HttpStatusCode.BadRequest)))
+        foreach (var problem in problems.Concat(
+        [
+            () => OtherServers.Json("""{ "error": "invalid_scope" }""", HttpStatusCode.BadRequest),
+            () => OtherServers.Json("<html>"),
+            () => OtherServers.Json("""{ "refresh_token": "refresh-1", "expires_in": 900 }"""),
+            () => OtherServers.Json("""{ "access_token": "access-1", "expires_in": 900 }"""),
+            () => OtherServers.Json("""{ "access_token": "access-1", "refresh_token": "refresh-1" }"""),
+            () => OtherServers.Json("""{ "access_token": "access-1", "refresh_token": "refresh-1", "expires_in": "soon" }"""),
+        ]))
         {
             _app.Others.Login = problem;
             Assert.Equal(HttpStatusCode.BadGateway, (await AskAsync(http)).StatusCode);
