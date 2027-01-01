@@ -303,14 +303,20 @@ public sealed class Apps : IAsyncLifetime
         }
     }
 
-    /// <summary>Gives the calendar access to events, and withdraws it, in place of Google.</summary>
+    /// <summary>Gives the calendar access to one event of today, and withdraws it, in place of Google.</summary>
     private sealed class Google : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("""
-                    { "access_token": "access", "refresh_token": "refresh", "scope": "https://www.googleapis.com/auth/calendar.events.readonly" }
+                Content = new StringContent($$"""
+                    {
+                        "access_token": "access", "refresh_token": "refresh", "scope": "https://www.googleapis.com/auth/calendar.events.readonly",
+                        "items": [{
+                            "summary": "Dentist", "htmlLink": "https://www.google.com/calendar/event?eid=1",
+                            "start": { "date": "{{DateTime.Today:yyyy-MM-dd}}" }, "end": { "date": "{{DateTime.Today.AddDays(1):yyyy-MM-dd}}" }
+                        }]
+                    }
                     """, null, "application/json"),
             });
     }

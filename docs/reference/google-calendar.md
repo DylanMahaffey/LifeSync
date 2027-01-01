@@ -20,7 +20,8 @@ in this repository. Why it works as it does is in [decision 14](../decisions/001
 6. Start the calendar again, and open https://localhost:7401/google.
 
 While the project is in testing, only its test users can connect, and
-[their access ends after 7 days](https://support.google.com/cloud/answer/15549945). Disconnect and connect again after that.
+[their access ends after 7 days](https://support.google.com/cloud/answer/15549945). The week then asks
+them to connect again.
 
 ## In production
 

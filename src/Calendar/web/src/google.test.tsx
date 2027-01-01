@@ -20,6 +20,10 @@ function open(isConnected: boolean, {
       return Promise.resolve(Response.json({ url: "https://workouts.test/", days: [] }));
     }
 
+    if (address.startsWith("/api/google/events")) {
+      return Promise.resolve(Response.json({ status: isConnectedNow ? "Connected" : "NotConnected", events: [] }));
+    }
+
     if (options?.method === "DELETE") {
       return Promise.resolve(disconnect()).then((answer) => {
         isConnectedNow = isConnectedAfter || !answer.ok;
@@ -56,12 +60,20 @@ test("says so when the person comes back without a connection", async () => {
   expect(await connectButton()).toBeTruthy();
 });
 
-test("doesn't show an old failure to someone who is connected, or who disconnects", async () => {
-  open(true, { path: "/google?failed" });
+test("says so when Google can't be reached to connect again, until the person disconnects", async () => {
+  open(true, { path: "/google?unreachable" });
+  expect((await screen.findByRole("alert")).textContent).toContain("can't be reached");
   await pressDisconnect();
   await connectButton();
   expect(await screen.findByText("Google Calendar is disconnected.")).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("doesn't show an old failure to someone who is connected", async () => {
+  open(true, { path: "/google?failed" });
+  await screen.findByRole("button", { name: "Disconnect Google Calendar" });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(document.title).toBe("Google Calendar - LifeSync Calendar");
 });
 
 test("offers nothing when the server has no settings for Google", async () => {
@@ -118,6 +130,6 @@ test("stays connected when the server can't disconnect", async () => {
 
 test("the week links to the page", async () => {
   open(false, { path: "/" });
-  fireEvent.click(await screen.findByRole("link", { name: "Google Calendar" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Connect Google Calendar" }));
   expect(await connectButton()).toBeTruthy();
 });

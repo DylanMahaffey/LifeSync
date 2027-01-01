@@ -83,13 +83,13 @@ public class CalendarTests(Apps apps)
     }
 
     [Fact]
-    public async Task Someone_can_connect_Google_Calendar_and_disconnect_it()
+    public async Task Someone_can_connect_Google_Calendar_to_see_their_events_and_disconnect_it()
     {
         var page = await apps.NewPageAsync();
         var email = await apps.RegisterAsync(page);
         await page.GotoAsync($"{apps.CalendarUrl}/sign-in");
         await Apps.SignInAsync(page, email);
-        await page.GetByRole(AriaRole.Link, new() { Name = "Google Calendar" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Connect Google Calendar" }).ClickAsync();
 
         // Skips Google's own pages, and comes back as Google sends people: with what the calendar sent, and an answer.
         var answer = "error=access_denied";
@@ -116,6 +116,11 @@ public class CalendarTests(Apps apps)
         await Expect(page.GetByText("Google Calendar is connected.")).ToBeVisibleAsync();
         await Expect(page).ToHaveURLAsync($"{apps.CalendarUrl}/google");
         await page.IsAccessibleAsync();
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Back to your week" }).ClickAsync();
+        await Expect(page.Locator(".calendar > [aria-current=date]")).ToContainTextAsync("All day: Dentist");
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Google Calendar" }).ClickAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Disconnect Google Calendar" }).ClickAsync();
         await Expect(page.GetByRole(AriaRole.Status)).ToContainTextAsync("Google Calendar is disconnected.");
