@@ -20,6 +20,10 @@ public class LoginServerFactory : WebApplicationFactory<ApplicationUser>
     public const string SignInUrl = "https://app.test/sign-in";
     public const string RedirectUri = "https://app.test/signin-oidc";
 
+    public const string LoginUrl = "https://login.test/";
+    public const string WorkoutsService = "workouts-api";
+    public const string RecipesService = "recipes-api";
+
     private readonly string _connectionString = TestDatabase.NewConnectionString();
 
     public Mailbox Mailbox { get; } = new();
@@ -37,6 +41,10 @@ public class LoginServerFactory : WebApplicationFactory<ApplicationUser>
         builder.UseSetting("LoginServer:Clients:0:SignInUrl", SignInUrl);
         builder.UseSetting("LoginServer:Clients:0:RedirectUris:0", RedirectUri);
         builder.UseSetting("LoginServer:Clients:0:PostLogoutRedirectUris:0", "https://app.test/signed-out");
+        builder.UseSetting("LoginServer:Clients:0:Services:0", WorkoutsService);
+        builder.UseSetting("LoginServer:Clients:0:Services:1", RecipesService);
+        builder.UseSetting("LoginServer:Services:0", WorkoutsService);
+        builder.UseSetting("LoginServer:Services:1", RecipesService);
         builder.UseSetting("LoginServer:Clients:1:ClientId", "mobile");
         builder.UseSetting("LoginServer:Clients:1:DisplayName", "Mobile");
         builder.UseSetting("LoginServer:Clients:1:Native", "true");

@@ -1,8 +1,10 @@
 using LoginServer.Accounts;
 using LoginServer.Data;
+using LoginServer.Hosting;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -71,7 +73,8 @@ public static class OpenIdEndpoints
             .Where(parameter => !names.Contains(parameter.Key)));
     }
 
-    private static async Task<IResult> ExchangeAsync(HttpContext context, LoginSignInManager signIn)
+    private static async Task<IResult> ExchangeAsync(
+        HttpContext context, LoginSignInManager signIn, IOptions<LoginServerOptions> options)
     {
         // The principal comes from the authorization code or refresh token, which is already validated.
         var grant = (await context.AuthenticateAsync(OpenIddictScheme)).Principal!;
@@ -83,6 +86,19 @@ public static class OpenIdEndpoints
 
         long? authTime = long.TryParse(grant.GetClaim(Claims.AuthenticationTime), out var seconds) ? seconds : null;
         var principal = UserClaims.CreatePrincipal(user, grant.GetScopes(), authTime);
+
+        // Each access token is for one recipient, so a service can't use a token that it receives on another service.
+        // Only a refresh can ask for a service: OpenIddict refuses scopes that come with a code. After a refresh, the
+        // access token has only the scopes that were asked for.
+        var asked = GetRequest(context).GetScopes();
+        var service = asked.FirstOrDefault(options.Value.Services.Contains);
+        if (service is not null && asked.Length > 1)
+        {
+            return Error(Errors.InvalidScope, "A token for a service can't be combined with other scopes.");
+        }
+
+        // Always set one: without it, OpenIddict keeps the recipient of the refresh before this one.
+        principal.SetResources(service ?? options.Value.PublicUrl.AbsoluteUri);
         return Results.SignIn(principal, authenticationScheme: OpenIddictScheme);
     }
 

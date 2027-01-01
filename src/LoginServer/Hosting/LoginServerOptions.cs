@@ -19,6 +19,36 @@ public class LoginServerOptions
     public CertificateOptions? EncryptionCertificate { get; set; }
     public SmtpOptions? Smtp { get; set; }
     public List<ClientOptions> Clients { get; set; } = [];
+
+    /// <summary>The services that apps can ask an access token for, such as "workouts-api".</summary>
+    public List<string> Services { get; set; } = [];
+
+    /// <summary>
+    /// The ending keeps services apart from apps and from scopes such as "email". An ID token is addressed to an app, so
+    /// a service with the same name could mistake it for an access token.
+    /// </summary>
+    public void CheckServices()
+    {
+        const string ending = "-api";
+        if (Services.Find(service => !service.EndsWith(ending, StringComparison.Ordinal)) is { } service)
+        {
+            throw new InvalidOperationException($"Service '{service}' needs a name that ends in {ending}.");
+        }
+
+        foreach (var client in Clients)
+        {
+            if (client.ClientId.EndsWith(ending, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException($"Client '{client.ClientId}' must not end in {ending}, as services do.");
+            }
+
+            if (client.Services.Except(Services).FirstOrDefault() is { } unknown)
+            {
+                throw new InvalidOperationException(
+                    $"Client '{client.ClientId}' uses '{unknown}', which isn't in LoginServer:Services.");
+            }
+        }
+    }
 }
 
 public class CertificateOptions
@@ -50,6 +80,9 @@ public class ClientOptions
     public Uri? SignInUrl { get; set; }
     public List<Uri> RedirectUris { get; set; } = [];
     public List<Uri> PostLogoutRedirectUris { get; set; } = [];
+
+    /// <summary>The services that this app may call for the people who sign in to it.</summary>
+    public List<string> Services { get; set; } = [];
 
     public OpenIddictApplicationDescriptor ToDescriptor()
     {
@@ -86,6 +119,7 @@ public class ClientOptions
             },
             Requirements = { Requirements.Features.ProofKeyForCodeExchange },
         };
+        descriptor.Permissions.UnionWith(Services.Select(service => Permissions.Prefixes.Scope + service));
         descriptor.RedirectUris.UnionWith(RedirectUris);
         descriptor.PostLogoutRedirectUris.UnionWith(PostLogoutRedirectUris);
         return descriptor;

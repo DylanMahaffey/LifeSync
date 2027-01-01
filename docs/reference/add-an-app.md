@@ -9,7 +9,21 @@ small server, as the sample does, so tokens never reach the page. An app in this
 `src/Recipes/web/src/routes.tsx` shows.
 
 Microservices validate access tokens with the keys published at `/.well-known/openid-configuration`. The tokens hold
-only the user's ID (`sub`); the username (`preferred_username`), names and email come from `/connect/userinfo`. Before the first API service, define a
-scope and audience for it so that a token for one service isn't accepted by another.
+only the user's ID (`sub`). An app gets the username (`preferred_username`), names and email from `/connect/userinfo`,
+with the token from signing in. With a token for a service, that address gives only the ID.
 
 Give a new app in this repository its own `CONTEXT.md`, and a row in [AGENTS.md](../../AGENTS.md).
+
+## Let an app call a service
+
+Each access token is for one recipient: the login server, or one service. See
+[decision 5](../decisions/0005-short-lived-tokens.md).
+
+1. Add the service to `LoginServer:Services`, with a name that ends in `-api`, such as `workouts-api`. Add it to
+   `Services` of each app in `LoginServer:Clients` that may call it.
+2. The app asks for the scopes `offline_access` and `workouts-api` when someone signs in. The access token that it gets
+   then is for the login server only.
+3. To call the service, the app refreshes with `scope=workouts-api` and nothing else. It keeps the new refresh token, and
+   can use it to ask for another service.
+4. The service accepts a token only if all of these are right: the signature, the issuer, the expiry time, the type
+   (`at+jwt`), and its own name as both the audience (`aud`) and the scope.

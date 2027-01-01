@@ -19,8 +19,9 @@ Still to do:
 
 The recipe app needs `ConnectionStrings:Recipes`, and the workout app `ConnectionStrings:Workouts`. Both need
 `Login:Authority` (the login server's address), `Login:ClientId` and `Login:ClientSecret`, and a matching entry in
-`LoginServer:Clients`. ASP.NET Core's data protection keys must also survive restarts, or everyone is
-signed out of the app each time it restarts.
+`LoginServer:Clients`. Services that apps call are listed in `LoginServer:Services`, see
+[add an app](add-an-app.md#let-an-app-call-a-service). ASP.NET Core's data protection keys must also survive restarts,
+or everyone is signed out of the app each time it restarts.
 
 ## Known limits
 

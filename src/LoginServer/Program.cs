@@ -23,6 +23,8 @@ if (options.PublicUrl is not { IsAbsoluteUri: true, Scheme: "https" })
     throw new InvalidOperationException("LoginServer:PublicUrl must be an absolute https address.");
 }
 
+options.CheckServices();
+
 // Database
 var connectionString = builder.Configuration.GetConnectionString("Login")
     ?? throw new InvalidOperationException("ConnectionStrings:Login is missing.");
@@ -114,10 +116,10 @@ builder.Services.AddOpenIddict()
 
         server.AllowAuthorizationCodeFlow().AllowRefreshTokenFlow().RequireProofKeyForCodeExchange();
         server.Configure(settings => settings.CodeChallengeMethods.Remove(CodeChallengeMethods.Plain));
-        server.RegisterScopes(Scopes.Email, Scopes.Profile);
+        server.RegisterScopes([Scopes.Email, Scopes.Profile, .. options.Services]);
         server.SetAccessTokenLifetime(TimeSpan.FromMinutes(15)).SetRefreshTokenLifetime(TimeSpan.FromDays(14));
 
-        // Signed but not encrypted, so any microservice can validate them with the public key.
+        // Signed but not encrypted, so the service that a token is for can validate it with the public key.
         server.DisableAccessTokenEncryption();
 
         if (testing)

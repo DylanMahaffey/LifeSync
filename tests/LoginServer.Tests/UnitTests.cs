@@ -61,6 +61,18 @@ public class UnitTests
         Assert.Throws<InvalidOperationException>(() =>
             new ClientOptions { ClientId = "a", DisplayName = "A", Native = native, ClientSecret = secret }.ToDescriptor());
 
+    [Theory]
+    [InlineData("app", "workouts", "workouts")] // An ID token for an app named "workouts" would look like it is for the service.
+    [InlineData("workouts-api", "workouts-api", "workouts-api")]
+    [InlineData("app", "workouts-api", "workout-api")] // Misspelled for the app.
+    public void Misconfigured_services_are_rejected(string app, string service, string usedByApp) =>
+        Assert.Throws<InvalidOperationException>(() => new LoginServerOptions
+        {
+            PublicUrl = new Uri("https://login.test"),
+            Services = [service],
+            Clients = [new ClientOptions { ClientId = app, DisplayName = "App", Services = [usedByApp] }],
+        }.CheckServices());
+
     [Fact]
     public void Only_requested_scopes_release_personal_details()
     {
