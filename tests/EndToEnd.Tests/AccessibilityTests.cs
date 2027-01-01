@@ -138,6 +138,11 @@ public class AccessibilityTests(Apps apps)
         await HasHeadingAsync(page, "Your week");
         await Expect(page.GetByText("Your workouts show here once you plan them")).ToBeVisibleAsync();
         await page.IsAccessibleAsync();
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Next week" }).ClickAsync();
+        await Expect(page.Locator("h1")).ToContainTextAsync("Week of");
+        await Expect(page.GetByText("Your workouts show here once you plan them")).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
     }
 
     [Fact]

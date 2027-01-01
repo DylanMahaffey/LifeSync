@@ -1,5 +1,5 @@
 import { appRoutes } from "@lifesync/shared/appRoutes";
-import { WeekPage } from "./WeekPage";
+import { OtherWeekPage, ThisWeekPage } from "./WeekPage";
 
 const app = {
   name: "LifeSync Calendar",
@@ -8,5 +8,6 @@ const app = {
 
 // List each new address in src/Calendar/Program.cs too, or the server answers that it doesn't exist.
 export const routes = appRoutes(app, [
-  { index: true, Component: WeekPage },
+  { index: true, Component: ThisWeekPage },
+  { path: "weeks/:date", Component: OtherWeekPage },
 ]);

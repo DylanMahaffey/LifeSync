@@ -57,6 +57,31 @@ public class CalendarTests(Apps apps)
     }
 
     [Fact]
+    public async Task Someone_can_look_at_the_weeks_before_and_after_this_one()
+    {
+        var page = await apps.NewPageAsync(phone: true);
+        await apps.SignInWithFullWeekAsync(page);
+        await page.GotoAsync($"{apps.CalendarUrl}/sign-in");
+        var days = page.Locator(".calendar > li");
+        async Task MoveAsync(string link) => await page.GetByRole(AriaRole.Link, new() { Name = link }).ClickAsync();
+
+        await MoveAsync("Next week");
+        await Expect(days.GetByText("Planned: Push A")).ToHaveCountAsync(7);
+        await Expect(page.Locator("h1")).ToContainTextAsync("Week of");
+        await page.IsAccessibleAsync();
+        await Apps.FitsPhoneAsync(page);
+        await page.ReloadAsync();
+        await Expect(days.GetByText("Planned: Push A")).ToHaveCountAsync(7);
+
+        await MoveAsync("This week");
+        await Expect(Week(page)).ToBeVisibleAsync();
+        await MoveAsync("Previous week");
+        await Expect(days.GetByText("Nothing logged")).ToHaveCountAsync(7);
+        await page.GoBackAsync();
+        await Expect(Week(page)).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task Someone_who_never_used_the_workout_app_is_told_where_to_plan()
     {
         var page = await apps.NewPageAsync();

@@ -1,4 +1,4 @@
-import { addDays, weekdays } from "@lifesync/shared/dates";
+import { addDays, isDate, weekdays } from "@lifesync/shared/dates";
 import { useLocation } from "react-router";
 import type { Day } from "./days";
 import { describeNumbers } from "./numbers";
@@ -52,7 +52,7 @@ export const daysAround = 7;
 
 /** Whether a date can get another plan than the program has. False for what isn't a date. */
 export const canChange = (date: string, today: string) =>
-  addDays(date, 0) === date && date > today && date <= addDays(today, daysAround);
+  isDate(date) && date > today && date <= addDays(today, daysAround);
 
 export const changeAddress = (date: string) => `/week/${date}`;
 

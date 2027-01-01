@@ -15,6 +15,9 @@ export function addDays(date: string, days: number) {
   return writeDate(moved);
 }
 
+/** Whether what an address says is a date. False for a day that doesn't exist. */
+export const isDate = (text: string) => addDays(text, 0) === text;
+
 /** The Monday of the week that a date is in. */
 export const mondayOf = (date: string) => addDays(date, -((readDate(date).getDay() + 6) % 7));
 

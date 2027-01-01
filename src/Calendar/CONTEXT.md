@@ -15,6 +15,8 @@ What it should do is in the [roadmap](../../docs/roadmap/calendar.md). It stores
 ## Easy to get wrong
 
 - The workout app's answer goes to the page as it is, so its `SessionDay` and the one in `workouts.ts` have to match.
+- [WeekPage.tsx](web/src/WeekPage.tsx) offers only weeks that the workout app answers for. The limits are in
+  [WeekInput.cs](../Workouts/WeekInput.cs).
 - The tokens are in the sign-in cookie. Each refresh token works once, so the browser has to get the new
   cookie before anything slow, such as asking the other app.
 - The workout app shows its week with the same `Week.tsx`, so a change to it affects both.
