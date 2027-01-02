@@ -5,6 +5,7 @@ using System.Text.Json;
 using Calendar.Data;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -418,9 +419,31 @@ public sealed class GoogleTests : IDisposable
     [Fact]
     public async Task Only_the_events_do_not_renew_the_cookie()
     {
-        var http = _app.SignedInLongAgo();
-        Assert.True((await http.GetAsync("/api/me", Cancellation)).Headers.Contains("Set-Cookie"));
+        await CheckRenewalAsync(_app.SignedInLongAgo());
+        using var app = WithoutSettings(); // The week asks for the events then too.
+        await CheckRenewalAsync(CreateClient(app, _app.SignedInLongAgo()));
+    }
+
+    /// <summary>A copy of the app that has no settings for Google.</summary>
+    private WebApplicationFactory<AppMarker> WithoutSettings() => _app.WithWebHostBuilder(builder =>
+    {
+        builder.UseSetting("Google:ClientId", "");
+        builder.UseSetting("Google:ClientSecret", "");
+    });
+
+    /// <summary>The same person in a copy of the app.</summary>
+    private static HttpClient CreateClient(WebApplicationFactory<AppMarker> app, HttpClient person)
+    {
+        var http = app.CreateClient(new() { BaseAddress = new Uri("https://app.test"), AllowAutoRedirect = false });
+        http.DefaultRequestHeaders.Add("Cookie", person.DefaultRequestHeaders.GetValues("Cookie"));
+        return http;
+    }
+
+    private static async Task CheckRenewalAsync(HttpClient http)
+    {
+        // In this order, because a client can keep the new cookie.
         Assert.False((await http.GetAsync(Week, Cancellation)).Headers.Contains("Set-Cookie"));
+        Assert.True((await http.GetAsync("/api/me", Cancellation)).Headers.Contains("Set-Cookie"));
     }
 
     [Theory]
@@ -459,13 +482,8 @@ public sealed class GoogleTests : IDisposable
     [Fact]
     public async Task Without_settings_for_Google_nobody_can_connect()
     {
-        using var app = _app.WithWebHostBuilder(builder =>
-        {
-            builder.UseSetting("Google:ClientId", "");
-            builder.UseSetting("Google:ClientSecret", "");
-        });
-        var http = app.CreateClient(new() { BaseAddress = new Uri("https://app.test"), AllowAutoRedirect = false });
-        http.DefaultRequestHeaders.Add("Cookie", _app.SignedIn().DefaultRequestHeaders.GetValues("Cookie"));
+        using var app = WithoutSettings();
+        var http = CreateClient(app, _app.SignedIn());
         Assert.Equal(new GoogleState(IsAvailable: false, IsConnected: false), await StateAsync(http));
         Assert.Equal("NotAvailable", await StatusAsync(http));
         Assert.Equal("/google", (await http.PostAsync("/google/connect", null, Cancellation)).Headers.Location?.OriginalString);

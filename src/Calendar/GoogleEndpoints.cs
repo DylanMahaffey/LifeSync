@@ -34,19 +34,21 @@ public static class GoogleEndpoints
             throw new InvalidOperationException("Google:ClientId and Google:ClientSecret need each other. One is missing.");
         }
 
-        builder.Services.AddHttpClient(Google, http => http.Timeout = Timeout);
-        if (string.IsNullOrEmpty(id))
-        {
-            return;
-        }
-
         // The workouts put new tokens in the cookie at the same time. Renewing it here would put the old ones back.
+        // Also without settings, because the week asks for the events all the same.
         builder.Services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, options =>
             options.Events.OnCheckSlidingExpiration = context =>
             {
                 context.ShouldRenew &= !context.Request.Path.StartsWithSegments(GoogleEvents.Path);
                 return Task.CompletedTask;
             });
+
+        builder.Services.AddHttpClient(Google, http => http.Timeout = Timeout);
+        if (string.IsNullOrEmpty(id))
+        {
+            return;
+        }
+
         builder.Services.AddAuthentication().AddOAuth(Google, options =>
         {
             options.ClientId = id;
