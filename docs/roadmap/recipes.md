@@ -13,7 +13,14 @@
   ingredients with imported food data. That needs a weight for every ingredient that isn't optional.
 - Link an ingredient to another of your own recipes, such as a pizza dough. A recipe can't use itself, also not through
   other recipes. Calculated macros count it by servings instead of by weight, and follow changes to the other recipe.
-- Plan the week's meals, so that the calendar can show them. This comes next.
+- Plan the week's meals, so that the calendar can show them, in four parts:
+  1. People plan this week and next week, and nothing further ahead for now. A meal is one of their recipes or anything
+     they type. There are no fixed meals such as breakfast: a time is optional, and a day shows the meals with a time
+     first, then the others in the order they were added. The start page asks for a plan when this week has none, and for
+     next week's from Friday on, or on a Sunday when this week has none. This is built.
+  2. Less typing: copy a week's meals, and add a recipe to the plan from its page
+  3. The recipe app answers other apps, and accepts only tokens that are for it
+  4. The [calendar](calendar.md) shows the meals next to the workouts
 - Log what was really eaten, also when eating out, with its calories and protein. A planned meal should take one press.
   People use this on their own and can look back at it later. The [trainers app](trainers.md) can show it to a trainer
   later, if the person shares it. It comes after the meal plan and before deployment. Whether it belongs in this app or

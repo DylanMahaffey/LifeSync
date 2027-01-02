@@ -8,6 +8,7 @@ public class RecipesDbContext(DbContextOptions<RecipesDbContext> options) : DbCo
     public DbSet<Person> People => Set<Person>();
     public DbSet<Recipe> Recipes => Set<Recipe>();
     public DbSet<RecipeAddress> Addresses => Set<RecipeAddress>();
+    public DbSet<Meal> Meals => Set<Meal>();
 
     /// <summary>Remembers the username that the login server gave, each time someone signs in.</summary>
     public Task SavePersonAsync(Guid id, string username, CancellationToken cancellationToken) =>
@@ -16,7 +17,7 @@ public class RecipesDbContext(DbContextOptions<RecipesDbContext> options) : DbCo
             ON CONFLICT ("Id") DO UPDATE SET "Username" = EXCLUDED."Username"
             """, cancellationToken);
 
-    /// <summary>Locks the person until the transaction ends, so that two changes to their recipes wait for each other.</summary>
+    /// <summary>Locks the person until the transaction ends, so that two changes to their recipes or meals wait for each other.</summary>
     public Task LockPersonAsync(Guid id, CancellationToken cancellationToken) =>
         Database.ExecuteSqlAsync($"""SELECT 1 FROM "People" WHERE "Id" = {id} FOR UPDATE""", cancellationToken);
 
@@ -34,6 +35,13 @@ public class RecipesDbContext(DbContextOptions<RecipesDbContext> options) : DbCo
             address.HasKey(a => new { a.OwnerId, a.Slug });
             address.Property(a => a.Slug).HasMaxLength(Slugs.LongestWithNumber);
             address.HasOne(a => a.Recipe).WithMany().HasForeignKey(a => a.RecipeId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Meal>(meal =>
+        {
+            meal.HasIndex(m => new { m.OwnerId, m.Date });
+            meal.Property(m => m.Name).HasMaxLength(RecipeInput.TitleLength);
+            meal.HasOne(m => m.Recipe).WithMany().HasForeignKey(m => m.RecipeId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Recipe>(recipe =>

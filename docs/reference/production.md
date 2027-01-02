@@ -15,7 +15,7 @@ Still to do:
 - Connect to PostgreSQL over TLS (`SSL Mode=VerifyFull`), as a user with access to this database only.
 - Behind a proxy, configure forwarded headers for that proxy only. Otherwise all users share one rate limit.
 - Check new passwords against a list of breached ones.
-- Limit how many recipes one person can save, and how quickly.
+- Limit how many recipes and meals one person can save, and how quickly.
 
 The recipe app needs `ConnectionStrings:Recipes`, and the workout app `ConnectionStrings:Workouts`. The
 calendar needs `ConnectionStrings:Calendar`, and `Calendar:DataProtectionKeysPath`: private, backed-up storage. Losing these

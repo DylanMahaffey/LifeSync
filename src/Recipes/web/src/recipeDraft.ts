@@ -4,7 +4,7 @@ import type { Errors } from "@lifesync/shared/useForm";
 import { exactAmount, formatAmount, parseAmount, parseServings, roundToSaved } from "./amounts";
 import { hasMacros, isWeight, noMeasures, parseGrams, roundGrams, weigh, type Food } from "./foods";
 import { isGrams, macroKeys, parseMacro, type Macros } from "./macros";
-import { isCalculated, type Ingredient, type Recipe, type RecipeContent, type RecipeLink, type UsedIngredients } from "./recipes";
+import { isCalculated, isRepeated, type Ingredient, type Recipe, type RecipeContent, type RecipeLink, type UsedIngredients } from "./recipes";
 import { addTag, mostTags } from "./tags";
 
 export const amountTypes = { exact: "Exact", toTaste: "To taste", described: "Describe it" };
@@ -183,11 +183,10 @@ interface NameSuggestion extends Pick<IngredientDraft, "name" | "linked"> {
  */
 export function suggestNames({ name, linked }: IngredientDraft, names: string[], recipes: RecipeLink[]): NameSuggestion[] {
   const typed = name.trim();
-  const isRepeated = ({ id, title }: RecipeLink) => recipes.some((other) => other.id !== id && other.title === title);
   return [
     ...names.filter((other) => other !== typed).map((other) => ({ text: other, name: other, linked: null })),
     ...recipes.filter(({ id }) => id !== linked?.id).map((recipe) => (
-      { text: `${recipe.title} (your recipe${isRepeated(recipe) ? `, ${recipe.slug}` : ""})`, name: recipe.title, linked: recipe })),
+      { text: `${recipe.title} (your recipe${isRepeated(recipe, recipes) ? `, ${recipe.slug}` : ""})`, name: recipe.title, linked: recipe })),
   ].filter((suggestion) => hasWords(suggestion.name, typed)).toSorted((a, b) => a.text.localeCompare(b.text));
 }
 

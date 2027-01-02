@@ -12,6 +12,7 @@ export function DeleteRecipePage() {
   const { id, username, title, usedIn } = recipe;
   return (
     <DeletePage thing="recipe" title={title} send={() => deleteRecipe(id)} next={recipesAddress(username)} back={recipeAddress(recipe)}>
+      <p>If it is in your meal plan, its name stays there, but without a link.</p>
       {usedIn.length > 0 && (
         <>
           <p>{usedIn.length === 1 ? "1 of your recipes uses" : `${String(usedIn.length)} of your recipes use`} it as an ingredient. Its name will stay there, but without a link:</p>

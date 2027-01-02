@@ -101,6 +101,9 @@ export interface Recipe extends RecipeSummary {
 /** What someone can fill in. The server decides the rest. */
 export type RecipeContent = Omit<Recipe, "id" | "updatedAtUtc" | "macrosWithOptional" | "macrosProblem" | "foods" | "linkedRecipes" | "usedIn" | keyof RecipeAddress>;
 
+/** Whether another recipe has the same title, so that the title alone doesn't say which one it is. */
+export const isRepeated = ({ id, title }: RecipeLink, recipes: RecipeLink[]) => recipes.some((other) => other.id !== id && other.title === title);
+
 /** Whether the macros come from the ingredients, and weren't typed in. */
 export const isCalculated = ({ ingredients }: RecipeContent) => ingredients.some(({ food }) => food !== null);
 

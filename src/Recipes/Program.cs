@@ -11,7 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Recipes")
     ?? throw new InvalidOperationException("ConnectionStrings:Recipes is missing.");
 builder.Services.AddDbContext<RecipesDbContext>(db => db.UseNpgsql(connectionString));
-builder.Services.AddValidation(); // Checks what people send against the rules in RecipeInput.
+builder.Services.AddValidation(); // Checks what people send against the rules on each input, such as RecipeInput.
 builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(
     new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
 builder.AddSignIn("__Host-recipes", (services, id, username, cancellationToken) =>
@@ -33,12 +33,18 @@ app.UseReactPages();
 app.MapSignIn();
 app.MapRecipes();
 app.MapFoods();
+app.MapMeals();
 app.MapReactPages(
     "/recipes/new",
     "/recipes/{username}",
     "/recipes/{username}/{slug}",
     "/recipes/{username}/{slug}/edit",
-    "/recipes/{username}/{slug}/delete");
+    "/recipes/{username}/{slug}/delete",
+    "/meals",
+    "/meals/next",
+    "/meals/{date}/new",
+    "/meals/{id}/edit",
+    "/meals/{id}/delete");
 app.Run();
 
 namespace Recipes

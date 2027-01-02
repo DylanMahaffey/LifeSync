@@ -23,6 +23,38 @@ namespace Recipes.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Recipes.Data.Meal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RecipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<TimeOnly?>("Time")
+                        .HasColumnType("time without time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipeId");
+
+                    b.HasIndex("OwnerId", "Date");
+
+                    b.ToTable("Meals");
+                });
+
             modelBuilder.Entity("Recipes.Data.Person", b =>
                 {
                     b.Property<Guid>("Id")
@@ -126,6 +158,16 @@ namespace Recipes.Data.Migrations
                     b.ToTable("Addresses");
                 });
 
+            modelBuilder.Entity("Recipes.Data.Meal", b =>
+                {
+                    b.HasOne("Recipes.Data.Recipe", "Recipe")
+                        .WithMany()
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Recipe");
+                });
+
             modelBuilder.Entity("Recipes.Data.Recipe", b =>
                 {
                     b.OwnsMany("Recipes.Data.Ingredient", "Ingredients", b1 =>
@@ -138,6 +180,8 @@ namespace Recipes.Data.Migrations
                             b1.Property<decimal?>("Amount");
 
                             b1.Property<string>("AmountText");
+
+                            b1.Property<Guid?>("LinkedRecipeId");
 
                             b1.Property<string>("Name")
                                 .IsRequired();
@@ -158,6 +202,54 @@ namespace Recipes.Data.Migrations
 
                             b1.WithOwner()
                                 .HasForeignKey("RecipeId");
+
+                            b1.OwnsOne("Recipes.Data.IngredientFood", "Food", b2 =>
+                                {
+                                    b2.Property<Guid>("IngredientRecipeId");
+
+                                    b2.Property<int>("Ingredient__synthesizedOrdinal");
+
+                                    b2.Property<decimal?>("Grams");
+
+                                    b2.Property<int?>("Id");
+
+                                    b2.Property<decimal?>("Servings");
+
+                                    b2.HasKey("IngredientRecipeId", "Ingredient__synthesizedOrdinal");
+
+                                    b2.ToTable("Recipes");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("IngredientRecipeId", "Ingredient__synthesizedOrdinal");
+
+                                    b2.OwnsOne("Recipes.Data.FoodLabel", "Label", b3 =>
+                                        {
+                                            b3.Property<Guid>("IngredientFoodIngredientRecipeId");
+
+                                            b3.Property<int>("IngredientFoodIngredient__synthesizedOrdinal");
+
+                                            b3.Property<int>("Calories");
+
+                                            b3.Property<decimal>("Carbs");
+
+                                            b3.Property<decimal>("Fat");
+
+                                            b3.Property<decimal>("Grams");
+
+                                            b3.Property<decimal>("Protein");
+
+                                            b3.HasKey("IngredientFoodIngredientRecipeId", "IngredientFoodIngredient__synthesizedOrdinal");
+
+                                            b3.ToTable("Recipes");
+
+                                            b3.WithOwner()
+                                                .HasForeignKey("IngredientFoodIngredientRecipeId", "IngredientFoodIngredient__synthesizedOrdinal");
+                                        });
+
+                                    b2.Navigation("Label");
+                                });
+
+                            b1.Navigation("Food");
                         });
 
                     b.Navigation("Ingredients");

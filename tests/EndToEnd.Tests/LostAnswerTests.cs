@@ -140,5 +140,13 @@ public class LostAnswerTests(Apps apps)
 
         await page.GotoAsync(apps.RecipesUrl);
         await Expect(page.Locator("main li h2")).ToHaveTextAsync(["Soup"]);
+
+        await page.GotoAsync($"{apps.RecipesUrl}/meals/{DateTime.Today:yyyy-MM-dd}/new");
+        await page.GetByLabel("Meal", new() { Exact = true }).FillAsync("Leftovres");
+        await LoseAnswerAsync(page, "**/api/meals", "Save meal");
+        await page.GetByLabel("Meal", new() { Exact = true }).FillAsync("Leftovers");
+        await PressAsync(page, "Save meal");
+        await Expect(Heading(page, "This week's meals")).ToBeVisibleAsync();
+        await Expect(page.Locator(".meal .summary")).ToHaveTextAsync(["Leftovers"]);
     }
 }
