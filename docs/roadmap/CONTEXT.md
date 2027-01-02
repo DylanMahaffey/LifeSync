@@ -16,25 +16,25 @@ protein, and log their weight. The start page shows the days around today as car
 day that is still to come can be changed without changing the program. People also see their progress: the best set of
 each time that they did a movement. That was the last planned step of this first version. The
 [calendar](calendar.md) has been started: people can sign in and see the workouts of each week, and the
-events of the Google calendars that they choose. Syncing with an Apple calendar comes next. The recipe app is built, apart from the meal plan for the week and logging what was eaten.
+events of the Google calendars that they choose. The recipe app is built, apart from the meal plan for the week,
+which comes next, and logging what was eaten. Syncing with an Apple calendar is
+[postponed](calendar.md#apple-calendar-postponed), so it isn't in the order.
 
 **The order:**
 
-1. Finish the first version of the [calendar](calendar.md), apart from showing meals: sync with Google, and then with
-   Apple
-2. Meal plan for the week, in the [recipe app](recipes.md) and then in the calendar, next to the workouts
-3. Logging what was really eaten, with its calories and protein. People use it on their own, without a trainer, and can
+1. Meal plan for the week, in the [recipe app](recipes.md) and then in the calendar, next to the workouts
+2. Logging what was really eaten, with its calories and protein. People use it on their own, without a trainer, and can
    look back at it later. See [recipes](recipes.md).
-4. [Sessions](workouts.md#sessions-before-deployment) in the workout app: several a day, a time of day, and sessions
+3. [Sessions](workouts.md#sessions-before-deployment) in the workout app: several a day, a time of day, and sessions
    without movements, such as a class
-5. [AI interface](ai-interface.md): for recipes and workouts
-6. [Styling](styling.md): how all three apps look, and a closer look at accessibility
-7. [Deployment](deployment.md): the apps go online for real users. An AI that runs elsewhere can then
+4. [AI interface](ai-interface.md): for recipes and workouts
+5. [Styling](styling.md): how all three apps look, and a closer look at accessibility
+6. [Deployment](deployment.md): the apps go online for real users. An AI that runs elsewhere can then
    connect too.
-8. [Public recipes](recipes.md), with a way to report and remove them
-9. The [trainers app](trainers.md), where trainers and coaches work with clients on their workouts and meals
-10. [Creators](creators.md), in the recipe app
-11. Plan the [gardening app](gardening.md)
+7. [Public recipes](recipes.md), with a way to report and remove them
+8. The [trainers app](trainers.md), where trainers and coaches work with clients on their workouts and meals
+9. [Creators](creators.md), in the recipe app
+10. Plan the [gardening app](gardening.md)
 
 Charging for some of it starts once enough people use the apps.
 
