@@ -13,8 +13,7 @@
   ingredients with imported food data. That needs a weight for every ingredient that isn't optional.
 - Link an ingredient to another of your own recipes, such as a pizza dough. A recipe can't use itself, also not through
   other recipes. Calculated macros count it by servings instead of by weight, and follow changes to the other recipe.
-- Plan the week's meals, so that the calendar can show them. This comes after the calendar syncs
-  with Google and Apple.
+- Plan the week's meals, so that the calendar can show them. This comes next.
 - Log what was really eaten, also when eating out, with its calories and protein. A planned meal should take one press.
   People use this on their own and can look back at it later. The [trainers app](trainers.md) can show it to a trainer
   later, if the person shares it. It comes after the meal plan and before deployment. Whether it belongs in this app or
