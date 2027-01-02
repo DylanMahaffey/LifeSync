@@ -1,6 +1,6 @@
 # 14. Only read events from Google, and store none of them
 
-**Status:** in use since 1 January 2027. People can connect and disconnect. Showing the events comes next.
+**Status:** in use since 1 January 2027. The week shows the events of the main calendar.
 
 ## Why
 
@@ -9,7 +9,7 @@ little as it can, and keeps as little as it can:
 
 - **Only reading:** Google is asked for the right to view events, and for nothing else. A mistake in LifeSync can't change
   someone's Google calendar.
-- **No stored events:** they will be asked for each time that a week is opened.
+- **No stored events:** they are asked for each time that a week is opened.
 - **Encrypted access:** the calendar's database holds one thing for each person who connects, Google's refresh token.
   ASP.NET Core's data protection encrypts it, so a copy of the database alone gives nobody access.
 - **On the server:** the token isn't in the sign-in cookie, as the login server's tokens are. So it can be deleted when
@@ -32,5 +32,6 @@ ASP.NET Core can connect to any service that uses OAuth, so this needs no packag
 ## What it costs
 
 - The calendar needs a database, and its data protection keys have to be kept. Without the keys, people have to connect again.
-- Every week that is opened waits for Google.
+- Events come a moment after the week itself, and not at all while Google has a problem. Each week takes two requests to
+  Google: one for a token, and one for the events.
 - Google has to review the app before everyone can connect.

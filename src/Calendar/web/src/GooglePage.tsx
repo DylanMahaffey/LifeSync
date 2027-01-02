@@ -27,11 +27,12 @@ export function GooglePage() {
     }
   };
 
-  // The server adds this when the person comes back from Google without a connection.
-  const hasFailed = search.has("failed") && !isConnected && message === "";
+  // The server adds "failed" when the person comes back from Google without a connection, and "unreachable" when they tried
+  // to connect again, but Google couldn't say whether the old connection still works.
+  const hasFailed = message === "" && search.has(isConnected ? "unreachable" : "failed");
   return (
     <Page heading="Google Calendar" hasErrors={hasFailed}>
-      {hasFailed && <Failure />}
+      {hasFailed && <Failure isConnected={isConnected} />}
       <div ref={status} role="status">
         {!isConnected && message !== "" && <p>Google Calendar is disconnected.</p>}
         {!isConnected && message === "not withdrawn" && (
@@ -44,7 +45,7 @@ export function GooglePage() {
   );
 }
 
-function Failure() {
+function Failure({ isConnected }: { isConnected: boolean }) {
   const alert = useRef<HTMLParagraphElement>(null);
 
   // A layout effect, so that the message never shows without having focus.
@@ -52,7 +53,9 @@ function Failure() {
 
   return (
     <p ref={alert} className="validation-summary-errors" role="alert" tabIndex={-1}>
-      Google Calendar isn't connected. To connect it, try again and allow LifeSync to see your events.
+      {isConnected
+        ? "Google can't be reached, so you can't connect again right now. Try again from your week in a moment."
+        : "Google Calendar isn't connected. To connect it, try again and allow LifeSync to see your events."}
     </p>
   );
 }
@@ -60,7 +63,7 @@ function Failure() {
 /** The form leaves the page, because Google asks for permission on its own. */
 const Connect = () => (
   <>
-    <p>Connect Google Calendar to let LifeSync read your events. It can't add, change or delete anything in Google.</p>
+    <p>Connect Google Calendar to see the events of your main calendar in your week. LifeSync can only read them. It can't add, change or delete anything in Google.</p>
     <p>LifeSync stores its access to your calendar, encrypted, and none of your events. You can disconnect at any time, which deletes that access.</p>
     <form method="post" action="/google/connect" className="actions">
       <button className="button">Connect Google Calendar</button>
@@ -77,7 +80,7 @@ function Connected({ onDisconnected }: { onDisconnected: (isWithdrawn: boolean) 
   });
   return (
     <form ref={form} onSubmit={onSubmit}>
-      <p>Google Calendar is connected. LifeSync can read your events, but doesn't show them in your week yet.</p>
+      <p>Google Calendar is connected. Your week shows the events of your main calendar, or says why it can't.</p>
       {failure && <p className="validation-summary-errors" role="alert" tabIndex={-1}>{failure}</p>}
       <div className="actions">
         <button className="button secondary" disabled={saving}>{saving ? "Disconnecting…" : "Disconnect Google Calendar"}</button>

@@ -7,10 +7,12 @@ const ada = { name: "Ada Lovelace", username: "ada" };
 const noWorkouts = () => Response.json({ url: "https://workouts.test/", days: [] });
 
 function open(user: { name: string | null; username: string | null }, answer: () => Response | Promise<Response> = noWorkouts, path = "/") {
-  const fetch = vi.fn((address: string) => Promise.resolve(address === "/api/me" ? Response.json(user) : answer()));
+  const fetch = vi.fn((address: string) => Promise.resolve(address === "/api/me" ? Response.json(user)
+    : address.startsWith("/api/google/events") ? Response.json({ status: "NotConnected", events: [] })
+    : answer()));
   vi.stubGlobal("fetch", fetch);
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
-  return () => fetch.mock.calls.map(([address]) => address).filter((address) => address !== "/api/me");
+  return () => fetch.mock.calls.map(([address]) => address).filter((address) => address.startsWith("/api/workouts"));
 }
 
 const setToday = (today: Date) => vi.useFakeTimers({ toFake: ["Date"], now: today });

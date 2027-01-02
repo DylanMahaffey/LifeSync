@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text.Json;
 using Calendar.Data;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,8 +21,11 @@ public sealed class GoogleTests : IDisposable
 
     private readonly CalendarFactory _app = new();
 
-    public GoogleTests() => _app.Others.Google = address =>
-        address == TokenAddress ? Tokens() : new HttpResponseMessage(HttpStatusCode.OK);
+    public GoogleTests() => AnswerEvents(() => OtherServers.Json("{}"));
+
+    /// <summary>Gives tokens, withdraws them, and answers with these events.</summary>
+    private void AnswerEvents(Func<HttpResponseMessage> events) => _app.Others.Google = address =>
+        address == TokenAddress ? Tokens() : address == RevokeAddress ? new HttpResponseMessage(HttpStatusCode.OK) : events();
 
     public void Dispose() => _app.Dispose();
 
@@ -229,7 +234,7 @@ public sealed class GoogleTests : IDisposable
     }
 
     [Fact]
-    public async Task Access_that_can_no_longer_be_read_can_still_be_deleted()
+    public async Task Access_that_can_no_longer_be_read_has_expired_and_can_still_be_deleted()
     {
         var id = Guid.CreateVersion7();
         var encrypted = new EphemeralDataProtectionProvider().CreateProtector("lost").Protect("google-refresh");
@@ -238,8 +243,229 @@ public sealed class GoogleTests : IDisposable
             await db.SaveGoogleConnectionAsync(id, encrypted, Cancellation);
             return true;
         });
+        Assert.Equal("Expired", await StatusAsync(SignedInAs(id)));
         Assert.False(await DisconnectAsync(SignedInAs(id)));
         Assert.False((await StateAsync(SignedInAs(id))).IsConnected);
+    }
+
+    [Fact]
+    public async Task Someone_whose_access_expired_can_connect_again()
+    {
+        var http = _app.SignedIn();
+        await ConnectAsync(http);
+        _app.Others.Google = address => address == TokenAddress ? InvalidGrant() : new HttpResponseMessage(HttpStatusCode.OK);
+        var begun = await BeginAsync(http);
+        _app.Others.Google = address => address == TokenAddress ? Tokens() : OtherServers.Json("{}");
+        Assert.Equal("/google", await ComeBackAsync(http, begun));
+        Assert.Equal("Connected", await StatusAsync(http));
+    }
+
+    [Fact]
+    public async Task A_connection_that_may_still_work_is_kept()
+    {
+        var http = _app.SignedIn();
+        await ConnectAsync(http);
+        _app.Others.Google = _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        Assert.Equal("/google?unreachable", (await http.PostAsync("/google/connect", null, Cancellation)).Headers.Location?.OriginalString);
+        Assert.True((await StateAsync(http)).IsConnected);
+    }
+
+    private const string Week = "/api/google/events?from=2026-12-28&zone=Europe/Amsterdam";
+
+    private static HttpResponseMessage InvalidGrant() => OtherServers.Json("""{ "error": "invalid_grant" }""", HttpStatusCode.BadRequest);
+
+    private static async Task<JsonElement> EventsAsync(HttpClient http) => await http.GetFromJsonAsync<JsonElement>(Week, Cancellation);
+
+    private static async Task<string?> StatusAsync(HttpClient http) => (await EventsAsync(http)).GetProperty("status").GetString();
+
+    [Fact]
+    public async Task Google_is_asked_for_the_week_where_the_person_is()
+    {
+        var http = _app.SignedIn();
+        await ConnectAsync(http);
+        Assert.Equal("Connected", await StatusAsync(http));
+        Assert.Equal("grant_type=refresh_token&refresh_token=google-refresh&client_id=google-id&client_secret=google-secret",
+            _app.Others.Requests[^2].Content);
+
+        var (address, token, _) = _app.Others.Requests[^1];
+        Assert.StartsWith("https://www.googleapis.com/calendar/v3/calendars/primary/events?", address, StringComparison.Ordinal);
+        Assert.Equal("Bearer google-access", token);
+        var asked = QueryHelpers.ParseQuery(new Uri(address).Query);
+        Assert.Equal("2026-12-28T00:00:00+01:00", asked["timeMin"]);
+        Assert.Equal("2027-01-04T00:00:00+01:00", asked["timeMax"]);
+        Assert.Equal("Europe/Amsterdam", asked["timeZone"]);
+        Assert.Equal("true", asked["singleEvents"]);
+    }
+
+    [Theory]
+    [InlineData("UTC")]
+    [InlineData("Etc/UTC")]
+    [InlineData("America/New_York")]
+    [InlineData("Asia/Calcutta")]
+    public async Task Names_of_time_zones_that_browsers_use_are_passed_on(string zone)
+    {
+        var http = _app.SignedIn();
+        await ConnectAsync(http);
+        await http.GetAsync($"/api/google/events?from=2026-12-28&zone={zone}", Cancellation);
+        Assert.Equal(zone, QueryHelpers.ParseQuery(new Uri(_app.Others.Requests[^1].Address).Query)["timeZone"]);
+    }
+
+    [Fact]
+    public async Task A_week_in_which_the_clocks_change_starts_and_ends_at_midnight()
+    {
+        var http = _app.SignedIn();
+        await ConnectAsync(http);
+        await http.GetAsync("/api/google/events?from=2027-03-22&zone=Europe/Amsterdam", Cancellation);
+        var asked = QueryHelpers.ParseQuery(new Uri(_app.Others.Requests[^1].Address).Query);
+        Assert.Equal(("2027-03-22T00:00:00+01:00", "2027-03-29T00:00:00+02:00"), (asked["timeMin"].ToString(), asked["timeMax"].ToString()));
+    }
+
+    [Theory]
+    [InlineData("""{"date":"2026-12-28"}""", """{"date":"2026-12-29"}""", "2026-12-28", null, "2026-12-28", null)]
+    [InlineData("""{"date":"2026-12-28"}""", """{"date":"2026-12-31"}""", "2026-12-28", null, "2026-12-30", null)]
+    [InlineData("""{"dateTime":"2026-12-28T09:00:00+01:00"}""", """{"dateTime":"2026-12-28T10:00:00+01:00"}""", "2026-12-28", "09:00:00", "2026-12-28", "10:00:00")]
+    [InlineData("""{"dateTime":"2026-12-28T20:00:00-05:00"}""", """{"dateTime":"2026-12-29T02:00:00Z"}""", "2026-12-29", "02:00:00", "2026-12-29", "03:00:00")]
+    [InlineData("""{"dateTime":"2026-12-28T22:00:00+01:00"}""", """{"dateTime":"2026-12-29T00:00:00+01:00"}""", "2026-12-28", "22:00:00", "2026-12-28", "00:00:00")]
+    [InlineData("""{"dateTime":"2026-12-28T00:00:00+01:00"}""", """{"dateTime":"2026-12-30T00:00:00+01:00"}""", "2026-12-28", null, "2026-12-29", null)]
+    [InlineData("""{"dateTime":"2026-12-28T00:00:00+01:00"}""", """{"dateTime":"2026-12-28T00:00:00+01:00"}""", "2026-12-28", "00:00:00", "2026-12-28", "00:00:00")]
+    public async Task Events_get_the_dates_and_times_where_the_person_is(
+        string start, string end, string firstDate, string? startTime, string lastDate, string? endTime)
+    {
+        AnswerEvents(() => OtherServers.Json($$"""
+            { "items": [{ "summary": "Dentist", "htmlLink": "https://www.google.com/calendar/event?eid=1", "start": {{start}}, "end": {{end}} }] }
+            """));
+        var http = _app.SignedIn();
+        await ConnectAsync(http);
+        var found = Assert.Single((await EventsAsync(http)).GetProperty("events").EnumerateArray());
+        string? Read(string name) => found.GetProperty(name).GetString();
+        Assert.Equal(("Dentist", "https://www.google.com/calendar/event?eid=1"), (Read("title"), Read("url")));
+        Assert.Equal((firstDate, startTime, lastDate, endTime), (Read("firstDate"), Read("startTime"), Read("lastDate"), Read("endTime")));
+    }
+
+    [Fact]
+    public async Task Declined_events_working_locations_and_unsafe_links_are_left_out()
+    {
+        const string when = """ "start": { "date": "2026-12-28" }, "end": { "date": "2026-12-29" } """;
+        AnswerEvents(() => OtherServers.Json($$"""
+            { "items": [
+                { "summary": "Declined", "attendees": [{ "self": true, "responseStatus": "declined" }], {{when}} },
+                { "summary": "Home", "eventType": "workingLocation", {{when}} },
+                { "summary": "Broken" },
+                { "summary": "Other declined", "attendees": [{ "responseStatus": "declined" }], "htmlLink": "javascript:alert(1)", {{when}} },
+                { "htmlLink": "https://google.com.evil.test/", {{when}} }
+            ] }
+            """));
+        var http = _app.SignedIn();
+        await ConnectAsync(http);
+        var events = (await EventsAsync(http)).GetProperty("events").EnumerateArray().ToList();
+        Assert.Equal(["Other declined", null], events.Select(found => found.GetProperty("title").GetString()));
+        Assert.All(events, found => Assert.Equal(JsonValueKind.Null, found.GetProperty("url").ValueKind));
+    }
+
+    [Fact]
+    public async Task Every_page_of_events_is_read_up_to_a_limit()
+    {
+        const string item = """{ "summary": "Event", "start": { "date": "2026-12-28" }, "end": { "date": "2026-12-29" } }""";
+        var http = _app.SignedIn();
+        _app.Others.Google = address => address == TokenAddress ? Tokens() : OtherServers.Json(
+            address.Contains("pageToken=second", StringComparison.Ordinal)
+                ? $$"""{ "items": [{{item}}] }"""
+                : $$"""{ "items": [{{item}}], "nextPageToken": "second" }""");
+        await ConnectAsync(http);
+        Assert.Equal(2, (await EventsAsync(http)).GetProperty("events").GetArrayLength());
+
+        AnswerEvents(() => OtherServers.Json("""{ "nextPageToken": "more" }"""));
+        Assert.Equal(HttpStatusCode.BadGateway, (await http.GetAsync(Week, Cancellation)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_week_knows_who_is_connected_and_whose_access_ended()
+    {
+        var http = _app.SignedIn();
+        Assert.Equal("NotConnected", await StatusAsync(http));
+        Assert.Empty(_app.Others.Requests);
+
+        await ConnectAsync(http);
+        Assert.Equal("NotConnected", await StatusAsync(_app.SignedIn()));
+        _app.Others.Google = _ => InvalidGrant();
+        Assert.Equal("Expired", await StatusAsync(http));
+    }
+
+    [Fact]
+    public async Task Problems_at_Google_do_not_look_like_access_that_ended()
+    {
+        var http = _app.SignedIn();
+        await ConnectAsync(http);
+        foreach (var problem in new Func<HttpResponseMessage>[]
+        {
+            () => new(HttpStatusCode.ServiceUnavailable),
+            () => new(HttpStatusCode.Unauthorized),
+            () => OtherServers.Json("""{ "error": {} }""", HttpStatusCode.Forbidden),
+            () => OtherServers.Json("<html>"),
+            () => throw new HttpRequestException("Nothing answers."),
+            () => throw new TaskCanceledException("Too slow."),
+        })
+        {
+            AnswerEvents(problem);
+            Assert.Equal(HttpStatusCode.BadGateway, (await http.GetAsync(Week, Cancellation)).StatusCode);
+            _app.Others.Google = _ => problem();
+            Assert.Equal(HttpStatusCode.BadGateway, (await http.GetAsync(Week, Cancellation)).StatusCode);
+        }
+
+        _app.Others.Google = _ => OtherServers.Json("""{ "error": "invalid_client" }""", HttpStatusCode.BadRequest);
+        Assert.Equal(HttpStatusCode.BadGateway, (await http.GetAsync(Week, Cancellation)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Only_the_events_do_not_renew_the_cookie()
+    {
+        await CheckRenewalAsync(_app.SignedInLongAgo());
+        using var app = WithoutSettings(); // The week asks for the events then too.
+        await CheckRenewalAsync(CreateClient(app, _app.SignedInLongAgo()));
+    }
+
+    /// <summary>A copy of the app that has no settings for Google.</summary>
+    private WebApplicationFactory<AppMarker> WithoutSettings() => _app.WithWebHostBuilder(builder =>
+    {
+        builder.UseSetting("Google:ClientId", "");
+        builder.UseSetting("Google:ClientSecret", "");
+    });
+
+    /// <summary>The same person in a copy of the app.</summary>
+    private static HttpClient CreateClient(WebApplicationFactory<AppMarker> app, HttpClient person)
+    {
+        var http = app.CreateClient(new() { BaseAddress = new Uri("https://app.test"), AllowAutoRedirect = false });
+        http.DefaultRequestHeaders.Add("Cookie", person.DefaultRequestHeaders.GetValues("Cookie"));
+        return http;
+    }
+
+    private static async Task CheckRenewalAsync(HttpClient http)
+    {
+        // In this order, because a client can keep the new cookie.
+        Assert.False((await http.GetAsync(Week, Cancellation)).Headers.Contains("Set-Cookie"));
+        Assert.True((await http.GetAsync("/api/me", Cancellation)).Headers.Contains("Set-Cookie"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("?from=2026-12-28")]
+    [InlineData("?from=2026-12-28&zone=/dev/zero")]
+    [InlineData("?from=2026-12-28&zone=Europe/../Europe/Amsterdam")]
+    [InlineData("?from=2026-12-28&zone=./Europe/Amsterdam")]
+    [InlineData("?from=2026-12-28&zone=Europe//Amsterdam")]
+    [InlineData("?from=2026-12-28&zone=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("?from=2026-12-28&zone=Europe/Amsterdam%0A")]
+    [InlineData("?from=2026-12-28&zone=Nowhere")]
+    [InlineData("?from=2026-12-28&zone=Eastern%20Standard%20Time")]
+    [InlineData("?from=1999-12-27&zone=UTC")]
+    [InlineData("?from=9999-12-31&zone=UTC")]
+    public async Task Only_dates_and_time_zones_that_Google_knows_are_passed_on(string query)
+    {
+        var http = _app.SignedIn();
+        await ConnectAsync(http);
+        var asked = _app.Others.Requests.Count;
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.GetAsync($"/api/google/events{query}", Cancellation)).StatusCode);
+        Assert.Equal(asked, _app.Others.Requests.Count);
     }
 
     [Fact]
@@ -247,6 +473,7 @@ public sealed class GoogleTests : IDisposable
     {
         var http = _app.SignedOut();
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync("/api/google", Cancellation)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync(Week, Cancellation)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.DeleteAsync("/api/google", Cancellation)).StatusCode);
         var response = await http.PostAsync("/google/connect", null, Cancellation);
         Assert.Equal("/google", response.Headers.Location?.OriginalString);
@@ -255,14 +482,10 @@ public sealed class GoogleTests : IDisposable
     [Fact]
     public async Task Without_settings_for_Google_nobody_can_connect()
     {
-        using var app = _app.WithWebHostBuilder(builder =>
-        {
-            builder.UseSetting("Google:ClientId", "");
-            builder.UseSetting("Google:ClientSecret", "");
-        });
-        var http = app.CreateClient(new() { BaseAddress = new Uri("https://app.test"), AllowAutoRedirect = false });
-        http.DefaultRequestHeaders.Add("Cookie", _app.SignedIn().DefaultRequestHeaders.GetValues("Cookie"));
+        using var app = WithoutSettings();
+        var http = CreateClient(app, _app.SignedIn());
         Assert.Equal(new GoogleState(IsAvailable: false, IsConnected: false), await StateAsync(http));
+        Assert.Equal("NotAvailable", await StatusAsync(http));
         Assert.Equal("/google", (await http.PostAsync("/google/connect", null, Cancellation)).Headers.Location?.OriginalString);
     }
 

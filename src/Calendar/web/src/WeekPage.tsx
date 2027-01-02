@@ -3,6 +3,7 @@ import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
 import { Page } from "@lifesync/shared/Page";
 import { Week } from "@lifesync/shared/Week";
 import { Link, useParams } from "react-router";
+import { eventsOn, useGoogleEvents, type GoogleEvent } from "./googleEvents";
 import { sessionAddress, useWorkouts, type SessionDay, type Workouts } from "./workouts";
 
 /**
@@ -29,10 +30,12 @@ interface WeekPageProps {
   today: string;
 }
 
-/** A week from Monday to Sunday, with what the person planned and did in the workout app. */
+/** A week from Monday to Sunday, with what the person planned and did in the workout app, and their events in Google Calendar. */
 function WeekPage({ monday, today }: WeekPageProps) {
   const isThisWeek = monday === mondayOf(today);
   const answer = useWorkouts(monday, today);
+  const google = useGoogleEvents(monday);
+  const googleStatus = typeof google === "object" ? google.status : google;
   const workouts = typeof answer === "object" && "days" in answer ? answer : null;
   return (
     <Page heading={isThisWeek ? "Your week" : `Week of ${describeDate(monday, "medium")}`}>
@@ -41,14 +44,32 @@ function WeekPage({ monday, today }: WeekPageProps) {
         {!isThisWeek && <WeekLink monday={mondayOf(today)} today={today}>This week</WeekLink>}
         <WeekLink monday={addDays(monday, 7)} today={today}>Next week</WeekLink>
       </nav>
-      <div role="status"><Message answer={answer} /></div>
+      <div role="status">
+        <Message answer={answer} />
+        {googleStatus === "loading" && <p>Loading your events…</p>}
+        {googleStatus === "unavailable" && <p>Your Google events can't be shown right now. Reload the page in a moment to try again.</p>}
+        {googleStatus === "Expired" && <p>Your Google events don't show, because LifeSync can no longer read them. Connect again to see them.</p>}
+      </div>
+      {googleStatus === "NotConnected" && (
+        <p className="actions"><Link className="button" to="/google">Connect Google Calendar</Link></p>
+      )}
+      {googleStatus === "Expired" && (
+        <form method="post" action="/google/connect" className="actions">
+          <button className="button">Connect Google Calendar again</button>
+        </form>
+      )}
       <Week today={today} monday={monday}>
         {(date) => {
           const day = workouts?.days.find((found) => found.date === date);
-          return workouts && day && <Sessions day={day} url={workouts.url} isThisWeek={isThisWeek} />;
+          return (
+            <>
+              {workouts && day && <Sessions day={day} url={workouts.url} isThisWeek={isThisWeek} />}
+              {typeof google === "object" && <Events events={google.events} date={date} />}
+            </>
+          );
         }}
       </Week>
-      <p><Link to="/google">Google Calendar</Link></p>
+      {["Connected", "Expired", "unavailable"].includes(googleStatus) && <p><Link to="/google">Google Calendar</Link></p>}
     </Page>
   );
 }
@@ -58,6 +79,12 @@ function WeekLink({ monday, today, children }: WeekPageProps & { children: strin
   return canShow(monday, today) && (
     <Link className="button secondary" to={monday === mondayOf(today) ? "/" : `/weeks/${monday}`}>{children}</Link>
   );
+}
+
+function Events({ events, date }: { events: GoogleEvent[]; date: string }) {
+  return eventsOn(events, date).map(({ title, url, time }, index) => (
+    <p key={index} className="summary">{time}: {url === null ? title : <a href={url}>{title}</a>}</p>
+  ));
 }
 
 function Message({ answer }: { answer: ReturnType<typeof useWorkouts> }) {

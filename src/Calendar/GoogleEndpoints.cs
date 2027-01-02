@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Calendar.Data;
 using LifeSync;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OAuth;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +33,15 @@ public static class GoogleEndpoints
         {
             throw new InvalidOperationException("Google:ClientId and Google:ClientSecret need each other. One is missing.");
         }
+
+        // The workouts put new tokens in the cookie at the same time. Renewing it here would put the old ones back.
+        // Also without settings, because the week asks for the events all the same.
+        builder.Services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, options =>
+            options.Events.OnCheckSlidingExpiration = context =>
+            {
+                context.ShouldRenew &= !context.Request.Path.StartsWithSegments(GoogleEvents.Path);
+                return Task.CompletedTask;
+            });
 
         builder.Services.AddHttpClient(Google, http => http.Timeout = Timeout);
         if (string.IsNullOrEmpty(id))
@@ -76,22 +87,63 @@ public static class GoogleEndpoints
         app.MapGet("/api/google", FindStateAsync).RequireAuthorization();
 
         // The SameSite=Lax cookie isn't sent with posts from other sites, so they can't trigger this.
-        app.MapPost($"{Page}/connect", async (
-            ClaimsPrincipal user, CalendarDbContext db, IAuthenticationSchemeProvider schemes, CancellationToken cancellationToken) =>
+        app.MapPost($"{Page}/connect", ConnectAsync);
+
+        app.MapDelete("/api/google", DisconnectAsync).RequireAuthorization();
+    }
+
+    private static async Task<IResult> ConnectAsync(
+        ClaimsPrincipal user, CalendarDbContext db, IServiceProvider services, IAuthenticationSchemeProvider schemes,
+        CancellationToken cancellationToken)
+    {
+        if (user.Identity?.IsAuthenticated != true || await schemes.GetSchemeAsync(Google) is null)
         {
-            // A second connection would replace the first, which could then no longer be withdrawn at Google.
-            if (user.Identity?.IsAuthenticated != true
-                || await FindStateAsync(user, db, schemes, cancellationToken) is not { IsAvailable: true, IsConnected: false })
+            return Results.Redirect(Page);
+        }
+
+        try
+        {
+            if (!await ForgetExpiredAsync(user.GetId(), db, services, cancellationToken))
             {
                 return Results.Redirect(Page);
             }
+        }
+        catch (Exception failure) when (!cancellationToken.IsCancellationRequested
+            && failure is HttpRequestException or OperationCanceledException or JsonException)
+        {
+            Log(services).LogWarning(failure, "Google can't say whether the access still works.");
+            return Results.Redirect($"{Page}?unreachable");
+        }
 
-            var properties = new AuthenticationProperties { RedirectUri = Page };
-            properties.Items[Person] = user.GetId().ToString();
-            return Results.Challenge(properties, [Google]);
-        });
+        var properties = new AuthenticationProperties { RedirectUri = Page };
+        properties.Items[Person] = user.GetId().ToString();
+        return Results.Challenge(properties, [Google]);
+    }
 
-        app.MapDelete("/api/google", DisconnectAsync).RequireAuthorization();
+    /// <summary>
+    /// Deletes a connection that no longer works, so that the person can connect again. False when they have one that works:
+    /// a second one would replace it, and it could then no longer be withdrawn at Google.
+    /// </summary>
+    /// <exception cref="HttpRequestException">Google can't be reached, or has a problem.</exception>
+    /// <exception cref="JsonException">Google's answer can't be read.</exception>
+    private static async Task<bool> ForgetExpiredAsync(
+        Guid personId, CalendarDbContext db, IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var encrypted = await db.FindGoogleTokenAsync(personId, cancellationToken);
+        if (encrypted is null)
+        {
+            return true;
+        }
+
+        if (await GoogleEvents.FindAccessTokenAsync(services, encrypted, cancellationToken) is not null)
+        {
+            return false;
+        }
+
+        await db.GoogleConnections
+            .Where(connection => connection.PersonId == personId && connection.EncryptedRefreshToken == encrypted)
+            .ExecuteDeleteAsync(cancellationToken);
+        return true;
     }
 
     private static async Task<GoogleState> FindStateAsync(
@@ -141,8 +193,7 @@ public static class GoogleEndpoints
     private static async Task<Disconnected> DisconnectAsync(ClaimsPrincipal user, CalendarDbContext db, IServiceProvider services)
     {
         var personId = user.GetId();
-        var encrypted = await db.GoogleConnections.Where(connection => connection.PersonId == personId)
-            .Select(connection => connection.EncryptedRefreshToken).SingleOrDefaultAsync(CancellationToken.None);
+        var encrypted = await db.FindGoogleTokenAsync(personId, CancellationToken.None);
 
         // None are deleted when another tab did it, or connected again at the same moment. What Google said there isn't known.
         var deleted = await db.GoogleConnections
@@ -190,7 +241,7 @@ public static class GoogleEndpoints
 
     private static ILogger Log(IServiceProvider services) => services.GetRequiredService<ILogger<Program>>();
 
-    private static IDataProtector Protector(IServiceProvider services) =>
+    public static IDataProtector Protector(IServiceProvider services) =>
         services.GetDataProtector("Calendar.GoogleRefreshToken");
 }
 

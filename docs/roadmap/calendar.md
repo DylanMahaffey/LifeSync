@@ -14,7 +14,7 @@ In this order:
 
    For Google, events only go from Google to LifeSync, in three parts:
    - People can connect Google Calendar, and disconnect it. This is built.
-   - The week shows the events of their main Google calendar.
+   - The week shows the events of their main Google calendar. This is built.
    - People choose which of their Google calendars show.
 
    Whether workouts also go to Google is decided after the workout app's sessions. See
