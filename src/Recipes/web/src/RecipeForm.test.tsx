@@ -14,15 +14,16 @@ const foods = [
   { id: 3, name: "Onions, raw", ...macros, weights: { small: 70, large: 150 } },
   { id: 4, name: "Salt, table", calories: 0, protein: 0, carbs: 0, fat: 0, weights: { tsp: 6 } },
 ];
-/** What was calculated with before: 2 eggs weighed 100 g. */
+/** What was calculated with before: 2 eggs weighed 100 g, and an onion without a name of its own 90 g. */
 const plain = { amountText: null, toTaste: false, optional: false };
 const label = { grams: 30, calories: 120, protein: 1.5, carbs: 1, fat: 12 };
 const used = {
   ingredients: [
     { ...plain, name: "Eggs", amount: 2, unit: null, food: { id: 5, label: null, grams: 100 } },
     { ...plain, name: "Cream cheese", amount: 1, unit: "cup", food: { id: null, label, grams: 225 } },
+    { ...plain, name: "Onions, raw", amount: 1, unit: null, food: { id: 3, label: null, grams: 90 } },
   ],
-  foods: [{ id: 5, name: "Egg, whole, raw", ...macros, weights: { large: 50, small: 38 } }],
+  foods: [{ id: 5, name: "Egg, whole, raw", ...macros, weights: { large: 50, small: 38 } }, ...foods.filter(({ id }) => id === 3)],
 };
 const recipes = [
   { id: "7", slug: "pizza-dough", title: "Pizza dough", servings: 4, hasMacros: true },
@@ -226,6 +227,49 @@ test("finds foods by the ingredient's name, and works out their weight", async (
 
   await screen.findByText("Saved");
   expect(sent()).toMatchObject({ servings: 2, macros: null, ingredients: [{ name: "white flour", food: { id: 1, grams: 130 } }] });
+});
+
+test("uses the food as the name of an ingredient without one", async () => {
+  startCalculating("2", "cup", "");
+  const note = () => ingredient(1).queryByText("Also used as the ingredient's name.");
+  fill(1, "Food", "unicorn");
+  press("Save recipe");
+  expect(ingredient(1).getByText("Pick a food from the suggestions, or copy from its label.")).toBeTruthy();
+  expect(ingredient(1).queryByText("Enter what the ingredient is, or remove it.")).toBeNull();
+  expect(note()).toBeNull();
+
+  fill(1, "Food", "flour");
+  await pickFood(1);
+  expect(note()).toBeTruthy();
+  fill(1, "Name", "My flour");
+  expect(note()).toBeNull();
+  fill(1, "Name", " ");
+  press("Save recipe");
+  await screen.findByText("Saved");
+  expect(sent()).toMatchObject({ ingredients: [{ name: "Wheat flour", food: { id: 1 } }] });
+});
+
+test("remembers the weight of an ingredient that is named after its food", async () => {
+  startCalculating("2", "", "");
+  fill(1, "Food", "onion");
+  await pickFood(1);
+  expect(weight(1)).toBe("180");
+});
+
+test("doesn't use the food as the name when the macros are typed in after all", async () => {
+  startCalculating("2", "cup", "");
+  fill(1, "Food", "flour");
+  await pickFood(1);
+  type("Where they come from", "typed");
+  press("Save recipe");
+  expect(ingredient(1).getByText("Enter what the ingredient is, or remove it.")).toBeTruthy();
+});
+
+test("still asks for the name of an ingredient with a label", () => {
+  startCalculating("2", "cup", "");
+  press("Copy from its label for ingredient 1");
+  press("Save recipe");
+  expect(ingredient(1).getByText("Enter what the ingredient is, or remove it.")).toBeTruthy();
 });
 
 test("asks for a weight that isn't clear, and never keeps an old one", async () => {

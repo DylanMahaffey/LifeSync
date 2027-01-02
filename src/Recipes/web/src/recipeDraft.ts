@@ -109,6 +109,12 @@ const findUsed = (name: string, { ingredients, foods }: UsedIngredients) =>
   ingredients.filter((used) => simplify(used.name) === simplify(name.trim())).map((used) => ({ ...used, food: draftFood(used.food, foods) }));
 
 /**
+ * The name of an ingredient, or else of its food. A food that was typed but not picked counts too, because the error about
+ * the food says enough.
+ */
+const nameOf = ({ name, food }: IngredientDraft) => (name.trim() ? name : food.chosen?.name ?? food.search);
+
+/**
  * What an ingredient weighs, as text for its field. If the person said before what this food weighs in this unit, that
  * counts, unless the unit is a weight itself. Empty when it isn't clear.
  */
@@ -119,7 +125,7 @@ function weighIngredient(row: IngredientDraft, used: UsedIngredients) {
     return "";
   }
 
-  const before = isWeight(unit) ? undefined : findUsed(row.name, used)
+  const before = isWeight(unit) ? undefined : findUsed(nameOf(row), used)
     .find((other) => other.unit === unit && other.amount !== null && other.food.grams !== "" && isSameSource(other.food, row.food));
   const grams = before?.amount
     ? roundGrams(Number(before.food.grams) / exactAmount(before.amount) * exactAmount(amount))
@@ -280,7 +286,8 @@ function checkServings({ key, optional, linkedServings }: Draft["ingredients"][n
 
 /** Returns the ingredient to save, or null for an empty row. Adds what is wrong with it to the errors. */
 function checkIngredient(row: Draft["ingredients"][number], needsFood: boolean, errors: Errors) {
-  const { key, amountType, optional, name, linked, ...typed } = row;
+  const { key, amountType, optional, linked, ...typed } = row;
+  const name = needsFood ? nameOf(row) : typed.name;
   const amount = amountType === "exact" ? typed.amount.trim() : "";
   const unit = amountType === "exact" ? typed.unit : "";
   const amountText = amountType === "described" ? typed.amountText.trim() : "";

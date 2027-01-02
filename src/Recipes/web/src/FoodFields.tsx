@@ -109,6 +109,7 @@ function FoodField({ ingredient: { key, name, optional, food: { search, chosen, 
             onPick={(picked) => { onChange({ search: picked, chosen: foods?.find((match) => match.name === picked) ?? null }); }}
           />
           <span className="facts" aria-live="polite">
+            {chosen && !name.trim() && "Also used as the ingredient's name."}
             {foods === null && "The foods can't be loaded. Try again in a moment."}
             {foods?.length === 0 && "No foods found. Try other words, or copy from its label."}
             {foods && foods.length > 0 && "Pick the closest match."}
