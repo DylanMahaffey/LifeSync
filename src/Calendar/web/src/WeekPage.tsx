@@ -8,8 +8,9 @@ import { eventsOn, useGoogleEvents, type GoogleEvent } from "./googleEvents";
 import { sessionAddress, useWorkouts, type SessionDay, type Workouts } from "./workouts";
 
 /**
- * Whether the workout app answers for a week. Its limits are in src/Workouts/WeekInput.cs. Change both together. It allows
- * one day more, because it counts from its own date, and it can already be tomorrow where the person is.
+ * Whether the workout app answers for a week. Its limits are in src/Shared/DateLimits.cs and src/Workouts/WeekInput.cs.
+ * Change them together. It allows one day more, because it counts from its own date, and it can already be tomorrow where
+ * the person is.
  */
 const canShow = (monday: string, today: string) => monday >= "2000-01-01" && monday <= addDays(today, 365);
 

@@ -23,7 +23,7 @@ people who connected Google, the access to it and which of their calendars show.
 - The workout app's answer goes to the page as it is, so its `SessionDay` and the one in `workouts.ts` have to match.
 - Google's events are never stored or logged. Only ask Google for the fields that the week shows.
 - [WeekPage.tsx](web/src/WeekPage.tsx) offers only weeks that the workout app answers for. The limits are in
-  [WeekInput.cs](../Workouts/WeekInput.cs).
+  [DateLimits.cs](../Shared/DateLimits.cs) and [WeekInput.cs](../Workouts/WeekInput.cs).
 - The login server's tokens are in the sign-in cookie. Each of its refresh tokens works once, so the browser has to get the
   new cookie before anything slow, such as asking the other app. Nothing else may write that cookie after signing in, or it
   can put used tokens back. Google's token is in the database, and stays the same.

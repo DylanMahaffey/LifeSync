@@ -49,9 +49,10 @@ public static class Accessibility
             .filter(control => control.checkVisibility() && !control.closest("[inert]"))
         """;
 
-    // How often Tab is pressed to pass every control. A date takes 4 times: month, day, year and calendar.
+    // How often Tab is pressed to pass every control. A date takes 4 times: month, day, year and calendar. So
+    // does a time: hour, minute, AM or PM, and clock.
     private const string CountStops = $"""
-        () => {Controls}.reduce((stops, control) => stops + (control.type === "date" ? 4 : 1), 0)
+        () => {Controls}.reduce((stops, control) => stops + (["date", "time"].includes(control.type) ? 4 : 1), 0)
         """;
 
     private const string CountControls = $$"""
