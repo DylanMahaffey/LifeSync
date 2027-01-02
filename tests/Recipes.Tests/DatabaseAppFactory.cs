@@ -11,8 +11,6 @@ public abstract class DatabaseAppFactory<T>(string connectionName) : AppFactory<
 {
     public string ConnectionString { get; } = TestDatabase.NewConnectionString();
 
-    protected abstract override Task SavePersonAsync(IServiceProvider services, Guid id, string username);
-
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);

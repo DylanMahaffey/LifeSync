@@ -6,6 +6,7 @@ using System.Security.Cryptography.X509Certificates;
 using LoginServer.Data;
 using LoginServer.Email;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.OAuth;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -285,13 +286,33 @@ public sealed class Apps : IAsyncLifetime
 
     private sealed class WorkoutsApp(Apps apps) : AppWithDatabase<Workouts.AppMarker>(apps, "workouts", "Workouts");
 
-    private sealed class CalendarApp(Apps apps) : ClientApp<Calendar.AppMarker>(apps, "calendar")
+    private sealed class CalendarApp(Apps apps) : AppWithDatabase<Calendar.AppMarker>(apps, "calendar", "Calendar")
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             base.ConfigureWebHost(builder);
             builder.UseSetting("Workouts:Url", Apps.WorkoutsUrl);
+            builder.UseSetting("Google:ClientId", "test-google");
+            builder.UseSetting("Google:ClientSecret", "test-google-secret");
+            builder.ConfigureTestServices(services =>
+            {
+                services.Configure<OAuthOptions>(
+                    Calendar.GoogleEndpoints.Google, options => options.BackchannelHttpHandler = new Google());
+                services.AddHttpClient(Calendar.GoogleEndpoints.Google).ConfigurePrimaryHttpMessageHandler(() => new Google());
+            });
         }
+    }
+
+    /// <summary>Gives the calendar access to events, and withdraws it, in place of Google.</summary>
+    private sealed class Google : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""
+                    { "access_token": "access", "refresh_token": "refresh", "scope": "https://www.googleapis.com/auth/calendar.events.readonly" }
+                    """, null, "application/json"),
+            });
     }
 
     /// <summary>An app with its own empty database.</summary>

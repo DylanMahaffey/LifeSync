@@ -143,6 +143,11 @@ public class AccessibilityTests(Apps apps)
         await Expect(page.Locator("h1")).ToContainTextAsync("Week of");
         await Expect(page.GetByText("Your workouts show here once you plan them")).ToBeVisibleAsync();
         await page.IsAccessibleAsync();
+
+        // CalendarTests.cs checks it with a connection, and after a failure.
+        await page.GotoAsync($"{apps.CalendarUrl}/google");
+        await HasHeadingAsync(page, "Google Calendar");
+        await page.IsAccessibleAsync();
     }
 
     [Fact]

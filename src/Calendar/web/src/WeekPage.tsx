@@ -48,6 +48,7 @@ function WeekPage({ monday, today }: WeekPageProps) {
           return workouts && day && <Sessions day={day} url={workouts.url} isThisWeek={isThisWeek} />;
         }}
       </Week>
+      <p><Link to="/google">Google Calendar</Link></p>
     </Page>
   );
 }

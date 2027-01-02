@@ -13,7 +13,7 @@ namespace LifeSync.Tests;
 public class AppFactory<T> : WebApplicationFactory<T>
     where T : class
 {
-    /// <summary>Does what the app does when someone signs in.</summary>
+    /// <summary>Does what the app does when someone signs in. Nothing, for an app that needs no copy of the person.</summary>
     protected virtual Task SavePersonAsync(IServiceProvider services, Guid id, string username) => Task.CompletedTask;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

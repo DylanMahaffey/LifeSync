@@ -17,6 +17,7 @@ The big technical choices, why they were made, and what they cost. Read the matc
 | [11](0011-one-package-list.md) | Use one list of npm packages for every React app |
 | [12](0012-movement-list.md) | Keep a copy of the Free Exercise DB's names in the workout app |
 | [13](0013-calories-and-protein.md) | Calculate calories and protein with published formulas |
+| [14](0014-read-google-events.md) | Only read events from Google, and store none of them |
 
 Add a record when a choice would be hard to reverse, or when someone is likely to ask "why not something else?". Copy
 the headings from an existing one. Don't rewrite an old record when the choice changes: add a new one, and mark the
