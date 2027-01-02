@@ -218,8 +218,7 @@ public sealed partial class GoogleTests
         AnswerCalendars();
         using var log = new CapturedLog();
         using var app = _app.WithWebHostBuilder(builder => builder.ConfigureLogging(logging => logging.AddProvider(log)));
-        var http = app.CreateClient(new() { BaseAddress = new Uri("https://app.test"), AllowAutoRedirect = false });
-        http.DefaultRequestHeaders.Add("Cookie", _app.SignedIn().DefaultRequestHeaders.GetValues("Cookie"));
+        var http = CreateClient(app, _app.SignedIn());
         await ConnectAsync(http);
         await ChooseAsync(http, Bob);
         Assert.Equal([Bob], await TitlesAsync(http));

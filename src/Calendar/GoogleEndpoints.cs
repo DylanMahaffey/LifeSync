@@ -39,6 +39,15 @@ public static class GoogleEndpoints
             throw new InvalidOperationException("Google:ClientId and Google:ClientSecret need each other. One is missing.");
         }
 
+        // The workouts can put new tokens in the cookie while Google is asked. Renewing it here would put the old ones back.
+        // Also without settings, because the week asks for the events all the same.
+        builder.Services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, options =>
+            options.Events.OnCheckSlidingExpiration = context =>
+            {
+                context.ShouldRenew &= !context.Request.Path.StartsWithSegments("/api/google");
+                return Task.CompletedTask;
+            });
+
         // Its log would have the address of each calendar, which can be someone's email address.
         builder.Services.AddHttpClient(Google, http => http.Timeout = Timeout).RemoveAllLoggers();
         if (string.IsNullOrEmpty(id))
@@ -46,13 +55,6 @@ public static class GoogleEndpoints
             return;
         }
 
-        // The workouts can put new tokens in the cookie while Google is asked. Renewing it here would put the old ones back.
-        builder.Services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, options =>
-            options.Events.OnCheckSlidingExpiration = context =>
-            {
-                context.ShouldRenew &= !context.Request.Path.StartsWithSegments("/api/google");
-                return Task.CompletedTask;
-            });
         builder.Services.AddAuthentication().AddOAuth(Google, options =>
         {
             options.ClientId = id;
