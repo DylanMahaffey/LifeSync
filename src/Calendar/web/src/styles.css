@@ -1,0 +1,3 @@
+/* On top of the styles that every app shares */
+.check { display: flex; gap: .75rem; align-items: flex-start; margin-top: .75rem; }
+.check span { min-width: 0; overflow-wrap: anywhere; }

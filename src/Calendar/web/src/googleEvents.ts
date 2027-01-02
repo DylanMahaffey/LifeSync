@@ -1,4 +1,4 @@
-import { useAnswer } from "./useAnswer";
+import { loadAnswer, useAnswer } from "./useAnswer";
 
 /** An event in Google Calendar, with the dates and times where the person is. */
 export interface GoogleEvent {
@@ -12,24 +12,19 @@ export interface GoogleEvent {
   endTime: string | null;
 }
 
-export interface GoogleWeek {
-  /** Expired means that the person connected, but that the access no longer works. */
-  status: "NotAvailable" | "NotConnected" | "Expired" | "Connected";
-  events: GoogleEvent[];
-}
+/** Expired means that the person connected, but that the access no longer works. */
+export type GoogleStatus = "NotAvailable" | "NotConnected" | "Expired" | "Connected";
 
-async function load(address: string): Promise<GoogleWeek | "signed out" | "unavailable"> {
-  try {
-    const response = await fetch(address);
-    return response.ok ? (await response.json()) as GoogleWeek : response.status === 401 ? "signed out" : "unavailable";
-  } catch {
-    return "unavailable";
-  }
+export interface GoogleWeek {
+  status: GoogleStatus;
+  events: GoogleEvent[];
+  /** Whether Google can't find one of the calendars that the person chose. */
+  isIncomplete: boolean;
 }
 
 /** The events of the week that starts on a Monday. */
 export const useGoogleEvents = (monday: string) =>
-  useAnswer(`/api/google/events?from=${monday}&zone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, load);
+  useAnswer(`/api/google/events?from=${monday}&zone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, loadAnswer<GoogleWeek>);
 
 const midnight = "00:00:00";
 const describeTime = (time: string) => new Intl.DateTimeFormat("en", { timeStyle: "short" }).format(new Date(`2000-01-01T${time}`));

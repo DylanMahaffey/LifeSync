@@ -3,6 +3,7 @@ import { NotFoundPage } from "@lifesync/shared/NotFoundPage";
 import { Page } from "@lifesync/shared/Page";
 import { Week } from "@lifesync/shared/Week";
 import { Link, useParams } from "react-router";
+import { ConnectAgain } from "./ConnectAgain";
 import { eventsOn, useGoogleEvents, type GoogleEvent } from "./googleEvents";
 import { sessionAddress, useWorkouts, type SessionDay, type Workouts } from "./workouts";
 
@@ -49,15 +50,14 @@ function WeekPage({ monday, today }: WeekPageProps) {
         {googleStatus === "loading" && <p>Loading your events…</p>}
         {googleStatus === "unavailable" && <p>Your Google events can't be shown right now. Reload the page in a moment to try again.</p>}
         {googleStatus === "Expired" && <p>Your Google events don't show, because LifeSync can no longer read them. Connect again to see them.</p>}
+        {typeof google === "object" && google.isIncomplete && (
+          <p>Google can't find one of the calendars you chose, so its events don't show. <Link to="/google">Choose your calendars again</Link></p>
+        )}
       </div>
       {googleStatus === "NotConnected" && (
         <p className="actions"><Link className="button" to="/google">Connect Google Calendar</Link></p>
       )}
-      {googleStatus === "Expired" && (
-        <form method="post" action="/google/connect" className="actions">
-          <button className="button">Connect Google Calendar again</button>
-        </form>
-      )}
+      {googleStatus === "Expired" && <ConnectAgain />}
       <Week today={today} monday={monday}>
         {(date) => {
           const day = workouts?.days.find((found) => found.date === date);

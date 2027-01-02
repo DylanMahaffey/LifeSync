@@ -12,25 +12,26 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Calendar.Tests;
 
 /// <summary>Each test has its own factory, because it changes what Google answers.</summary>
-public sealed class GoogleTests : IDisposable
+public sealed partial class GoogleTests : IDisposable
 {
     private const string TokenAddress = "https://oauth2.googleapis.com/token";
     private const string RevokeAddress = "https://oauth2.googleapis.com/revoke";
     private const string ReadEvents = "https://www.googleapis.com/auth/calendar.events.readonly";
+    private const string ReadCalendars = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
 
     private readonly CalendarFactory _app = new();
 
-    public GoogleTests() => AnswerEvents(() => OtherServers.Json("{}"));
+    public GoogleTests() => AnswerEvents(_ => OtherServers.Json("{}"));
 
-    /// <summary>Gives tokens, withdraws them, and answers with these events.</summary>
-    private void AnswerEvents(Func<HttpResponseMessage> events) => _app.Others.Google = address =>
-        address == TokenAddress ? Tokens() : address == RevokeAddress ? new HttpResponseMessage(HttpStatusCode.OK) : events();
+    /// <summary>Gives tokens, withdraws them, and answers other questions with this, such as for events.</summary>
+    private void AnswerEvents(Func<string, HttpResponseMessage> events) => _app.Others.Google = address =>
+        address == TokenAddress ? Tokens() : address == RevokeAddress ? new HttpResponseMessage(HttpStatusCode.OK) : events(address);
 
     public void Dispose() => _app.Dispose();
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private static HttpResponseMessage Tokens(string scope = ReadEvents, string refreshToken = "google-refresh") => OtherServers.Json(
+    private static HttpResponseMessage Tokens(string scope = $"{ReadEvents} {ReadCalendars}", string refreshToken = "google-refresh") => OtherServers.Json(
         $$"""{ "access_token": "google-access", "refresh_token": "{{refreshToken}}", "expires_in": 3599, "scope": "{{scope}}", "token_type": "Bearer" }""");
 
     private HttpClient SignedInAs(Guid id) => _app.SignedInAs(new Claim("sub", id.ToString()), new Claim("preferred_username", "ada"));
@@ -76,12 +77,12 @@ public sealed class GoogleTests : IDisposable
     }
 
     [Fact]
-    public async Task Google_is_only_asked_for_the_right_to_read_events_and_to_keep_it()
+    public async Task Google_is_only_asked_for_the_rights_to_read_and_to_keep_them()
     {
         var (google, _) = await BeginAsync(_app.SignedIn());
         Assert.Equal("accounts.google.com", google.Host);
         var asked = QueryHelpers.ParseQuery(google.Query);
-        Assert.Equal(ReadEvents, asked["scope"]);
+        Assert.Equal($"{ReadEvents} {ReadCalendars}", asked["scope"]);
         Assert.Equal("offline", asked["access_type"]);
         Assert.Equal("consent", asked["prompt"]);
         Assert.Equal("S256", asked["code_challenge_method"]);
@@ -139,7 +140,9 @@ public sealed class GoogleTests : IDisposable
 
     [Theory]
     [InlineData("openid", "google-refresh")]
-    [InlineData(ReadEvents, "")]
+    [InlineData(ReadEvents, "google-refresh")]
+    [InlineData(ReadCalendars, "google-refresh")]
+    [InlineData($"{ReadEvents} {ReadCalendars}", "")]
     public async Task Too_little_from_Google_is_withdrawn_and_not_a_connection(string scope, string refreshToken)
     {
         _app.Others.Google = address => address == TokenAddress ? Tokens(scope, refreshToken) : new HttpResponseMessage(HttpStatusCode.OK);
@@ -330,7 +333,7 @@ public sealed class GoogleTests : IDisposable
     public async Task Events_get_the_dates_and_times_where_the_person_is(
         string start, string end, string firstDate, string? startTime, string lastDate, string? endTime)
     {
-        AnswerEvents(() => OtherServers.Json($$"""
+        AnswerEvents(_ => OtherServers.Json($$"""
             { "items": [{ "summary": "Dentist", "htmlLink": "https://www.google.com/calendar/event?eid=1", "start": {{start}}, "end": {{end}} }] }
             """));
         var http = _app.SignedIn();
@@ -345,7 +348,7 @@ public sealed class GoogleTests : IDisposable
     public async Task Declined_events_working_locations_and_unsafe_links_are_left_out()
     {
         const string when = """ "start": { "date": "2026-12-28" }, "end": { "date": "2026-12-29" } """;
-        AnswerEvents(() => OtherServers.Json($$"""
+        AnswerEvents(_ => OtherServers.Json($$"""
             { "items": [
                 { "summary": "Declined", "attendees": [{ "self": true, "responseStatus": "declined" }], {{when}} },
                 { "summary": "Home", "eventType": "workingLocation", {{when}} },
@@ -373,7 +376,7 @@ public sealed class GoogleTests : IDisposable
         await ConnectAsync(http);
         Assert.Equal(2, (await EventsAsync(http)).GetProperty("events").GetArrayLength());
 
-        AnswerEvents(() => OtherServers.Json("""{ "nextPageToken": "more" }"""));
+        AnswerEvents(_ => OtherServers.Json("""{ "nextPageToken": "more" }"""));
         Assert.Equal(HttpStatusCode.BadGateway, (await http.GetAsync(Week, Cancellation)).StatusCode);
     }
 
@@ -405,7 +408,7 @@ public sealed class GoogleTests : IDisposable
             () => throw new TaskCanceledException("Too slow."),
         })
         {
-            AnswerEvents(problem);
+            AnswerEvents(_ => problem());
             Assert.Equal(HttpStatusCode.BadGateway, (await http.GetAsync(Week, Cancellation)).StatusCode);
             _app.Others.Google = _ => problem();
             Assert.Equal(HttpStatusCode.BadGateway, (await http.GetAsync(Week, Cancellation)).StatusCode);
@@ -416,11 +419,12 @@ public sealed class GoogleTests : IDisposable
     }
 
     [Fact]
-    public async Task Only_the_events_do_not_renew_the_cookie()
+    public async Task Requests_that_wait_for_Google_do_not_renew_the_cookie()
     {
         var http = _app.SignedInLongAgo();
         Assert.True((await http.GetAsync("/api/me", Cancellation)).Headers.Contains("Set-Cookie"));
         Assert.False((await http.GetAsync(Week, Cancellation)).Headers.Contains("Set-Cookie"));
+        Assert.False((await http.GetAsync(Calendars, Cancellation)).Headers.Contains("Set-Cookie"));
     }
 
     [Theory]
@@ -451,6 +455,8 @@ public sealed class GoogleTests : IDisposable
         var http = _app.SignedOut();
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync("/api/google", Cancellation)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync(Week, Cancellation)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync(Calendars, Cancellation)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await ChooseAsync(http)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.DeleteAsync("/api/google", Cancellation)).StatusCode);
         var response = await http.PostAsync("/google/connect", null, Cancellation);
         Assert.Equal("/google", response.Headers.Location?.OriginalString);
@@ -468,6 +474,18 @@ public sealed class GoogleTests : IDisposable
         http.DefaultRequestHeaders.Add("Cookie", _app.SignedIn().DefaultRequestHeaders.GetValues("Cookie"));
         Assert.Equal(new GoogleState(IsAvailable: false, IsConnected: false), await StateAsync(http));
         Assert.Equal("NotAvailable", await StatusAsync(http));
+
+        // Someone connected before the settings were removed.
+        var id = Guid.CreateVersion7();
+        await AskDatabaseAsync(async db =>
+        {
+            await db.SaveGoogleConnectionAsync(id, "encrypted", Cancellation);
+            return true;
+        });
+        http.DefaultRequestHeaders.Remove("Cookie");
+        http.DefaultRequestHeaders.Add("Cookie", SignedInAs(id).DefaultRequestHeaders.GetValues("Cookie"));
+        Assert.Contains("\"NotAvailable\"", await http.GetStringAsync(Calendars, Cancellation), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ChooseAsync(http, "primary")).StatusCode);
         Assert.Equal("/google", (await http.PostAsync("/google/connect", null, Cancellation)).Headers.Location?.OriginalString);
     }
 

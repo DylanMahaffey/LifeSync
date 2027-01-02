@@ -6,15 +6,18 @@ public class CalendarDbContext(DbContextOptions<CalendarDbContext> options) : Db
 {
     public DbSet<GoogleConnection> GoogleConnections => Set<GoogleConnection>();
 
-    /// <summary>The encrypted refresh token of someone's connection to Google. Null when they have none.</summary>
-    public Task<string?> FindGoogleTokenAsync(Guid personId, CancellationToken cancellationToken) =>
-        GoogleConnections.Where(connection => connection.PersonId == personId)
-            .Select(connection => connection.EncryptedRefreshToken).SingleOrDefaultAsync(cancellationToken);
+    /// <summary>Null when the person isn't connected to Google.</summary>
+    public Task<GoogleConnection?> FindGoogleConnectionAsync(Guid personId, CancellationToken cancellationToken) =>
+        GoogleConnections.AsNoTracking().SingleOrDefaultAsync(connection => connection.PersonId == personId, cancellationToken);
 
-    /// <summary>Stores someone's connection to Google, in place of an earlier one.</summary>
+    /// <summary>
+    /// Stores someone's connection to Google, in place of an earlier one. The calendars that they chose stay chosen. At first,
+    /// that is their main calendar.
+    /// </summary>
     public Task SaveGoogleConnectionAsync(Guid personId, string encryptedRefreshToken, CancellationToken cancellationToken) =>
         Database.ExecuteSqlAsync($"""
-            INSERT INTO "GoogleConnections" ("PersonId", "EncryptedRefreshToken") VALUES ({personId}, {encryptedRefreshToken})
+            INSERT INTO "GoogleConnections" ("PersonId", "EncryptedRefreshToken", "CalendarIds")
+            VALUES ({personId}, {encryptedRefreshToken}, {new[] { GoogleConnection.MainCalendar }})
             ON CONFLICT ("PersonId") DO UPDATE SET "EncryptedRefreshToken" = EXCLUDED."EncryptedRefreshToken"
             """, cancellationToken);
 }

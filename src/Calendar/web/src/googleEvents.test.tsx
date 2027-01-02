@@ -18,7 +18,7 @@ function open(answer: () => Response | Promise<Response>) {
 
 const event = (title: string | null, firstDate: string, startTime: string | null, lastDate: string, endTime: string | null, url: string | null = null): GoogleEvent =>
   ({ title, url, firstDate, startTime, lastDate, endTime });
-const connected = (...events: GoogleEvent[]) => () => Response.json({ status: "Connected", events });
+const connected = (...events: GoogleEvent[]) => () => Response.json({ status: "Connected", events, isIncomplete: false });
 const readDays = () => screen.getAllByRole("listitem").map((day) => [...day.querySelectorAll(".summary")].map((line) => line.textContent.replaceAll("\u202f", " ")));
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 31, 12) }); });
@@ -70,6 +70,12 @@ test("lets someone whose access ended connect again", async () => {
   const form = (await screen.findByRole("button", { name: "Connect Google Calendar again" })).closest("form");
   expect([form?.method, form?.getAttribute("action")]).toEqual(["post", "/google/connect"]);
   expect(screen.getByRole("status").textContent).toContain("can no longer read them");
+});
+
+test("says when a chosen calendar is gone, and still shows the other events", async () => {
+  open(() => Response.json({ status: "Connected", events: [event("Dentist", "2026-12-28", null, "2026-12-28", null)], isIncomplete: true }));
+  expect((await screen.findByRole("link", { name: "Choose your calendars again" })).getAttribute("href")).toBe("/google");
+  expect(screen.getByText("All day: Dentist")).toBeTruthy();
 });
 
 test("offers nothing about Google when the server has no settings for it", async () => {

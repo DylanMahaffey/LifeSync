@@ -1,33 +1,19 @@
 using System.Globalization;
-using System.Net;
-using System.Net.Http.Headers;
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Calendar.Data;
 using LifeSync;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.OAuth;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.Extensions.Options;
 
 namespace Calendar;
 
-/// <summary>Reads the events of someone's main Google calendar. They are asked for each time, and never stored.</summary>
+/// <summary>Reads the events of the Google calendars that someone chose. They are asked for each time, and never stored.</summary>
 public static partial class GoogleEvents
 {
-    /// <summary>Where the page asks for them.</summary>
-    public const string Path = "/api/google/events";
-
-    private const string Address = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
-    private const int MostPages = 10; // Google can spread even a few events over several.
-
     public static void MapGoogleEvents(this IEndpointRouteBuilder app) =>
-        app.MapGet(Path, GetAsync).RequireAuthorization();
+        app.MapGet("/api/google/events", GetAsync).RequireAuthorization();
 
     /// <summary>
     /// The events of the seven days from a date on, in the time zone where the person is, such as "Europe/Amsterdam".
@@ -49,75 +35,35 @@ public static partial class GoogleEvents
             return TypedResults.Ok(new GoogleWeek(GoogleStatus.NotAvailable, []));
         }
 
-        var encrypted = await db.FindGoogleTokenAsync(user.GetId(), cancellationToken);
-        if (encrypted is null)
+        if (await db.FindGoogleConnectionAsync(user.GetId(), cancellationToken) is not { } connection)
         {
             return TypedResults.Ok(new GoogleWeek(GoogleStatus.NotConnected, []));
         }
 
         try
         {
-            var events = await FindAccessTokenAsync(services, encrypted, cancellationToken) is { } token
-                ? await ReadAsync(services, token, from, place, cancellationToken)
-                : null;
-            return TypedResults.Ok(events is null
-                ? new GoogleWeek(GoogleStatus.Expired, [])
-                : new GoogleWeek(GoogleStatus.Connected, events));
+            if (await GoogleApi.FindAccessTokenAsync(services, connection.EncryptedRefreshToken, cancellationToken) is not { } token)
+            {
+                return TypedResults.Ok(new GoogleWeek(GoogleStatus.Expired, []));
+            }
+
+            var calendars = await Task.WhenAll(
+                connection.CalendarIds.Select(id => ReadAsync(services, token, id, from, place, cancellationToken)));
+            return TypedResults.Ok(new GoogleWeek(
+                GoogleStatus.Connected, [.. calendars.SelectMany(events => events ?? [])], calendars.Any(events => events is null)));
         }
-        catch (Exception failure) when (!cancellationToken.IsCancellationRequested
-            && failure is HttpRequestException or OperationCanceledException or JsonException)
+        catch (Exception failure) when (GoogleApi.IsProblem(failure, cancellationToken))
         {
             log.LogWarning(failure, "The events can't be read from Google.");
             return TypedResults.StatusCode(StatusCodes.Status502BadGateway);
         }
     }
 
-    /// <summary>
-    /// A token to read events with, which lasts an hour. Null when the stored access no longer works, for example because the
-    /// person removed it at Google.
-    /// </summary>
-    /// <exception cref="HttpRequestException">Google can't be reached, or has a problem.</exception>
-    /// <exception cref="JsonException">Google's answer can't be read.</exception>
-    public static async Task<string?> FindAccessTokenAsync(
-        IServiceProvider services, string encryptedRefreshToken, CancellationToken cancellationToken)
+    /// <summary>The events of one calendar. Null when Google can't find it, or no longer lets the person see it.</summary>
+    private static async Task<IEnumerable<GoogleEvent>?> ReadAsync(
+        IServiceProvider services, string token, string calendarId, DateOnly from, TimeZoneInfo place, CancellationToken cancellationToken)
     {
-        string refreshToken;
-        try
-        {
-            refreshToken = GoogleEndpoints.Protector(services).Unprotect(encryptedRefreshToken);
-        }
-        catch (CryptographicException)
-        {
-            return null; // The keys are lost.
-        }
-
-        var google = services.GetRequiredService<IOptionsMonitor<OAuthOptions>>().Get(GoogleEndpoints.Google);
-        using var form = new FormUrlEncodedContent(
-        [
-            new("grant_type", "refresh_token"),
-            new("refresh_token", refreshToken),
-            new("client_id", google.ClientId),
-            new("client_secret", google.ClientSecret),
-        ]);
-        using var http = services.GetRequiredService<IHttpClientFactory>().CreateClient(GoogleEndpoints.Google);
-        using var response = await http.PostAsync(new Uri(google.TokenEndpoint), form, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.BadRequest)
-        {
-            var problem = (await response.Content.ReadFromJsonAsync<TokenAnswer>(cancellationToken))?.Error;
-            return problem == "invalid_grant" ? null : throw new HttpRequestException($"Google refused to refresh: {problem}.");
-        }
-
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<TokenAnswer>(cancellationToken))?.AccessToken
-            ?? throw new HttpRequestException("Google's answer has no token.");
-    }
-
-    private static async Task<List<GoogleEvent>> ReadAsync(
-        IServiceProvider services, string token, DateOnly from, TimeZoneInfo place, CancellationToken cancellationToken)
-    {
-        using var http = services.GetRequiredService<IHttpClientFactory>().CreateClient(GoogleEndpoints.Google);
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var week = QueryHelpers.AddQueryString(Address, new Dictionary<string, string?>
+        var week = new Dictionary<string, string?>
         {
             ["timeMin"] = WriteMidnight(from, place),
             ["timeMax"] = WriteMidnight(from.AddDays(7), place),
@@ -127,25 +73,10 @@ public static partial class GoogleEvents
             ["maxResults"] = "2500",
             ["maxAttendees"] = "1", // Only the person, and nobody else who is invited.
             ["fields"] = "nextPageToken,items(summary,htmlLink,eventType,start,end,attendees(self,responseStatus))",
-        });
-
-        var events = new List<GoogleEvent>();
-        string? page = null;
-        for (var pages = 0; pages < MostPages; pages++)
-        {
-            var address = page is null ? week : QueryHelpers.AddQueryString(week, "pageToken", page);
-            using var response = await http.GetAsync(new Uri(address), cancellationToken);
-            response.EnsureSuccessStatusCode(); // Also for "unauthorized": the token is new, so connecting again wouldn't help.
-            var answer = await response.Content.ReadFromJsonAsync<EventsAnswer>(cancellationToken);
-            events.AddRange((answer?.Items ?? []).Where(IsShown).Select(item => Describe(item, place)).OfType<GoogleEvent>());
-            page = answer?.NextPageToken;
-            if (string.IsNullOrEmpty(page))
-            {
-                return events;
-            }
-        }
-
-        throw new HttpRequestException($"Google's answer has more than {MostPages} pages.");
+        };
+        var items = await GoogleApi.ReadListAsync<EventItem>(
+            services, token, $"calendars/{Uri.EscapeDataString(calendarId)}/events", week, cancellationToken);
+        return items?.Where(IsShown).Select(item => Describe(item, place)).OfType<GoogleEvent>();
     }
 
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*\\z", RegexOptions.NonBacktracking)]
@@ -198,7 +129,8 @@ public enum GoogleStatus
     Connected,
 }
 
-public sealed record GoogleWeek(GoogleStatus Status, IReadOnlyList<GoogleEvent> Events);
+/// <summary>The events of a week. It is incomplete when Google can't find one of the calendars that the person chose.</summary>
+public sealed record GoogleWeek(GoogleStatus Status, IReadOnlyList<GoogleEvent> Events, bool IsIncomplete = false);
 
 /// <summary>An event with the dates and times where the person is.</summary>
 /// <param name="Title">Null when it has none.</param>
@@ -209,12 +141,7 @@ public sealed record GoogleWeek(GoogleStatus Status, IReadOnlyList<GoogleEvent> 
 /// <param name="EndTime">The time it ends on the last day. Zero means the midnight after it.</param>
 public sealed record GoogleEvent(string? Title, string? Url, DateOnly FirstDate, TimeOnly? StartTime, DateOnly LastDate, TimeOnly? EndTime);
 
-/// <summary>What Google answers when it is asked for a token.</summary>
-public sealed record TokenAnswer([property: JsonPropertyName("access_token")] string? AccessToken, string? Error);
-
-/// <summary>What Google answers when it is asked for events.</summary>
-public sealed record EventsAnswer(string? NextPageToken, IReadOnlyList<EventItem>? Items);
-
+/// <summary>What Google says about an event.</summary>
 public sealed record EventItem(
     string? Summary, string? HtmlLink, string? EventType, EventMoment? Start, EventMoment? End, IReadOnlyList<EventAttendee>? Attendees);
 

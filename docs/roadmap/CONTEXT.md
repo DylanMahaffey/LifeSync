@@ -16,7 +16,7 @@ protein, and log their weight. The start page shows the days around today as car
 day that is still to come can be changed without changing the program. People also see their progress: the best set of
 each time that they did a movement. That was the last planned step of this first version. The
 [calendar](calendar.md) has been started: people can sign in and see the workouts of each week, and the
-events of their main Google calendar. Choosing which Google calendars show comes next. The recipe app is built, apart from the meal plan for the week and logging what was eaten.
+events of the Google calendars that they choose. Syncing with an Apple calendar comes next. The recipe app is built, apart from the meal plan for the week and logging what was eaten.
 
 **The order:**
 
