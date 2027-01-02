@@ -25,7 +25,8 @@ people who connected Google, the access to it and which of their calendars show.
 - [WeekPage.tsx](web/src/WeekPage.tsx) offers only weeks that the workout app answers for. The limits are in
   [WeekInput.cs](../Workouts/WeekInput.cs).
 - The login server's tokens are in the sign-in cookie. Each of its refresh tokens works once, so the browser has to get the
-  new cookie before anything slow, such as asking the other app. Google's token is in the database, and stays the same.
+  new cookie before anything slow, such as asking the other app. Nothing else may write that cookie after signing in, or it
+  can put used tokens back. Google's token is in the database, and stays the same.
 - The workout app shows its week with the same `Week.tsx`, so a change to it affects both.
 - The build makes `wwwroot`. Change `web` instead.
 - Each new address in `routes.tsx` must also be listed in `Program.cs`, and its page in the

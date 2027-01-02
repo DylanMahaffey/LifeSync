@@ -3,7 +3,6 @@ using System.Security.Cryptography;
 using Calendar.Data;
 using LifeSync;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OAuth;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -38,15 +37,6 @@ public static class GoogleEndpoints
         {
             throw new InvalidOperationException("Google:ClientId and Google:ClientSecret need each other. One is missing.");
         }
-
-        // The workouts can put new tokens in the cookie while Google is asked. Renewing it here would put the old ones back.
-        // Also without settings, because the week asks for the events all the same.
-        builder.Services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, options =>
-            options.Events.OnCheckSlidingExpiration = context =>
-            {
-                context.ShouldRenew &= !context.Request.Path.StartsWithSegments("/api/google");
-                return Task.CompletedTask;
-            });
 
         // Its log would have the address of each calendar, which can be someone's email address.
         builder.Services.AddHttpClient(Google, http => http.Timeout = Timeout).RemoveAllLoggers();
