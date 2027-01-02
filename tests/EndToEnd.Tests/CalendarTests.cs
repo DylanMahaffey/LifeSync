@@ -115,12 +115,23 @@ public class CalendarTests(Apps apps)
         await connect.ClickAsync();
         await Expect(page.GetByText("Google Calendar is connected.")).ToBeVisibleAsync();
         await Expect(page).ToHaveURLAsync($"{apps.CalendarUrl}/google");
+        await Expect(page.GetByRole(AriaRole.Checkbox)).ToHaveCountAsync(2);
         await page.IsAccessibleAsync();
 
         await page.GetByRole(AriaRole.Link, new() { Name = "Back to your week" }).ClickAsync();
         await Expect(page.Locator(".calendar > [aria-current=date]")).ToContainTextAsync("All day: Dentist");
         await page.IsAccessibleAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "Google Calendar" }).ClickAsync();
+
+        await page.GetByRole(AriaRole.Checkbox, new() { Name = "Family" }).CheckAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save calendars" }).ClickAsync();
+        await Expect(page.GetByText("Saved.")).ToBeFocusedAsync();
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Back to your week" }).ClickAsync();
+        await Expect(page.Locator(".calendar > [aria-current=date]")).ToContainTextAsync("All day: Dinner");
+        await Expect(page.Locator(".calendar > [aria-current=date]")).ToContainTextAsync("All day: Dentist");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Google Calendar" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Checkbox, new() { Name = "Family" })).ToBeCheckedAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Disconnect Google Calendar" }).ClickAsync();
         await Expect(page.GetByRole(AriaRole.Status)).ToContainTextAsync("Google Calendar is disconnected.");

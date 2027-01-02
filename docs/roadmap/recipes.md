@@ -25,6 +25,10 @@
 - Private or public recipes
 - Public recipes can be viewed without signing in
 - Other users can search public recipes in the same ways, like or dislike them, and comment on them
+- An idea, not decided: search public recipes by meaning, so that "cozy winter dinner" finds a stew, and show similar
+  recipes. Start with PostgreSQL's own text search, and only add this (with its `pgvector` extension) if real searches
+  come up short. It needs an AI model that turns text into vectors, so first decide whether that fits the rule that
+  [LifeSync itself contains no AI](ai-interface.md).
 - Creators that people can follow, and later subscribe to. See [Creators](creators.md).
 - Shopping lists that leave out what is already in the pantry
 - Suggestions on whether the planned meals fit the goal set in the workout app

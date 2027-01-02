@@ -8,7 +8,11 @@ in this repository. Why it works as it does is in [decision 14](../decisions/001
 1. In the [Google Cloud console](https://console.cloud.google.com), make a project and enable the Google Calendar API.
 2. Under Google Auth Platform, fill in the app's name and your email address. Choose "External" as the audience, and add your
    own Google account as a test user.
-3. Under Data Access, add the scope `https://www.googleapis.com/auth/calendar.events.readonly`, and no other.
+3. Under Data Access, add these two scopes, and no other:
+
+       https://www.googleapis.com/auth/calendar.events.readonly
+       https://www.googleapis.com/auth/calendar.calendarlist.readonly
+
 4. Under Clients, make a client of the type "Web application", with this redirect address:
    `https://localhost:7401/google/callback`.
 5. Store its ID and secret outside the repository. In PowerShell, each of these asks for the value, so that it doesn't stay

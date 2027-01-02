@@ -41,6 +41,7 @@ header + main .actions { justify-content: flex-start; }
 .suggesting [role=option] { margin: 0; padding: .4rem .6rem; border-radius: 4px; cursor: pointer; }
 .suggesting [role=option]:hover { background: #e6edf6; }
 .suggesting [role=option][aria-selected=true] { color: #fff; background: #1f5fae; }
+.check input { flex: none; width: 1.5rem; height: 1.5rem; margin: .15rem 0 0; }
 fieldset { min-width: 0; margin: 0 0 1rem; padding: 0 0 1rem; border: 0; border-bottom: 1px solid #d5dbe3; }
 .actions .button:disabled { color: #414c5a; background: #e3e7ec; border-color: #7b8794; cursor: default; }
 .field-validation-error, .validation-summary-errors { color: #ad1f1f; }

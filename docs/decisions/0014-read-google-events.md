@@ -1,17 +1,19 @@
 # 14. Only read events from Google, and store none of them
 
-**Status:** in use since 1 January 2027. The week shows the events of the main calendar.
+**Status:** in use since 1 January 2027. People choose which of their calendars show.
 
 ## Why
 
 People want to see their appointments next to their workouts. Events say a lot about someone, so the calendar asks for as
 little as it can, and keeps as little as it can:
 
-- **Only reading:** Google is asked for the right to view events, and for nothing else. A mistake in LifeSync can't change
+- **Only reading:** Google is asked for the right to view events and the list of calendars, and for nothing else. A mistake in LifeSync can't change
   someone's Google calendar.
 - **No stored events:** they are asked for each time that a week is opened.
-- **Encrypted access:** the calendar's database holds one thing for each person who connects, Google's refresh token.
-  ASP.NET Core's data protection encrypts it, so a copy of the database alone gives nobody access.
+- **Encrypted access:** the calendar's database holds Google's refresh token for each person who connects. ASP.NET Core's
+  data protection encrypts it, so a copy of the database alone gives nobody access.
+- **Only the main calendar at first:** people choose the others themselves. The database holds the IDs of the chosen ones,
+  not encrypted. An ID can be the email address of someone who shares their calendar. The names stay at Google.
 - **On the server:** the token isn't in the sign-in cookie, as the login server's tokens are. So it can be deleted when
   someone disconnects, and it is the same on all their devices.
 
@@ -32,6 +34,7 @@ ASP.NET Core can connect to any service that uses OAuth, so this needs no packag
 ## What it costs
 
 - The calendar needs a database, and its data protection keys have to be kept. Without the keys, people have to connect again.
-- Events come a moment after the week itself, and not at all while Google has a problem. Each week takes two requests to
-  Google: one for a token, and one for the events.
+- Events come a moment after the week itself, and not at all while Google has a problem. Each week takes one request to
+  Google for a token, and one for each calendar that shows. So at most 20 can show.
+- People have to allow both rights, or they aren't connected.
 - Google has to review the app before everyone can connect.

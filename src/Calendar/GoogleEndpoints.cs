@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Text.Json;
 using Calendar.Data;
 using LifeSync;
 using Microsoft.AspNetCore.Authentication;
@@ -12,7 +11,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Calendar;
 
 /// <summary>
-/// Connects someone's Google calendar, and disconnects it. The calendar only gets the right to read events. What Google
+/// Connects someone's Google calendar, and disconnects it. The calendar only gets the right to read events and the
+/// list of calendars. What Google
 /// gives for that is stored encrypted, and never reaches the page.
 /// </summary>
 public static class GoogleEndpoints
@@ -21,7 +21,12 @@ public static class GoogleEndpoints
     public const string Google = "Google";
 
     private const string Page = "/google";
-    private const string ReadEvents = "https://www.googleapis.com/auth/calendar.events.readonly";
+    private static readonly string[] Rights =
+    [
+        "https://www.googleapis.com/auth/calendar.events.readonly",
+        "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+    ];
+
     private const string Person = "person";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10); // A page waits for it.
 
@@ -34,16 +39,17 @@ public static class GoogleEndpoints
             throw new InvalidOperationException("Google:ClientId and Google:ClientSecret need each other. One is missing.");
         }
 
-        // The workouts put new tokens in the cookie at the same time. Renewing it here would put the old ones back.
+        // The workouts can put new tokens in the cookie while Google is asked. Renewing it here would put the old ones back.
         // Also without settings, because the week asks for the events all the same.
         builder.Services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, options =>
             options.Events.OnCheckSlidingExpiration = context =>
             {
-                context.ShouldRenew &= !context.Request.Path.StartsWithSegments(GoogleEvents.Path);
+                context.ShouldRenew &= !context.Request.Path.StartsWithSegments("/api/google");
                 return Task.CompletedTask;
             });
 
-        builder.Services.AddHttpClient(Google, http => http.Timeout = Timeout);
+        // Its log would have the address of each calendar, which can be someone's email address.
+        builder.Services.AddHttpClient(Google, http => http.Timeout = Timeout).RemoveAllLoggers();
         if (string.IsNullOrEmpty(id))
         {
             return;
@@ -56,7 +62,11 @@ public static class GoogleEndpoints
             options.AuthorizationEndpoint = "https://accounts.google.com/o/oauth2/v2/auth";
             options.TokenEndpoint = "https://oauth2.googleapis.com/token";
             options.CallbackPath = $"{Page}/callback";
-            options.Scope.Add(ReadEvents);
+            foreach (var right in Rights)
+            {
+                options.Scope.Add(right);
+            }
+
             options.UsePkce = true;
             options.BackchannelTimeout = Timeout;
 
@@ -103,13 +113,12 @@ public static class GoogleEndpoints
 
         try
         {
-            if (!await ForgetExpiredAsync(user.GetId(), db, services, cancellationToken))
+            if (await IsWorkingAsync(user.GetId(), db, services, cancellationToken))
             {
                 return Results.Redirect(Page);
             }
         }
-        catch (Exception failure) when (!cancellationToken.IsCancellationRequested
-            && failure is HttpRequestException or OperationCanceledException or JsonException)
+        catch (Exception failure) when (GoogleApi.IsProblem(failure, cancellationToken))
         {
             Log(services).LogWarning(failure, "Google can't say whether the access still works.");
             return Results.Redirect($"{Page}?unreachable");
@@ -121,30 +130,15 @@ public static class GoogleEndpoints
     }
 
     /// <summary>
-    /// Deletes a connection that no longer works, so that the person can connect again. False when they have one that works:
-    /// a second one would replace it, and it could then no longer be withdrawn at Google.
+    /// Whether the person has a connection that still works. A second one would replace it, and it could then no longer be
+    /// withdrawn at Google. One that no longer works stays until then, because it knows which calendars the person chose.
     /// </summary>
     /// <exception cref="HttpRequestException">Google can't be reached, or has a problem.</exception>
-    /// <exception cref="JsonException">Google's answer can't be read.</exception>
-    private static async Task<bool> ForgetExpiredAsync(
-        Guid personId, CalendarDbContext db, IServiceProvider services, CancellationToken cancellationToken)
-    {
-        var encrypted = await db.FindGoogleTokenAsync(personId, cancellationToken);
-        if (encrypted is null)
-        {
-            return true;
-        }
-
-        if (await GoogleEvents.FindAccessTokenAsync(services, encrypted, cancellationToken) is not null)
-        {
-            return false;
-        }
-
-        await db.GoogleConnections
-            .Where(connection => connection.PersonId == personId && connection.EncryptedRefreshToken == encrypted)
-            .ExecuteDeleteAsync(cancellationToken);
-        return true;
-    }
+    /// <exception cref="System.Text.Json.JsonException">Google's answer can't be read.</exception>
+    private static async Task<bool> IsWorkingAsync(
+        Guid personId, CalendarDbContext db, IServiceProvider services, CancellationToken cancellationToken) =>
+        await db.FindGoogleConnectionAsync(personId, cancellationToken) is { } connection
+        && await GoogleApi.FindAccessTokenAsync(services, connection.EncryptedRefreshToken, cancellationToken) is not null;
 
     private static async Task<GoogleState> FindStateAsync(
         ClaimsPrincipal user, CalendarDbContext db, IAuthenticationSchemeProvider schemes, CancellationToken cancellationToken)
@@ -168,10 +162,11 @@ public static class GoogleEndpoints
                 throw new AuthenticationFailureException("The person who began to connect Google is no longer signed in.");
             }
 
+            // The person can allow one right, and not the other.
             var given = context.TokenResponse.Response!.RootElement.TryGetProperty("scope", out var scope) ? scope.GetString() : null;
-            if (given?.Split(' ').Contains(ReadEvents) != true || string.IsNullOrEmpty(context.RefreshToken))
+            if (Rights.Except(given?.Split(' ') ?? []).Any() || string.IsNullOrEmpty(context.RefreshToken))
             {
-                throw new AuthenticationFailureException("Google gave no lasting right to read events.");
+                throw new AuthenticationFailureException("Google gave no lasting right to read events and the list of calendars.");
             }
 
             // Goes on when the person leaves the page, or it could be stored and then withdrawn.
@@ -193,7 +188,7 @@ public static class GoogleEndpoints
     private static async Task<Disconnected> DisconnectAsync(ClaimsPrincipal user, CalendarDbContext db, IServiceProvider services)
     {
         var personId = user.GetId();
-        var encrypted = await db.FindGoogleTokenAsync(personId, CancellationToken.None);
+        var encrypted = (await db.FindGoogleConnectionAsync(personId, CancellationToken.None))?.EncryptedRefreshToken;
 
         // None are deleted when another tab did it, or connected again at the same moment. What Google said there isn't known.
         var deleted = await db.GoogleConnections

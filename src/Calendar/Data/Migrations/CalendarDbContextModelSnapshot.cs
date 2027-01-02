@@ -28,6 +28,10 @@ namespace Calendar.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<string[]>("CalendarIds")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<string>("EncryptedRefreshToken")
                         .IsRequired()
                         .HasColumnType("text");

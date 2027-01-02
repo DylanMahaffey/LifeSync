@@ -39,6 +39,7 @@ app.UseReactPages();
 app.MapSignIn();
 app.MapWorkouts();
 app.MapGoogle();
+app.MapGoogleCalendars();
 app.MapGoogleEvents();
 app.MapReactPages("/weeks/{date}", "/google");
 app.Run();
