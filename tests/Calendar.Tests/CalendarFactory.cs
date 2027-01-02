@@ -39,15 +39,15 @@ public class CalendarFactory() : DatabaseAppFactory<AppMarker>("Calendar")
         });
     }
 
-    /// <summary>A new person whose cookie is old enough that most requests renew it.</summary>
-    public HttpClient SignedInLongAgo() => SignedInWith(
-        new AuthenticationProperties { IssuedUtc = DateTimeOffset.UtcNow.AddDays(-10), ExpiresUtc = DateTimeOffset.UtcNow.AddDays(4) },
-        new("sub", Guid.CreateVersion7().ToString()), new("preferred_username", "ada"));
+    /// <summary>A new person with these tokens in a cookie that is old enough for ASP.NET Core to renew it, and lasts 4 more days.</summary>
+    public HttpClient SignedInLongAgo(params (string Name, string Value)[] tokens) => SignedInWith(
+        new() { IssuedUtc = DateTimeOffset.UtcNow.AddDays(-10), ExpiresUtc = DateTimeOffset.UtcNow.AddDays(4) }, tokens);
 
     /// <summary>A new person with these tokens in their cookie.</summary>
-    public HttpClient SignedInWith(params (string Name, string Value)[] tokens)
+    public HttpClient SignedInWith(params (string Name, string Value)[] tokens) => SignedInWith(new(), tokens);
+
+    private HttpClient SignedInWith(AuthenticationProperties properties, (string Name, string Value)[] tokens)
     {
-        var properties = new AuthenticationProperties();
         properties.StoreTokens(tokens.Select(token => new AuthenticationToken { Name = token.Name, Value = token.Value }));
         return SignedInWith(properties, new("sub", Guid.CreateVersion7().ToString()), new("preferred_username", "ada"));
     }

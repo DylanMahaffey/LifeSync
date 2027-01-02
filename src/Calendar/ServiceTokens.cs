@@ -22,13 +22,19 @@ public static class ServiceTokens
     /// Asks for the right to call a service when someone signs in. The login server allows it for the apps that have the
     /// service in LoginServer:Clients.
     /// </summary>
-    public static void AddServiceTokens(this IServiceCollection services, string service) =>
+    public static void AddServiceTokens(this IServiceCollection services, string service)
+    {
+        // ASP.NET Core would let any request renew an old cookie, and so put back tokens that another request just replaced.
+        // RefreshServiceTokenAsync renews it instead.
+        services.Configure<CookieAuthenticationOptions>(
+            CookieAuthenticationDefaults.AuthenticationScheme, options => options.SlidingExpiration = false);
         services.Configure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
         {
             options.Scope.Add("offline_access");
             options.Scope.Add(service);
             options.BackchannelTimeout = TimeSpan.FromSeconds(10); // A page waits for it. One minute without this.
         });
+    }
 
     /// <summary>The token that works for one service. Null when there is none yet, or when it expires within a minute.</summary>
     public static async Task<string?> FindServiceTokenAsync(this HttpContext context, string service)
@@ -41,9 +47,9 @@ public static class ServiceTokens
     }
 
     /// <summary>
-    /// Puts a new token for a service in the cookie. Each refresh token works once, so send the answer right after this: if
-    /// the person leaves before it arrives, the browser keeps the old cookie, and they soon have to sign in again. False when
-    /// they have to do that now, for example because they changed their password.
+    /// Puts a new token for a service in the cookie, and renews the cookie. Each refresh token works once, so send the answer
+    /// right after this: if the person leaves before it arrives, the browser keeps the old cookie, and they soon have to sign
+    /// in again. False when they have to do that now, for example because they changed their password.
     /// </summary>
     /// <exception cref="HttpRequestException">
     /// The login server can't be reached, has a problem, or gives tokens that last less than two minutes.
@@ -100,6 +106,7 @@ public static class ServiceTokens
             new() { Name = service, Value = answer.AccessToken },
             new() { Name = ExpiryOf(service), Value = expiresAt.ToString("O", CultureInfo.InvariantCulture) },
         ]);
+        (properties.IssuedUtc, properties.ExpiresUtc) = (null, null); // The cookie lasts as long as a new one again.
         await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, session.Principal!, properties);
 
         // FindServiceTokenAsync doesn't find a token with a minute or less left, so the page would be sent here again and

@@ -419,35 +419,12 @@ public sealed partial class GoogleTests : IDisposable
         Assert.Equal(HttpStatusCode.BadGateway, (await http.GetAsync(Week, Cancellation)).StatusCode);
     }
 
-    [Fact]
-    public async Task Requests_that_wait_for_Google_do_not_renew_the_cookie()
-    {
-        await CheckRenewalAsync(_app.SignedInLongAgo());
-        using var app = WithoutSettings(); // The week asks for the events then too.
-        await CheckRenewalAsync(CreateClient(app, _app.SignedInLongAgo()));
-    }
-
-    /// <summary>A copy of the app that has no settings for Google.</summary>
-    private WebApplicationFactory<AppMarker> WithoutSettings() => _app.WithWebHostBuilder(builder =>
-    {
-        builder.UseSetting("Google:ClientId", "");
-        builder.UseSetting("Google:ClientSecret", "");
-    });
-
     /// <summary>The same person in a copy of the app.</summary>
     private static HttpClient CreateClient(WebApplicationFactory<AppMarker> app, HttpClient person)
     {
         var http = app.CreateClient(new() { BaseAddress = new Uri("https://app.test"), AllowAutoRedirect = false });
         http.DefaultRequestHeaders.Add("Cookie", person.DefaultRequestHeaders.GetValues("Cookie"));
         return http;
-    }
-
-    private static async Task CheckRenewalAsync(HttpClient http)
-    {
-        // In this order, because a client can keep the new cookie.
-        Assert.False((await http.GetAsync(Week, Cancellation)).Headers.Contains("Set-Cookie"));
-        Assert.False((await http.GetAsync(Calendars, Cancellation)).Headers.Contains("Set-Cookie"));
-        Assert.True((await http.GetAsync("/api/me", Cancellation)).Headers.Contains("Set-Cookie"));
     }
 
     [Theory]
@@ -488,7 +465,11 @@ public sealed partial class GoogleTests : IDisposable
     [Fact]
     public async Task Without_settings_for_Google_nobody_can_connect()
     {
-        using var app = WithoutSettings();
+        using var app = _app.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Google:ClientId", "");
+            builder.UseSetting("Google:ClientSecret", "");
+        });
         var http = CreateClient(app, _app.SignedIn());
         Assert.Equal(new GoogleState(IsAvailable: false, IsConnected: false), await StateAsync(http));
         Assert.Equal("NotAvailable", await StatusAsync(http));

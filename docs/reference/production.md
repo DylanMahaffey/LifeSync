@@ -31,6 +31,8 @@ or everyone is signed out of the app each time it restarts.
 - Signing out ends the central session and the app you signed out from. Other apps keep their own session until it expires.
 - Signing out of the calendar while another tab is getting a new token can sign that browser in again. Keeping the tokens on
   the server, and not in the cookie, would prevent it.
+- Only opening the week keeps someone signed in to the calendar. Without that, they have to sign in again after 14 days, even
+  when they use its Google page.
 - After a password change, access tokens already issued last up to 15 minutes. Other browsers are signed out within about a minute.
 - An authenticator code can be used again while it is still valid.
 - Users can't yet change their email address or username, or delete their account.
