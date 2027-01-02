@@ -4,7 +4,7 @@ import type { Errors } from "@lifesync/shared/useForm";
 import { exactAmount, formatAmount, parseAmount, parseServings, roundToSaved } from "./amounts";
 import { hasMacros, isWeight, noMeasures, parseGrams, roundGrams, weigh, type Food } from "./foods";
 import { isGrams, macroKeys, parseMacro, type Macros } from "./macros";
-import { isCalculated, type Ingredient, type Recipe, type RecipeContent, type RecipeLink, type UsedIngredients } from "./recipes";
+import { isCalculated, isRepeated, type Ingredient, type Recipe, type RecipeContent, type RecipeLink, type UsedIngredients } from "./recipes";
 import { addTag, mostTags } from "./tags";
 
 export const amountTypes = { exact: "Exact", toTaste: "To taste", described: "Describe it" };
@@ -109,6 +109,12 @@ const findUsed = (name: string, { ingredients, foods }: UsedIngredients) =>
   ingredients.filter((used) => simplify(used.name) === simplify(name.trim())).map((used) => ({ ...used, food: draftFood(used.food, foods) }));
 
 /**
+ * The name of an ingredient, or else of its food. A food that was typed but not picked counts too, because the error about
+ * the food says enough.
+ */
+const nameOf = ({ name, food }: IngredientDraft) => (name.trim() ? name : food.chosen?.name ?? food.search);
+
+/**
  * What an ingredient weighs, as text for its field. If the person said before what this food weighs in this unit, that
  * counts, unless the unit is a weight itself. Empty when it isn't clear.
  */
@@ -119,7 +125,7 @@ function weighIngredient(row: IngredientDraft, used: UsedIngredients) {
     return "";
   }
 
-  const before = isWeight(unit) ? undefined : findUsed(row.name, used)
+  const before = isWeight(unit) ? undefined : findUsed(nameOf(row), used)
     .find((other) => other.unit === unit && other.amount !== null && other.food.grams !== "" && isSameSource(other.food, row.food));
   const grams = before?.amount
     ? roundGrams(Number(before.food.grams) / exactAmount(before.amount) * exactAmount(amount))
@@ -183,11 +189,10 @@ interface NameSuggestion extends Pick<IngredientDraft, "name" | "linked"> {
  */
 export function suggestNames({ name, linked }: IngredientDraft, names: string[], recipes: RecipeLink[]): NameSuggestion[] {
   const typed = name.trim();
-  const isRepeated = ({ id, title }: RecipeLink) => recipes.some((other) => other.id !== id && other.title === title);
   return [
     ...names.filter((other) => other !== typed).map((other) => ({ text: other, name: other, linked: null })),
     ...recipes.filter(({ id }) => id !== linked?.id).map((recipe) => (
-      { text: `${recipe.title} (your recipe${isRepeated(recipe) ? `, ${recipe.slug}` : ""})`, name: recipe.title, linked: recipe })),
+      { text: `${recipe.title} (your recipe${isRepeated(recipe, recipes) ? `, ${recipe.slug}` : ""})`, name: recipe.title, linked: recipe })),
   ].filter((suggestion) => hasWords(suggestion.name, typed)).toSorted((a, b) => a.text.localeCompare(b.text));
 }
 
@@ -281,7 +286,8 @@ function checkServings({ key, optional, linkedServings }: Draft["ingredients"][n
 
 /** Returns the ingredient to save, or null for an empty row. Adds what is wrong with it to the errors. */
 function checkIngredient(row: Draft["ingredients"][number], needsFood: boolean, errors: Errors) {
-  const { key, amountType, optional, name, linked, ...typed } = row;
+  const { key, amountType, optional, linked, ...typed } = row;
+  const name = needsFood ? nameOf(row) : typed.name;
   const amount = amountType === "exact" ? typed.amount.trim() : "";
   const unit = amountType === "exact" ? typed.unit : "";
   const amountText = amountType === "described" ? typed.amountText.trim() : "";

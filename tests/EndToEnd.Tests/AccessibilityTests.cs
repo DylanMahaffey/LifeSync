@@ -532,6 +532,34 @@ public class AccessibilityTests(Apps apps)
         await Expect(page.GetByText("No recipes match your search.")).ToBeVisibleAsync();
         await page.IsAccessibleAsync();
 
+        await page.GotoAsync($"{apps.RecipesUrl}/meals");
+        await HasHeadingAsync(page, "This week's meals");
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = $"Add a meal on {DateTime.Today.DayOfWeek}" }).ClickAsync();
+        await HasHeadingAsync(page, $"Add a meal for {DateTime.Today.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture)}");
+        await page.IsAccessibleAsync();
+        await PressAsync(page, "Add a time");
+        await PressAsync(page, "Save meal");
+        await Expect(page.Locator(".field-validation-error")).ToHaveCountAsync(2);
+        await page.IsAccessibleAsync();
+        await page.GetByLabel("Time").FillAsync("18:30");
+        await page.GetByLabel("Meal", new() { Exact = true }).FillAsync("tom");
+        await page.GetByRole(AriaRole.Option, new() { Name = "Tomato sauce" }).ClickAsync();
+        await Expect(page.GetByText("Links to your recipe")).ToBeVisibleAsync();
+        await page.IsAccessibleAsync();
+        await PressAsync(page, "Save meal");
+        await HasHeadingAsync(page, "This week's meals");
+        await page.IsAccessibleAsync(); // With a meal.
+        await page.GetByRole(AriaRole.Link, new() { Name = "Change Tomato sauce" }).ClickAsync();
+        await HasHeadingAsync(page, "Change the meal for");
+        await page.IsAccessibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Delete meal" }).ClickAsync();
+        await HasHeadingAsync(page, "Delete Tomato sauce?");
+        await page.IsAccessibleAsync();
+        await page.GotoAsync($"{apps.RecipesUrl}/meals/next");
+        await HasHeadingAsync(page, "Next week's meals");
+        await page.IsAccessibleAsync();
+
         await page.GotoAsync($"{apps.RecipesUrl}/no-such-page");
         await HasHeadingAsync(page, "Page not found");
         await page.IsAccessibleAsync();

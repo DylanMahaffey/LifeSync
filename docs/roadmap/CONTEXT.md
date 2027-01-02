@@ -16,8 +16,9 @@ protein, and log their weight. The start page shows the days around today as car
 day that is still to come can be changed without changing the program. People also see their progress: the best set of
 each time that they did a movement. That was the last planned step of this first version. The
 [calendar](calendar.md) has been started: people can sign in and see the workouts of each week, and the
-events of the Google calendars that they choose. The recipe app is built, apart from the meal plan for the week,
-which comes next, and logging what was eaten. Syncing with an Apple calendar is
+events of the Google calendars that they choose. In the recipe app, people can
+plan the meals of this week and next week. The rest of the [meal plan](recipes.md#first-version) comes next, then logging
+what was eaten. Syncing with an Apple calendar is
 [postponed](calendar.md#apple-calendar-postponed), so it isn't in the order.
 
 **The order:**
@@ -41,7 +42,7 @@ Charging for some of it starts once enough people use the apps.
 | App | Status |
 |---|---|
 | Login server | Built |
-| [Recipes](recipes.md) | Built, apart from the meal plan for the week and logging what was eaten, which may go into the workout app |
+| [Recipes](recipes.md) | Built, apart from the rest of the meal plan and logging what was eaten, which may go into the workout app |
 | [Workouts](workouts.md) | First version built. [Sessions](workouts.md#sessions-before-deployment) come before deployment. |
 | [Calendar](calendar.md) | Started. It shows the workouts of each week, and the events from Google Calendar. |
 | [Trainers](trainers.md) | Not started. It comes after deployment. |

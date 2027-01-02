@@ -604,6 +604,39 @@ public class RecipesTests(Apps apps)
         await Apps.FitsPhoneAsync(page);
     }
 
+    [Fact]
+    public async Task Someone_can_plan_a_recipe_and_something_else_on_a_phone()
+    {
+        var page = await SignedInAsync(phone: true);
+        await Apps.AddRecipeAsync(page, "Tomato soup");
+        await page.GotoAsync(apps.RecipesUrl);
+        await page.GetByRole(AriaRole.Heading, new() { NameRegex = new("^Plan") }).WaitForAsync(); // Which week it asks for depends on the day.
+        await Apps.FitsPhoneAsync(page);
+        await page.GotoAsync($"{apps.RecipesUrl}/meals/next");
+
+        await Link(page, "Add a meal on Tuesday").ClickAsync();
+        var name = page.GetByLabel("Meal", new() { Exact = true });
+        await name.FillAsync("Leftovers");
+        await Apps.FitsPhoneAsync(page);
+        await page.Keyboard.PressAsync("Enter"); // Sends the form.
+
+        await Link(page, "Add a meal on Tuesday").ClickAsync();
+        await name.FillAsync("soup");
+        await page.Keyboard.PressAsync("ArrowDown");
+        await page.Keyboard.PressAsync("Enter"); // Picks the recipe.
+        await Expect(page.GetByText("Links to your recipe")).ToBeVisibleAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add a time" }).ClickAsync();
+        await page.GetByLabel("Time").FillAsync("18:30");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save meal" }).ClickAsync();
+
+        await Expect(page.Locator(".meal .summary")).ToHaveTextAsync([new Regex("^6:30.PM: Tomato soup$"), new Regex("^Leftovers$")]);
+        await page.ReloadAsync();
+        await Expect(page.Locator(".meal .summary")).ToHaveCountAsync(2);
+        await Apps.FitsPhoneAsync(page);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Tomato soup", Exact = true }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Tomato soup" })).ToBeVisibleAsync();
+    }
+
     [Theory]
     [InlineData("/no-such-page")]
     [InlineData("/recipes/no/such/page")]

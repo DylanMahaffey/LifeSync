@@ -1,3 +1,4 @@
+import { describeTime } from "@lifesync/shared/dates";
 import { loadAnswer, useAnswer } from "./useAnswer";
 
 /** An event in Google Calendar, with the dates and times where the person is. */
@@ -27,7 +28,6 @@ export const useGoogleEvents = (monday: string) =>
   useAnswer(`/api/google/events?from=${monday}&zone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, loadAnswer<GoogleWeek>);
 
 const midnight = "00:00:00";
-const describeTime = (time: string) => new Intl.DateTimeFormat("en", { timeStyle: "short" }).format(new Date(`2000-01-01T${time}`));
 
 /** When an event is on, on one of its days, and what to sort it by. */
 function describeDay({ firstDate, startTime, lastDate, endTime }: GoogleEvent, date: string) {

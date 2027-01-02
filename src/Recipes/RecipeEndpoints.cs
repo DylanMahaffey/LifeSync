@@ -141,6 +141,8 @@ public static class RecipeEndpoints
     private static async Task<Results<Ok<SavedRecipe>, NotFound, Conflict, ValidationProblem>> EditAsync(
         Guid id, RecipeEdit edit, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.LockPersonAsync(user.GetId(), cancellationToken); // So that deleting it meanwhile leaves its last title in the meals.
         var recipe = await Own(db.Recipes, user).SingleOrDefaultAsync(recipe => recipe.Id == id, cancellationToken);
         if (recipe is null)
         {
@@ -148,7 +150,6 @@ public static class RecipeEndpoints
         }
 
         db.Entry(recipe).Property(r => r.UpdatedAtUtc).OriginalValue = edit.UpdatedAtUtc!.Value.UtcDateTime;
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
             if (await SaveAsync(recipe, edit.Recipe!, db, cancellationToken) is { } problem)
@@ -196,11 +197,17 @@ public static class RecipeEndpoints
     private static ValidationProblem RefuseIngredients(string reason) =>
         TypedResults.ValidationProblem(new Dictionary<string, string[]> { [nameof(RecipeInput.Ingredients)] = [reason] });
 
-    // Recipes that use this one keep the link, which CheckLinksAsync ignores from then on.
+    // Recipes that use this one keep the link, which CheckLinksAsync ignores from then on. Meals keep its last title.
     private static async Task<Results<NoContent, NotFound>> DeleteAsync(
         Guid id, ClaimsPrincipal user, RecipesDbContext db, CancellationToken cancellationToken)
     {
+        var ownerId = user.GetId();
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.LockPersonAsync(ownerId, cancellationToken); // So that no meal gets this recipe meanwhile.
+        await db.Meals.Where(meal => meal.OwnerId == ownerId && meal.RecipeId == id).ExecuteUpdateAsync(
+            meal => meal.SetProperty(m => m.Name, _ => db.Recipes.Single(recipe => recipe.Id == id).Title), cancellationToken);
         var deleted = await Own(db.Recipes, user).Where(recipe => recipe.Id == id).ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return deleted == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
     }
 
@@ -219,7 +226,7 @@ public static class RecipeEndpoints
         return recipes.Where(recipe => recipe.OwnerId == ownerId);
     }
 
-    private static string Username(ClaimsPrincipal user) => user.FindFirstValue("preferred_username")!;
+    internal static string Username(ClaimsPrincipal user) => user.FindFirstValue("preferred_username")!;
 }
 
 /// <summary>

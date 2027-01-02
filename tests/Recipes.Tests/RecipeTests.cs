@@ -528,6 +528,11 @@ public class RecipeTests(RecipesFactory app) : IClassFixture<RecipesFactory>
         await AddAsync(http, Pancakes());
         using var tooLarge = new StringContent(new string(' ', 2 * 1024 * 1024), Encoding.UTF8, "application/json");
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await http.PostAsync(Address, tooLarge)).StatusCode);
+
+        using var newMeal = new StringContent(new string(' ', 20 * 1024), Encoding.UTF8, "application/json");
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await http.PostAsync("/api/meals", newMeal)).StatusCode);
+        using var changedMeal = new StringContent(new string(' ', 20 * 1024), Encoding.UTF8, "application/json");
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await http.PutAsync($"/api/meals/{Guid.Empty}", changedMeal)).StatusCode);
     }
 
     [Theory]

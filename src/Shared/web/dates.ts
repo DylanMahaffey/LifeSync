@@ -24,10 +24,13 @@ export const mondayOf = (date: string) => addDays(date, -((readDate(date).getDay
 /** Such as "Monday, December 28, 2026", or "Dec 28, 2026" when it has to be short. */
 export const describeDate = (date: string, style: "full" | "medium" = "full") => new Intl.DateTimeFormat("en", { dateStyle: style }).format(readDate(date));
 
+/** A time of day such as "18:30", or "18:30:00", as "6:30 PM". */
+export const describeTime = (time: string) => new Intl.DateTimeFormat("en", { timeStyle: "short" }).format(new Date(`2000-01-01T${time}`));
+
 /** How many days the last date is after the first. Rounded, because a day has 23 or 25 hours when the clocks change. */
 export const countDays = (from: string, to: string) => Math.round((readDate(to).getTime() - readDate(from).getTime()) / 86_400_000);
 
-const readToday = () => writeDate(new Date());
+export const readToday = () => writeDate(new Date());
 
 function onReturn(update: () => void) {
   document.addEventListener("visibilitychange", update);

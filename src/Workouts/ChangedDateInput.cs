@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using LifeSync;
 
 namespace Workouts;
 

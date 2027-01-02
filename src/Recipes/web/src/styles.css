@@ -26,3 +26,6 @@ fieldset .row.food { align-items: flex-start; gap: 0 1rem; }
 .check input { margin: 0; accent-color: #1f5fae; }
 .step .field { flex-basis: 8rem; }
 .step .button { margin: 2.05rem 0 1rem; }
+.meal a, .add-meal a { display: inline-block; padding: .25rem 0; font-size: 1rem; }
+.time { align-items: flex-end; }
+.time .field { flex: 0 1 11rem; }
